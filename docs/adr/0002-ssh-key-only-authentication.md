@@ -1,6 +1,6 @@
 # ADR 0002: Key-only SSH authentication
 
-- **Status:** Accepted (implemented on the Raspberry Pi 5; Jetson to follow)
+- **Status:** Accepted (implemented on the Raspberry Pi 5 and Jetson Orin NX)
 - **Date:** 2026-11-18
 
 ## Context
@@ -84,7 +84,7 @@ Implementation record: [portfolio write-up 01](../portfolio/01-ssh-password-to-k
 
 **Follow-ups**
 
-- Apply the same drop-in to the Jetson Orin NX.
+- ~~Apply the same drop-in to the Jetson Orin NX.~~ Done 2026-11-18.
 - Tailscale ACLs/tags restricting port 22 to admin devices (from ADR 0001).
 - Re-evaluate Tailscale-only binding or Tailscale SSH after ACLs exist.
 - Consider a FIDO2 (`ed25519-sk`) key as a second, hardware-backed key.

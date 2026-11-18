@@ -1,6 +1,7 @@
 # Runbook: SSH access to lab nodes
 
-Applies to: Raspberry Pi 5 (`raspberrypi`). Jetson to follow.
+Applies to: Raspberry Pi 5 (`raspberrypi`) and Jetson Orin NX
+(`nvidia-jetson-orin-nx`). Both use the same `10-hardening.conf` drop-in.
 Related: [ADR 0002](../adr/0002-ssh-key-only-authentication.md),
 [ADR 0001](../adr/0001-tailscale-for-remote-access.md).
 
@@ -9,6 +10,7 @@ Related: [ADR 0002](../adr/0002-ssh-key-only-authentication.md),
 | Alias | Tailscale (MagicDNS) | Tailscale IP | User |
 |---|---|---|---|
 | `raspberrypi` | `raspberrypi.tailXXXXXX.ts.net` | `100.64.0.2` | `polcarboni` |
+| `nvidia-jetson-orin-nx` | `nvidia-jetson-orin-nx.tailXXXXXX.ts.net` | `100.64.0.3` | `polcarboni` |
 
 **Name resolution:** a bare `raspberrypi` is ambiguous. At home the router's DNS
 answers first (`raspberrypi.home`, LAN IPv6); away from home Tailscale MagicDNS

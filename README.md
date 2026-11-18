@@ -14,7 +14,7 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
   internet ([ADR 0001](docs/adr/0001-tailscale-for-remote-access.md)).
 - **SSH:** key-only (Ed25519), no password or root login
   ([ADR 0002](docs/adr/0002-ssh-key-only-authentication.md)). Done on the
-  Raspberry Pi; Jetson pending. Tailscale ACLs to restrict who reaches which
+  Raspberry Pi and the Jetson. Tailscale ACLs to restrict who reaches which
   host are planned.
 - **How-to:** [SSH access runbook](docs/runbooks/ssh-access.md): set up keys,
   disable passwords, add or revoke keys and users, recover from a lockout.
@@ -35,4 +35,4 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
 
 ## Status
-Early setup. SSH hardened on the Pi (key-only); next: Jetson SSH, Tailscale ACLs. No services deployed yet.
+Early setup. SSH hardened on all nodes (key-only); next: Tailscale ACLs. No services deployed yet.
