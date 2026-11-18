@@ -1,0 +1,16 @@
+# Secrets: never commit
+.env
+*.env
+!.env.example
+*.key
+*.pem
+secrets/
+
+# Runtime data from containers
+**/data/
+**/volumes/
+*.log
+
+# Editor/OS
+.vscode/
+.DS_Store
