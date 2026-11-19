@@ -12,12 +12,23 @@ Related: [ADR 0002](../adr/0002-ssh-key-only-authentication.md),
 | `raspberrypi` | `raspberrypi.tailXXXXXX.ts.net` | `100.64.0.2` | `polcarboni` |
 | `nvidia-jetson-orin-nx` | `nvidia-jetson-orin-nx.tailXXXXXX.ts.net` | `100.64.0.3` | `polcarboni` |
 
-**Name resolution:** a bare `raspberrypi` is ambiguous. At home the router's DNS
-answers first (`raspberrypi.home`, LAN IPv6); away from home Tailscale MagicDNS
-answers (`100.64.0.2`). The `~/.ssh/config` alias pins `raspberrypi` to the
-MagicDNS FQDN, so `ssh raspberrypi` / `ssh polcarboni@raspberrypi` always go
-over Tailscale. Key auth works over either path, because sshd checks the key
-against the user's `authorized_keys` whatever address the connection comes from.
+**Name resolution:** use the Tailscale short names in the table above
+(`raspberrypi`, `nvidia-jetson-orin-nx`). They work from anywhere:
+
+- At home the router's DNS may answer first (e.g. `raspberrypi.home`, LAN IPv6),
+  so the connection goes over the LAN. Away from home Tailscale MagicDNS answers
+  (`100.64.0.x`). Both paths work, because sshd checks the key against the
+  user's `authorized_keys` whatever address the connection comes from. No
+  `~/.ssh/config` entry is needed. To force Tailscale, use the full
+  `*.tailXXXXXX.ts.net` name.
+- **Avoid `.local` names** (e.g. `NVIDIA-Jetson-Orin-NX.local`). They are
+  resolved by mDNS, which asks the devices on the local network, so they
+  **only work on the home Wi-Fi**. Away from home they fail with
+  `Could not resolve hostname`.
+- The first SSH connection under a new name asks you to confirm the host key
+  again, even for a known host. Check the fingerprint and accept it.
+  Non-interactive tools such as Ansible can't answer that prompt, so connect
+  once with plain `ssh` first.
 
 Pi host key: `ED25519 SHA256:R/j+SEFM…` (truncated here; the full value lives in
 `~/.ssh/known_hosts`, and `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints it on the
