@@ -30,6 +30,7 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 |---|---|
 | [0001](docs/adr/0001-tailscale-for-remote-access.md) | Use Tailscale for remote access |
 | [0002](docs/adr/0002-ssh-key-only-authentication.md) | Key-only SSH authentication |
+| [0003](docs/adr/0003-central-user-management-ansible.md) | Central user and group management with Ansible (proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).

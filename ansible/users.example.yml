@@ -1,0 +1,21 @@
+# Copy to group_vars/all/users.yml (gitignored) and edit. Public keys go in keys/<name>.pub
+# (gitignored; one or more lines per file).
+#
+
+lab_users:
+  - name: polcarboni
+    role: admin                 # existing account; UID left unchanged
+
+  - name: anna                  # friend / family
+    role: member
+    uid: 5001
+
+  - name: recruiter1
+    role: guest
+    uid: 5101
+    expires_on: "2026-12-31"    # required for guests; account is disabled after this date
+
+  - name: oldfriend
+    role: member
+    uid: 5002
+    state: absent               # removes the account on every node (home kept)

@@ -1,0 +1,38 @@
+# Access model: see docs/runbooks/user-management.md and ADR 0003.
+# The actual users live in users.yml (gitignored); see users.example.yml.
+
+# Capability groups (Linux). GIDs are identical on every node.
+lab_groups:
+  ssh-users: 3000        # may log in via SSH (AllowGroups)
+  lab-admins: 3001       # sudo (own password) + docker
+  gpu: 3002              # GPU access (video/render)
+  lab-shared: 3003       # rw in /srv/lab/shared
+  ssh-restricted: 3004   # no forwarding / tunnels
+
+# Existing system groups a capability grants, only where they exist on a node
+# (e.g. no docker group on the Pi).
+lab_group_grants:
+  lab-admins: [docker]
+  gpu: [video, render]
+
+# Roles = bundles of capability groups. Ansible only; Linux never sees them.
+lab_roles:
+  admin:
+    groups: [ssh-users, lab-admins, gpu, lab-shared]
+  member:
+    groups: [ssh-users, gpu, lab-shared]
+  guest:
+    groups: [ssh-users, ssh-restricted]
+    limits:
+      cpu_quota: "50%"
+      memory_max: "2G"
+
+# UID ranges per role (checked by the playbook). The admin keeps its existing UID.
+lab_uid_ranges:
+  member: [5001, 5099]
+  guest: [5101, 5199]
+
+lab_workspaces:
+  - { path: /srv/lab/shared,   group: lab-shared, mode: "2770" }
+  - { path: /srv/lab/showcase, group: lab-admins, mode: "2775" }
+  - { path: /srv/ml/models,    group: gpu,        mode: "2775", only_on: gpu_nodes }
