@@ -16,8 +16,13 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
   ([ADR 0002](docs/adr/0002-ssh-key-only-authentication.md)). Done on the
   Raspberry Pi and the Jetson. Tailscale ACLs to restrict who reaches which
   host are planned.
+- **Users & groups:** managed with Ansible from one list; SSH access by group
+  (`AllowGroups ssh-users`), roles admin / member / guest
+  ([ADR 0003](docs/adr/0003-central-user-management-ansible.md)).
 - **How-to:** [SSH access runbook](docs/runbooks/ssh-access.md): set up keys,
   disable passwords, add or revoke keys and users, recover from a lockout.
+  [User management runbook](docs/runbooks/user-management.md): add, test and
+  remove users with Ansible.
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
@@ -30,10 +35,11 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 |---|---|
 | [0001](docs/adr/0001-tailscale-for-remote-access.md) | Use Tailscale for remote access |
 | [0002](docs/adr/0002-ssh-key-only-authentication.md) | Key-only SSH authentication |
-| [0003](docs/adr/0003-central-user-management-ansible.md) | Central user and group management with Ansible (proposed) |
+| [0003](docs/adr/0003-central-user-management-ansible.md) | Central user and group management with Ansible |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
 
 ## Status
-Early setup. SSH hardened on all nodes (key-only); next: Tailscale ACLs. No services deployed yet.
+Early setup. SSH hardened on all nodes (key-only); users and groups managed with
+Ansible. Next: Tailscale ACLs. No services deployed yet.

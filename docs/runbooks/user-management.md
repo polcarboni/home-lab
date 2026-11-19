@@ -8,7 +8,8 @@ applied with one command. What a user may do is controlled by Linux groups
 Related: [ADR 0003](../adr/0003-central-user-management-ansible.md),
 [SSH access runbook](ssh-access.md).
 
-Status: in progress. Step 1 is done; the rest is filled in as it is built.
+Status: applied on the Raspberry Pi and the Jetson (2026-11-19). Write-up with
+real output: [portfolio 02](../portfolio/02-users-groups-ansible.md).
 
 ## 1. Prerequisites: Ansible on the control machine
 
@@ -65,8 +66,10 @@ Linux never sees it. Adding a user means choosing a role.
 | `ssh-restricted` | 3004 | No TCP/agent/X11 forwarding, no tunnels (sshd `Match Group`) |
 
 ```
-# added to /etc/ssh/sshd_config.d/10-hardening.conf
+# /etc/ssh/sshd_config.d/10-hardening.conf
 AllowGroups ssh-users
+
+# end of /etc/ssh/sshd_config (a Match block must come last, see section 3)
 Match Group ssh-restricted
     AllowTcpForwarding no
     AllowAgentForwarding no
@@ -80,7 +83,7 @@ Match Group ssh-restricted
 |---|---|---|---|---|
 | `admin` | the lab owner only | `ssh-users`, `lab-admins`, `gpu`, `lab-shared` | — | existing |
 | `member` | friends & family | `ssh-users`, `gpu`, `lab-shared` | rootless Podman for their own containers (no `docker` group) | 5001–5099 |
-| `guest` | recruiters / visitors | `ssh-users`, `ssh-restricted` | account **expires** (default 30 days), CPU/memory limits | 5101–5199 |
+| `guest` | recruiters / visitors | `ssh-users`, `ssh-restricted` | account **expires** (`expires_on`, required), CPU/memory limits | 5101–5199 |
 
 Why 5001+:
 
@@ -198,8 +201,11 @@ What `site.yml` does, in order:
 4. Home folders set to `0700`.
 5. **SSH keys, exclusive:** `authorized_keys` contains exactly the lines in
    `keys/<name>.pub`; any other key is removed.
-6. Guest **CPU/memory limits** (a systemd slice per UID).
-7. **Workspaces** in `/srv/lab/…` and `/srv/ml/models` (GPU nodes only).
+6. Guest **CPU/memory limits**: a drop-in for the systemd slice of the guest's
+   UID (`/etc/systemd/system/user-<uid>.slice.d/`). Removed again when the
+   guest gets `state: absent`.
+7. **Workspaces**: first the parents `/srv/lab` and `/srv/ml` (`root`, `0755`),
+   then the folders inside (`/srv/ml` only on GPU nodes).
 8. **Podman + uidmap**, only once members exist.
 9. `/etc/sudoers.d/lab-admins` (checked with `visudo`).
 10. **Lockout guard:** stops before touching sshd unless every admin is in
@@ -222,6 +228,144 @@ cp ~/.ssh/id_ed25519.pub keys/polcarboni.pub
 git status --short    # neither file may appear here
 ```
 
-## 4. Dry run
+## 4. Dry run (changes nothing)
 
-_Next step._
+A dry run connects to every node, compares the current state with the
+playbook and prints what it **would** change. Run all commands from
+`~/home-lab/ansible`, otherwise `ansible.cfg` and the inventory aren't found
+(`Could not match supplied host pattern, ignoring: lab`).
+
+```bash
+cd ~/home-lab/ansible
+tailscale status | grep -E 'raspberrypi|jetson'   # both online (no "offline")
+ssh-add -l || ssh-add ~/.ssh/id_ed25519
+ansible lab -m ping                               # SUCCESS / pong for both
+ansible-playbook site.yml --check --diff -K       # -K: sudo password (BECOME password)
+```
+
+How to read it:
+
+| Output | Meaning |
+|---|---|
+| `ok` | Already as described, nothing to do |
+| `changed` + diff | Would change; `-` lines are removed, `+` lines are added |
+| `skipping` | Not relevant here (e.g. no guests yet) |
+| `failed` + `...ignoring` | Expected in a dry run only (see below) |
+| `failed` without `ignoring` | A real problem: stop |
+
+**Expected errors in a dry run.** In `--check` mode the groups and new users are
+only created on paper, so tasks that need them fail with `Group … does not
+exist` or `Either user must exist …`. These tasks have
+`ignore_errors: "{{ ansible_check_mode }}"`: they show `...ignoring` in a dry
+run, and still stop a real run.
+
+**Check before applying:**
+
+- **SSH keys:** no `-` line with a key you still need. `exclusive: true`
+  removes every key that isn't in `keys/<name>.pub`.
+- **sshd drop-in:** the only change is `-AllowUsers polcarboni` /
+  `+AllowGroups ssh-users`.
+- **Recap:** `unreachable=0 failed=0`.
+
+## 5. Apply and verify
+
+Applying changes sshd and sudo, so follow the safety rules: keep a root session
+open on every node, apply, then test from a **new** session.
+
+```bash
+# terminal 2 and 3: safety sessions, keep them open until the tests pass
+ssh raspberrypi              # then: sudo -i
+ssh nvidia-jetson-orin-nx    # then: sudo -i
+
+# terminal 1
+ansible-playbook site.yml --diff -K
+ansible-playbook site.yml --diff -K      # a second time: must show changed=0
+```
+
+On the first run, the **lockout guard** must be `ok` (the admin is in
+`ssh-users`) before the sshd tasks run. The recap must show `failed=0`.
+
+**Tests, from a new terminal** (do the same for `nvidia-jetson-orin-nx`):
+
+| Must work | Expected |
+|---|---|
+| `ssh raspberrypi 'id'` | groups include `ssh-users`, `lab-admins`, `gpu`, `lab-shared` |
+| `ssh -t raspberrypi 'sudo -k; sudo whoami'` | asks for the password, prints `root` |
+| `ansible lab -b -K -m shell -a 'sshd -T \| grep -i allowgroups'` | `allowgroups ssh-users` |
+
+| Must be refused | Expected |
+|---|---|
+| `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password raspberrypi` | `Permission denied (publickey)` |
+| `ssh root@raspberrypi` | `Permission denied (publickey)` |
+
+**Rollback** (from the open root session):
+
+```bash
+sed -i 's/^AllowGroups ssh-users/AllowUsers polcarboni/' /etc/ssh/sshd_config.d/10-hardening.conf
+sshd -t && systemctl reload ssh
+rm /etc/sudoers.d/lab-admins          # only if sudo is the problem
+```
+
+This puts back the old SSH rule; password login stays off. The groups and
+folders can stay.
+
+> **sudo seems not to ask on the Pi?** Raspberry Pi OS sets
+> `Defaults timestamp_type=global`: after one sudo password, every session of
+> the same user (also Ansible's) skips the prompt for a few minutes. Test with
+> `sudo -k` first.
+
+## 6. Add a user
+
+1. Add an entry to `group_vars/all/users.yml` (see `users.example.yml`). Members
+   and guests need a `uid` from their range; guests need `expires_on`.
+2. Put their public key(s) in `keys/<name>.pub`, one per line.
+3. `git status --short` must not list either file.
+4. Dry run, then apply (sections 4–5). sshd doesn't change when a user is
+   added, so no safety sessions are needed.
+
+**Test a guest** (from the laptop, with the guest's key):
+
+```bash
+h=raspberrypi
+LT="ssh -i ~/.ssh/<guestkey> -o IdentitiesOnly=yes <guest>@$h"
+$LT 'id'                                     # only ssh-users, ssh-restricted
+$LT 'ls /srv/lab/showcase && echo ok'        # ok
+$LT 'ls /srv/lab/shared'                     # Permission denied
+ssh -i ~/.ssh/<guestkey> -o IdentitiesOnly=yes -W localhost:22 <guest>@$h   # administratively prohibited
+$LT 'systemctl show user-$(id -u).slice -p CPUQuotaPerSecUSec -p MemoryMax'  # 500ms, 2147483648
+ssh -t $h 'sudo -l -U <guest>'               # not allowed to run sudo
+ssh -t $h 'sudo chage -l <guest> | grep "Account expires"'
+```
+
+`IdentitiesOnly=yes` makes ssh offer only that key, not the admin's.
+
+`sudo -l -U <guest>` must say **not allowed**. If it lists commands, a
+pre-existing sudo rule applies to everyone (e.g. `ALL ALL=NOPASSWD: …`). Find
+it with `sudo grep -rn 'ALL ALL' /etc/sudoers /etc/sudoers.d`.
+
+## 7. Remove a user
+
+1. Add `state: absent` to the user's entry, then apply. The account and its
+   guest limits are removed on every node; the home folder is kept.
+2. Check: the login is refused, and `getent passwd <name>` is empty.
+3. Later, once nothing in it is needed: `sudo rm -rf /home/<name>` on each
+   node, delete `keys/<name>.pub` and remove the entry from `users.yml`.
+
+An expired guest can no longer log in, but the account still exists until it
+is removed this way.
+
+## 8. Editing sudo rules by hand
+
+Never edit `/etc/sudoers` directly: a syntax error breaks sudo for everyone.
+With a root session open:
+
+```bash
+cp /etc/sudoers /root/sudoers.bak             # rollback copy
+cp /etc/sudoers /root/sudoers.new             # edit this one
+sed -i '<line>s/^ALL ALL=/polcarboni ALL=/' /root/sudoers.new
+diff /etc/sudoers /root/sudoers.new           # only the intended line
+visudo -cf /root/sudoers.new                  # parsed OK
+cp /root/sudoers.new /etc/sudoers && visudo -c   # cp keeps owner and mode
+```
+
+Rollback: `cp /root/sudoers.bak /etc/sudoers && visudo -c`.

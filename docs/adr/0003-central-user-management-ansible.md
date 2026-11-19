@@ -1,7 +1,7 @@
 # ADR 0003: Central user and group management with Ansible
 
-- **Status:** Proposed (being implemented)
-- **Date:** 2026-11-18
+- **Status:** Accepted (implemented on the Raspberry Pi 5 and Jetson Orin NX)
+- **Date:** 2026-11-18 (proposed), 2026-11-19 (accepted)
 
 ## Context
 
@@ -20,7 +20,7 @@ Requirements:
 
 ## Decision
 
-_Proposed:_ manage users, groups, SSH keys, workspaces, the sshd hardening
+Manage users, groups, SSH keys, workspaces, the sshd hardening
 drop-in and sudo rules with **Ansible**, from the laptop. All of it is defined
 in one file in this repo. sshd switches from `AllowUsers` to
 `AllowGroups ssh-users`.
@@ -43,7 +43,8 @@ Access model (details in the [runbook](../runbooks/user-management.md#2-access-m
 - Private homes (`0700`), a shared workspace for members, and a read-only
   showcase for guests.
 
-_To be finalised once implemented._
+Web-only access to future services (e.g. through the Pi as a gateway) doesn't
+change this model: the groups and rights stay the same.
 
 ## Alternatives considered
 
@@ -56,7 +57,29 @@ _To be finalised once implemented._
 
 ## Consequences
 
-_To be filled in._
+Applied on 2026-11-19; write-up with real output:
+[portfolio 02](../portfolio/02-users-groups-ansible.md).
+
+**Positive**
+
+- One list and one command (`ansible-playbook site.yml`) define who can do what
+  on every node. A second run shows `changed=0`.
+- SSH access follows group membership (`AllowGroups ssh-users`), so adding or
+  removing a person no longer touches the sshd config. This replaces the
+  `AllowUsers` line from ADR 0002; the other ADR 0002 settings are unchanged.
+- `authorized_keys` is managed exclusively: unknown keys are removed. The first
+  dry run found and flagged an unused NVIDIA SDK Manager key on the Jetson.
+- Guests are restricted (no forwarding/tunnels, CPU/memory limits, expiry date)
+  and tested with a real guest account.
+
+**Negative / trade-offs**
+
+- sudo on the Pi now asks for a password (it didn't before).
+- Changes take effect only when the playbook runs; there's no instant central
+  directory.
+- The user list and keys are private files on the laptop, outside git. Losing
+  the laptop means rebuilding them (back them up).
+- A removed user's home folder is kept and has to be deleted by hand.
 
 **Follow-ups**
 
