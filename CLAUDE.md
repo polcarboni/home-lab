@@ -59,4 +59,11 @@ Never commit:
 - No pull requests: work on a branch (or `main` for small doc changes), merge into
   `main` locally.
 - Ask before pushing; show what will be published.
-- Conventional-style commit subjects: `docs:`, `feat:`, `fix:`, `chore:`.
+- **One topic per commit.** Split unrelated changes (e.g. a runbook fix, a new
+  feature, new plans) into separate commits.
+- **Short subjects:** `type: verb + what`, about 50 characters or less.
+  Types: `docs:`, `feat:`, `fix:`, `chore:`.
+  - Good: `feat: Ansible user management`, `docs: fix SSH runbook details`
+  - Too vague: `docs: plans` (added? changed? removed?)
+  - Too long: `docs: clarify name resolution and ~/.ssh/config in SSH runbook`
+- Put details in the commit body, not the subject, when needed.
