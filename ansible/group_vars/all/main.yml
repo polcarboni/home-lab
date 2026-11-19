@@ -32,7 +32,11 @@ lab_uid_ranges:
   member: [5001, 5099]
   guest: [5101, 5199]
 
+# Parent folders first: otherwise they are created with the first child's group/mode
+# (e.g. /srv/lab as lab-shared 2770, which would hide /srv/lab/showcase from everyone else).
 lab_workspaces:
+  - { path: /srv/lab,          group: root,       mode: "0755" }
+  - { path: /srv/ml,           group: root,       mode: "0755", only_on: gpu_nodes }
   - { path: /srv/lab/shared,   group: lab-shared, mode: "2770" }
   - { path: /srv/lab/showcase, group: lab-admins, mode: "2775" }
   - { path: /srv/ml/models,    group: gpu,        mode: "2775", only_on: gpu_nodes }
