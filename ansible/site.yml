@@ -78,6 +78,15 @@
       loop_control: { label: "{{ item.name }}" }
       ignore_errors: "{{ ansible_check_mode }}"
 
+    - name: Guest resource limits - folder for the drop-in
+      ansible.builtin.file:
+        path: "/etc/systemd/system/user-{{ item.uid }}.slice.d"
+        state: directory
+        mode: "0755"
+      loop: "{{ lab_users | selectattr('role', 'equalto', 'guest') | rejectattr('state', 'defined') | list
+                + lab_users | selectattr('role', 'equalto', 'guest') | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}"
+      loop_control: { label: "{{ item.name }}" }
+
     - name: Guest resource limits (systemd slice per UID)
       ansible.builtin.copy:
         dest: "/etc/systemd/system/user-{{ item.uid }}.slice.d/50-lab-limits.conf"
@@ -87,7 +96,16 @@
           CPUQuota={{ lab_roles.guest.limits.cpu_quota }}
           MemoryMax={{ lab_roles.guest.limits.memory_max }}
         mode: "0644"
-      loop: "{{ lab_users | selectattr('role', 'equalto', 'guest') | list }}"
+      loop: "{{ lab_users | selectattr('role', 'equalto', 'guest') | rejectattr('state', 'defined') | list
+                + lab_users | selectattr('role', 'equalto', 'guest') | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}"
+      loop_control: { label: "{{ item.name }}" }
+      notify: Reload systemd
+
+    - name: Remove resource limits of removed guests
+      ansible.builtin.file:
+        path: "/etc/systemd/system/user-{{ item.uid }}.slice.d"
+        state: absent
+      loop: "{{ lab_users | selectattr('role', 'equalto', 'guest') | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"
       loop_control: { label: "{{ item.name }}" }
       notify: Reload systemd
 
