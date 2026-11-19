@@ -10,7 +10,7 @@ It takes about 10 minutes, and you don't need to be technical.
 
 Before you start, the lab owner gives you:
 
-- a **Tailscale invite link**
+- an **invite to the lab's tailnet** (a link or an email from Tailscale)
 - your **user name** on the lab (e.g. `anna`)
 
 ---
@@ -26,10 +26,10 @@ Before you start, the lab owner gives you:
 
 ### 1.2 Sign in and accept the invite
 
-1. **Open the invite link** from the lab owner.
-2. Sign in with a Google, Microsoft, GitHub or Apple account. This creates your
-   own free Tailscale account.
-3. **Accept** the invite. The lab's computers now appear in your Tailscale app.
+1. **Open the invite** from the lab owner.
+2. Sign in with a Google, Microsoft, GitHub or Apple account.
+3. **Accept** the invite. You're now part of the lab's network (the "tailnet"),
+   and its computers appear in your Tailscale app.
 
 On Linux, start Tailscale and sign in once with:
 
@@ -47,9 +47,7 @@ see the lab's computers, e.g.:
 | `raspberrypi` | Raspberry Pi: always on |
 | `nvidia-jetson-orin-nx` | Jetson: AI / GPU work |
 
-Next to each name, the app shows a **full name** like
-`raspberrypi.tailXXXXXX.ts.net` and an address starting with `100.`. You'll use
-the full name in Step 2. Click the name to copy it.
+You'll use these names in Step 2.
 
 > Tailscale must be **on** whenever you want to connect. You can leave it on;
 > it only carries traffic to the lab.
@@ -104,10 +102,11 @@ Then wait until the lab owner says your account is ready.
 ### 2.3 Connect
 
 ```bash
-ssh anna@raspberrypi.tailXXXXXX.ts.net
+ssh anna@raspberrypi
 ```
 
-Use **your** user name and the **full name** from Step 1.3.
+Use **your** user name. If the short name doesn't work, use the full name the
+Tailscale app shows next to the computer (like `raspberrypi.tailXXXXXX.ts.net`).
 
 The first time, it asks:
 
@@ -129,8 +128,8 @@ You're in when the prompt shows something like `anna@raspberrypi:~$`. Type
 
 | Message | Likely cause | Fix |
 |---|---|---|
-| `Could not resolve hostname` | Tailscale is off, or the name is wrong | Turn Tailscale on; copy the full name from the app |
-| `Connection timed out` | That lab computer is offline or not shared with you | Check the Tailscale app; ask the lab owner |
+| `Could not resolve hostname` | Tailscale is off, or the name is wrong | Turn Tailscale on; try the full name from the app |
+| `Connection timed out` | That lab computer is offline | Check the Tailscale app; ask the lab owner |
 | `Permission denied (publickey)` | Account not ready yet, wrong user name, or a different key | Check the user name; ask the lab owner if the key was added |
 | `Enter passphrase` keeps failing | Wrong passphrase | If it's forgotten, make a new key (2.1) and send the new `.pub` |
 

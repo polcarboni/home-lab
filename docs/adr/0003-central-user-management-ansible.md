@@ -83,10 +83,10 @@ Applied on 2026-11-19; write-up with real output:
 
 **Follow-ups**
 
-- Tailscale access policy that limits **ports, not devices**: guests (shared
-  devices, `autogroup:shared`) reach port 22 only. Linux groups can't protect
-  network services. **Do this before the first guest is added or the first
-  service goes live.**
+- Network access for others: invitation to the tailnet, open policy for now
+  ([ADR 0004](0004-access-for-others-via-tailnet-invite.md)). Linux groups can't
+  protect network services, so the port-limiting policy from ADR 0004 comes
+  **before inviting anyone not fully trusted, or the first service**.
 - Disk quotas, especially on the Jetson (model weights).
 - Align the admin UID (Pi 1001 → 1000) before any shared storage between nodes.
 - Unknown `user` login account on the Jetson: locked on 2026-11-18 (it had no

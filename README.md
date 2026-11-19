@@ -11,7 +11,10 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 
 ## Access & security
 - **Network:** all nodes are connected over Tailscale; no ports are exposed to the
-  internet ([ADR 0001](docs/adr/0001-tailscale-for-remote-access.md)).
+  internet ([ADR 0001](docs/adr/0001-tailscale-for-remote-access.md)). Other people
+  join by invitation to the tailnet; for now every tailnet user can reach every
+  port ([ADR 0004](docs/adr/0004-access-for-others-via-tailnet-invite.md),
+  tracked in [current development](docs/current-development.md)).
 - **SSH:** key-only (Ed25519), no password or root login
   ([ADR 0002](docs/adr/0002-ssh-key-only-authentication.md)). Done on the
   Raspberry Pi and the Jetson. Tailscale ACLs to restrict who reaches which
@@ -38,6 +41,7 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 | [0001](docs/adr/0001-tailscale-for-remote-access.md) | Use Tailscale for remote access |
 | [0002](docs/adr/0002-ssh-key-only-authentication.md) | Key-only SSH authentication |
 | [0003](docs/adr/0003-central-user-management-ansible.md) | Central user and group management with Ansible |
+| [0004](docs/adr/0004-access-for-others-via-tailnet-invite.md) | Other people join by invitation to the tailnet |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).

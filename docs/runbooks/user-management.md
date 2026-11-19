@@ -152,22 +152,28 @@ sudo usermod -U -e '' <user>           # undo
 | `/srv/lab/showcase` | `root:lab-admins`, `2775` | everyone reads, admin writes | What guests should see: demos, notebooks, portfolio pointers |
 | `/srv/ml/models` (Jetson) | `root:gpu`, `2775` | GPU users read, admin curates | Shared model weights, so there's one copy instead of one per user |
 
-### Network level (Tailscale), planned
+### Network level (Tailscale)
+
+People join by **invitation to the tailnet**: no device sharing, nothing
+exposed outside the VPN ([ADR 0004](../adr/0004-access-for-others-via-tailnet-invite.md)).
+The newcomer's steps: [joining the lab](joining-the-lab.md).
+
+**Now:** the default policy is still in place, so every tailnet user can reach
+every device and port. Accepted while only trusted people are invited; tracked
+in [current development](../current-development.md).
 
 Linux groups protect what happens *after* login. They don't protect network
-services (web apps, databases, the Ollama API). Tailscale should limit **ports,
-not devices**:
+services (web apps, databases, the Ollama API). The planned policy limits
+**ports, not devices**:
 
 | Role | Devices | Ports |
 |---|---|---|
 | `admin` | all | all |
 | `member` | all | all (trusted) |
-| `guest` | all shared devices | `22` only (+ showcase port if a web demo exists) |
+| `guest` | lab nodes | `22` only (+ showcase port if a web demo exists) |
 
-Guests are added by **sharing devices with them** (they appear as
-`autogroup:shared` in the policy), not by inviting them as tailnet users.
-Apply this policy **before the first guest is added or the first service goes
-live**.
+Apply this policy **before inviting anyone who isn't fully trusted, or before
+the first service goes live**.
 
 ## 3. Files
 
