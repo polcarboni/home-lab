@@ -23,6 +23,8 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
   disable passwords, add or revoke keys and users, recover from a lockout.
   [User management runbook](docs/runbooks/user-management.md): add, test and
   remove users with Ansible.
+  [Joining the lab](docs/runbooks/joining-the-lab.md): for new users, join the
+  VPN and create an SSH key, in 2 steps.
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
