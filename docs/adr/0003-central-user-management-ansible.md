@@ -38,8 +38,8 @@ Access model (details in the [runbook](../runbooks/user-management.md#2-access-m
 - Fixed UID/GID ranges keep IDs identical on all nodes: members 5001–5099,
   guests 5101–5199, groups 3000–3004. These avoid the `adduser` range
   (1000–1999) and NVIDIA's service accounts on the Jetson (2000–2009). The
-  existing admin account is the exception: its UID differs (Pi 1001, Jetson 1000)
-  and is left as is for now.
+  existing admin account keeps the UID it was created with; it differed
+  (Pi 1001, Jetson 1000) and was aligned by hand to 1000 on 2026-11-20.
 - Private homes (`0700`), a shared workspace for members, and a read-only
   showcase for guests.
 
@@ -88,6 +88,7 @@ Applied on 2026-11-19; write-up with real output:
   protect network services, so the port-limiting policy from ADR 0004 comes
   **before inviting anyone not fully trusted, or the first service**.
 - Disk quotas, especially on the Jetson (model weights).
-- Align the admin UID (Pi 1001 → 1000) before any shared storage between nodes.
+- ~~Align the admin UID (Pi 1001 → 1000) before any shared storage between nodes.~~
+  Done on 2026-11-20.
 - Unknown `user` login account on the Jetson: locked on 2026-11-18 (it had no
   SSH key and had never logged in). Remove it once it's confirmed unused.

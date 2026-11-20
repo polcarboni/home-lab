@@ -112,17 +112,18 @@ Findings (2026-11-18):
 
 | | Pi | Jetson |
 |---|---|---|
-| `polcarboni` UID | **1001** | **1000** |
+| `polcarboni` UID | **1001** (→ 1000 on 2026-11-20) | **1000** |
 | Other login accounts | none | `user` (1001, `/bin/bash`) |
 | `docker` group | missing (no Docker) | 994 |
 | `video` / `render` GID | 44 / 992 | 44 / 104 (referenced by name, so fine) |
 | `/home/polcarboni` | `700` | `750` (to be set to `700`) |
 | Podman | not installed | not installed |
 
-**Known exception:** the admin account `polcarboni` keeps its existing,
-different UIDs. Ansible manages it by name and doesn't change its UID. All
-new accounts get fixed UIDs. Align the UIDs (Pi 1001 → 1000, which is free)
-before introducing shared storage (NFS, rsync with numeric owners).
+**Admin UID:** Ansible manages `polcarboni` by name and never changes its
+UID; all new accounts get fixed UIDs. The admin UID was different on the two
+nodes and was aligned by hand on 2026-11-20 (Pi 1001 → 1000, now 1000
+everywhere). Keep it identical when a node is (re)installed, before any shared
+storage (NFS, shared disks, rsync with numeric owners).
 
 When `AllowGroups ssh-users` is applied, accounts outside that group lose SSH
 access. They can still log in at the device's own console if they have a
