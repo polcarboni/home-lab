@@ -1,0 +1,33 @@
+# Host firewall for the Jetson, IPv4 (ADR 0005). Managed in the home-lab repo.
+# iptables-legacy: this kernel has no nftables add-ons (nft_ct, nft_counter, nft_log).
+# Table "mangle", chain LAB-INPUT: checked BEFORE the "filter" table, where Tailscale
+# accepts everything from tailscale0 (and moves its rule to the top on restart).
+# ACCEPT here only means "go on to the next table"; DROP here is final.
+# Loaded with: iptables-legacy-restore --noflush (the ":LAB-INPUT" line empties our
+# chain first; nothing else is touched). Every rule has its own packet counter.
+*mangle
+:LAB-INPUT - [0:0]
+# 1. Replies to connections this node started; drop broken packets
+-A LAB-INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A LAB-INPUT -m conntrack --ctstate INVALID -j DROP
+# 2. The node talking to itself
+-A LAB-INPUT -i lo -j ACCEPT
+# 3. Emergency path: NVIDIA USB network (needs a USB cable in the Jetson)
+-A LAB-INPUT -i l4tbr0 -m comment --comment "USB emergency path" -j ACCEPT
+# 4. Ping
+-A LAB-INPUT -p icmp -j ACCEPT
+# 5. Tailscale tunnel
+-A LAB-INPUT -p udp --dport 41641 -m comment --comment "Tailscale tunnel" -j ACCEPT
+# 6. Home network only (Wi-Fi, cable): DHCP replies, mDNS (avahi)
+-A LAB-INPUT -i wlP1p1s0 -p udp --dport 68 -j ACCEPT
+-A LAB-INPUT -i enP8p1s0 -p udp --dport 68 -j ACCEPT
+-A LAB-INPUT -i wlP1p1s0 -p udp --dport 5353 -j ACCEPT
+-A LAB-INPUT -i enP8p1s0 -p udp --dport 5353 -j ACCEPT
+# 7. SSH only through the VPN
+-A LAB-INPUT -i tailscale0 -p tcp --dport 22 -j ACCEPT
+# Everything else: drop. LAN chatter silently, the rest logged (max 5/min).
+-A LAB-INPUT -m addrtype --dst-type BROADCAST -m comment --comment "lan chatter" -j DROP
+-A LAB-INPUT -m addrtype --dst-type MULTICAST -m comment --comment "lan chatter" -j DROP
+-A LAB-INPUT -m limit --limit 5/min -j LOG --log-prefix "lab-drop: "
+-A LAB-INPUT -m comment --comment "dropped" -j DROP
+COMMIT

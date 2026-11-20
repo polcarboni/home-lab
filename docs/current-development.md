@@ -9,7 +9,7 @@ _Last updated: 2026-11-20_
 
 | Since | What | Why it's OK for now | Revisit when |
 |---|---|---|---|
-| 2026-11-19 | **All tailnet ports open:** every invited user can reach every device and port (Tailscale default policy) | Only trusted people are invited; no services are running. ACLs postponed on 2026-11-20 (host firewalls first) | Before inviting anyone not fully trusted, or the first service goes live |
+| 2026-11-19 | **No Tailscale ACLs:** the tailnet policy allows everything. Since 2026-11-20 the host firewalls (ADR 0005) limit tailnet users to SSH on the Pi and the Jetson | Only trusted people are invited; no services are running. ACLs postponed on 2026-11-20 | Before inviting anyone not fully trusted, or the first service goes live |
 | 2026-11-19 | A test guest account (role `guest`) is active on both nodes | Used to try guest access; it expires on 2026-11-26 | After 2026-11-26: remove it ([runbook section 7](runbooks/user-management.md#7-remove-a-user)) |
 
 Decision record: [ADR 0004](adr/0004-access-for-others-via-tailnet-invite.md).

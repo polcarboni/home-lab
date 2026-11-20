@@ -1,0 +1,25 @@
+# Host firewall for the Jetson, IPv6 (ADR 0005). Same rules as rules.v4; see there.
+*mangle
+:LAB-INPUT - [0:0]
+# 1. Replies; IPv6 network control first (neighbour discovery must never be dropped)
+-A LAB-INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A LAB-INPUT -p ipv6-icmp -j ACCEPT
+-A LAB-INPUT -m conntrack --ctstate INVALID -j DROP
+# 2. The node talking to itself
+-A LAB-INPUT -i lo -j ACCEPT
+# 3. Emergency path: NVIDIA USB network
+-A LAB-INPUT -i l4tbr0 -m comment --comment "USB emergency path" -j ACCEPT
+# 5. Tailscale tunnel
+-A LAB-INPUT -p udp --dport 41641 -m comment --comment "Tailscale tunnel" -j ACCEPT
+# 6. Home network only: DHCPv6 replies (from link-local), mDNS (avahi)
+-A LAB-INPUT -i wlP1p1s0 -s fe80::/10 -p udp --dport 546 -j ACCEPT
+-A LAB-INPUT -i enP8p1s0 -s fe80::/10 -p udp --dport 546 -j ACCEPT
+-A LAB-INPUT -i wlP1p1s0 -p udp --dport 5353 -j ACCEPT
+-A LAB-INPUT -i enP8p1s0 -p udp --dport 5353 -j ACCEPT
+# 7. SSH only through the VPN
+-A LAB-INPUT -i tailscale0 -p tcp --dport 22 -j ACCEPT
+# Everything else: drop. Multicast chatter silently, the rest logged (max 5/min).
+-A LAB-INPUT -d ff00::/8 -m comment --comment "lan chatter" -j DROP
+-A LAB-INPUT -m limit --limit 5/min -j LOG --log-prefix "lab-drop: "
+-A LAB-INPUT -m comment --comment "dropped" -j DROP
+COMMIT

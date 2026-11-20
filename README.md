@@ -22,7 +22,7 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 - **Host firewall:** nftables, default drop; SSH only through Tailscale, never
   from the home Wi-Fi or the internet
   ([ADR 0005](docs/adr/0005-host-firewall-nftables.md),
-  [runbook](docs/runbooks/host-firewall.md)). Applied on the Pi; Jetson next.
+  [runbook](docs/runbooks/host-firewall.md)). Applied on the Pi and the Jetson.
 - **Users & groups:** managed with Ansible from one list; SSH access by group
   (`AllowGroups ssh-users`), roles admin / member / guest
   ([ADR 0003](docs/adr/0003-central-user-management-ansible.md)).
@@ -53,5 +53,5 @@ Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.m
 
 ## Status
 Early setup. SSH hardened on all nodes (key-only); users and groups managed with
-Ansible; host firewall on the Pi. Next: host firewall on the Jetson, then DNS.
+Ansible; host firewall on the Pi and the Jetson. Next: DNS for the lab.
 No services deployed yet.

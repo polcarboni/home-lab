@@ -1,6 +1,6 @@
 # ADR 0005: Host firewall with nftables, default drop
 
-- **Status:** Accepted (applied on the Pi 2026-11-20; Jetson to do)
+- **Status:** Accepted (applied on the Pi and the Jetson, 2026-11-20)
 - **Date:** 2026-11-20
 
 ## Context
@@ -43,6 +43,27 @@ every path (VPN, Wi-Fi, cable, internet), not only the VPN.
 - Outbound and forwarding are not restricted by this table.
 - Rollout is lockout-safe: validate with `nft -c`, load with an automatic undo
   timer, test from a new session, then make it permanent with Ansible.
+
+## Exception: the Jetson uses iptables-legacy (2026-11-20)
+
+NVIDIA's kernel (`5.15-tegra`) ships only the nftables core
+(`CONFIG_NF_TABLES=m`), without the add-ons the rules need: `nft_ct`
+(connection state), `nft_counter`, `nft_limit`, `nft_log`. `nft -c` fails with
+`Could not process rule: No such file or directory`. The iptables-legacy
+equivalents (`xt_conntrack`, `xt_limit`, `xt_LOG`, `xt_addrtype`) are present,
+and Tailscale and Docker already use iptables-legacy there.
+
+- Same rules, written for iptables-legacy (`rules.v4` / `rules.v6`), loaded by a
+  small script through the same `lab-firewall.service`.
+- They live in the **`mangle` table** (chain `LAB-INPUT`, first rule of mangle
+  `INPUT`), not in `filter`. In iptables the first ACCEPT in a table wins, and
+  Tailscale's `ts-input` (accept everything from `tailscale0`) sits at the top
+  of filter `INPUT` and is put back there when Tailscale restarts. The mangle
+  table is checked before filter, so our drops come first regardless of
+  Tailscale's order. An ACCEPT in mangle only passes the packet on to filter,
+  where Tailscale's anti-spoofing rules still apply.
+- Alternative rejected for now: building the missing nftables modules for the
+  NVIDIA kernel (own kernel build, redone on every kernel update).
 
 ## Consequences
 

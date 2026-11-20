@@ -40,3 +40,7 @@ lab_workspaces:
   - { path: /srv/lab/shared,   group: lab-shared, mode: "2770" }
   - { path: /srv/lab/showcase, group: lab-admins, mode: "2775" }
   - { path: /srv/ml/models,    group: gpu,        mode: "2775", only_on: gpu_nodes }
+
+# Host firewall variant (ADR 0005): nftables, or iptables-legacy per node in the
+# inventory (kernels without the nftables add-ons, e.g. the Jetson).
+lab_firewall_backend: nftables

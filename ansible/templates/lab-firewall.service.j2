@@ -1,8 +1,13 @@
 # Managed by Ansible (home-lab). Host firewall, ADR 0005.
-# Loads only our own table "inet lab"; Tailscale's and Docker's rules are not touched
+{% if lab_firewall_backend == 'iptables-legacy' %}
+# iptables-legacy variant: chain LAB-INPUT in the mangle table; Tailscale's and
+# Docker's rules are not touched.
+{% else %}
+# Loads only our own table "inet lab"; Tailscale's rules are not touched
 # (that's why the distribution's nftables.service, which flushes everything, is not used).
+{% endif %}
 [Unit]
-Description=Home-lab host firewall (nftables table inet lab)
+Description=Home-lab host firewall ({{ lab_firewall_backend }})
 DefaultDependencies=no
 Before=network-pre.target
 Wants=network-pre.target
@@ -10,9 +15,15 @@ Wants=network-pre.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+{% if lab_firewall_backend == 'iptables-legacy' %}
+ExecStart=/usr/local/sbin/lab-firewall-iptables start
+ExecReload=/usr/local/sbin/lab-firewall-iptables reload
+ExecStop=/usr/local/sbin/lab-firewall-iptables stop
+{% else %}
 ExecStart=/usr/sbin/nft -f /etc/nftables.d/lab.nft
 ExecReload=/usr/sbin/nft -f /etc/nftables.d/lab.nft
 ExecStop=/usr/sbin/nft delete table inet lab
+{% endif %}
 
 [Install]
 WantedBy=multi-user.target

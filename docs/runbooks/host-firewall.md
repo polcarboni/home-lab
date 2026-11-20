@@ -6,16 +6,17 @@ reachable **only through Tailscale**, never from the home Wi-Fi or the internet.
 Related: [ADR 0005](../adr/0005-host-firewall-nftables.md),
 [Pi notes](../../hosts/pi/README.md), [Jetson notes](../../hosts/jetson/README.md).
 
-Status: applied on the Raspberry Pi (2026-11-20). Jetson: to do.
+Status: applied on the Raspberry Pi (nftables) and the Jetson (iptables-legacy), 2026-11-20.
 
 ## 1. How it works
 
 | Part | Where | What |
 |---|---|---|
-| Rules | `ansible/files/firewall/<node>.nft` → `/etc/nftables.d/lab.nft` | One table `inet lab` (IPv4 + IPv6), chain `input`, `policy drop` |
-| Loader | `ansible/templates/lab-firewall.service.j2` → `lab-firewall.service` | Loads the table at boot, before the network. `stop` deletes the table |
-| Playbook | `ansible/firewall.yml` | Installs both, validates with `nft -c`, enables the service |
-| Hosts | `[firewall]` group in `ansible/inventory.ini` | Nodes that have a rule file |
+| Rules (nftables) | `ansible/files/firewall/<node>.nft` → `/etc/nftables.d/lab.nft` | One table `inet lab` (IPv4 + IPv6), chain `input`, `policy drop` |
+| Rules (iptables-legacy) | `ansible/files/firewall/<node>.rules.v4` / `.v6` → `/etc/lab-firewall/` | Chain `LAB-INPUT` in the `mangle` table, ending in `DROP` (see section 8) |
+| Loader | `ansible/templates/lab-firewall.service.j2` → `lab-firewall.service` | Loads the rules at boot, before the network. `stop` removes them |
+| Playbook | `ansible/firewall.yml` | Installs the rules, validates them before installing, enables the service |
+| Hosts | `[firewall]` group in `ansible/inventory.ini` | Nodes with a rule file; `lab_firewall_backend=iptables-legacy` per node where needed (default `nftables`, in `group_vars/all/main.yml`) |
 
 Only our own table is touched. Tailscale (and Docker on the Jetson) keep their
 own tables. A packet has to pass every table, so a drop in ours is final.
@@ -142,3 +143,50 @@ lab-drop: IN=wlan0 … SRC=192.0.2.32 DST=192.0.2.33 … PROTO=TCP … DPT=22 �
 Seen on the Pi (2026-11-20): the SSH test from the laptop via Wi-Fi, and UDP
 replies from the router to Tailscale's UPnP port-mapping requests. Blocking
 those is fine: Tailscale connects directly without UPnP.
+
+## 8. Jetson: the iptables-legacy variant
+
+NVIDIA's kernel has only the nftables core, not the add-ons the rules need
+(`nft_ct`, `nft_counter`, `nft_log`): `nft -c` fails with `Could not process
+rule: No such file or directory`. Check on any node:
+
+```bash
+zcat /proc/config.gz | grep -E 'CONFIG_NF_TABLES=|CONFIG_NFT_(CT|COUNTER|LOG|LIMIT)='
+ls /lib/modules/$(uname -r)/kernel/net/netfilter/ | grep -E '^nft_|^xt_'
+```
+
+So the Jetson runs the same rules with iptables-legacy (ADR 0005, exception):
+
+| Part | Where |
+|---|---|
+| Rules | `/etc/lab-firewall/rules.v4`, `rules.v6` (`iptables-restore` format) |
+| Loader | `/usr/local/sbin/lab-firewall-iptables start\|reload\|stop\|test` |
+| Hook | `-A INPUT -j LAB-INPUT` as the first rule of the **mangle** table |
+
+Why `mangle`: Tailscale's `ts-input` (accept everything from `tailscale0`) is
+the first rule of filter `INPUT` and is put back on top when `tailscaled`
+restarts. The mangle table is checked before filter, so our drops win either
+way. An ACCEPT in mangle only passes the packet on to filter.
+
+Manual first test (instead of section 3's `nft` commands):
+
+```bash
+sudo install -d -m 755 /etc/lab-firewall
+sudo install -m 644 ~/<node>.rules.v4 /etc/lab-firewall/rules.v4
+sudo install -m 644 ~/<node>.rules.v6 /etc/lab-firewall/rules.v6
+sudo install -m 755 ~/lab-firewall-iptables.sh /usr/local/sbin/lab-firewall-iptables
+sudo lab-firewall-iptables test                                  # rules OK
+sudo systemd-run --on-active=180 --unit=lab-fw-undo /usr/local/sbin/lab-firewall-iptables stop \
+  && sudo lab-firewall-iptables start && echo LOADED
+```
+
+Inspect:
+
+```bash
+sudo iptables-legacy -t mangle -S INPUT              # -A INPUT -j LAB-INPUT
+sudo iptables-legacy -t mangle -L LAB-INPUT -v -n    # rules with packet counters
+sudo ip6tables-legacy -t mangle -L LAB-INPUT -v -n
+```
+
+Extra test for this variant: `sudo systemctl restart tailscaled`, then
+`nc -zv -w 3 <tailscale-ip> 111` must still time out (2026-11-20: it does).

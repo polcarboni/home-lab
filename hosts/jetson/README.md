@@ -43,8 +43,9 @@ The Jetson uses **iptables-legacy** (`iptables v1.8.7 (legacy)`), not nftables:
 Tailscale can't add its connmark rule. Only needed for exit-node / subnet-router
 use; normal tailnet access works.
 
-For the host firewall: choose legacy vs nftables, and keep Docker's rules
-working (`DOCKER-USER` chain).
+Host firewall since 2026-11-20: iptables-legacy, chain `LAB-INPUT` in the mangle
+table (the kernel lacks the nftables add-ons). Docker's and Tailscale's rules are
+untouched. See the [runbook](../../docs/runbooks/host-firewall.md#8-jetson-the-iptables-legacy-variant).
 
 ## Measurements
 
@@ -57,5 +58,7 @@ Wi-Fi signal −57 dBm (good), 5 GHz.
 |---|---|---|
 | 2026-11-20 | `rpcbind.service` + `rpcbind.socket` masked (`systemctl mask --now`). Check: no listener on 111; `nc -zv nvidia-jetson-orin-nx 111` refused, port 22 succeeds | `sudo systemctl unmask rpcbind.service rpcbind.socket && sudo systemctl enable --now rpcbind.socket rpcbind.service` |
 | 2026-11-20 | Wi-Fi power save off: `iw dev wlP1p1s0 set power_save off` (now) + `nmcli connection modify "<wifi>" 802-11-wireless.powersave 2` (persistent). Check after next reboot: `iw dev wlP1p1s0 get power_save` → off | `sudo nmcli connection modify "<wifi>" 802-11-wireless.powersave 0` |
+
+| 2026-11-20 | Host firewall: `LAB-INPUT` (mangle) via `ansible/firewall.yml` (`lab-firewall.service`). Tests: SSH via Tailscale OK, via Wi-Fi timed out, port 111 via Tailscale timed out; still after reboot and after `systemctl restart tailscaled`; second run changed=0 | `sudo systemctl disable --now lab-firewall` |
 
 To do: move "services turned off" into Ansible so a rebuilt Jetson stays the same.
