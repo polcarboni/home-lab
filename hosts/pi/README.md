@@ -33,11 +33,35 @@ the router, and gets its own negative test.
 Firewall: none of our own yet; only Tailscale's chains (`ts-input`,
 `ts-forward`), with `policy accept`. Every tailnet device can reach every port.
 
+## Measurements (2026-11-20, Pi → Jetson, both on the same 5 GHz Wi-Fi)
+
+| | Pi | Jetson |
+|---|---|---|
+| Wi-Fi signal (`iw dev <if> link`) | −68 dBm (OK, near weak) | −57 dBm (good) |
+| Radio bitrate rx / tx | 263 / 195 Mbit/s | 527 / 117 Mbit/s |
+
+| Path | `iperf3` (receiver) | Retransmits | `ping` avg (min–max) |
+|---|---|---|---|
+| Direct, home LAN | 90.4 Mbit/s | 101 | 168 ms (6–432), power save on |
+| Through Tailscale (`100.64.0.x`) | 80.8 Mbit/s (≈ −10 %) | 73 | `tailscale ping`: 140 ms, direct path (no relay) |
+| Direct, power save **off** | | | **35 ms (3–100)**; `tailscale ping` 4 ms |
+
+Findings:
+- Wi-Fi power save caused most of the delay spikes; turned off on both nodes (see Changes).
+- The Pi is the weaker Wi-Fi link; a cable would help its gateway role.
+- **Name resolution:** on the Pi, `nvidia-jetson-orin-nx` resolves through the
+  home router (`.home`, the Jetson's public IPv6), not Tailscale MagicDNS
+  (`tailscale status`: "/etc/resolv.conf overwritten"). Traffic by name skips the
+  VPN. To fix in the DNS step, before firewall rules depend on `tailscale0`.
+- Pending package updates: 304 (Pi), 552 (Jetson).
+
 ## Changes
 
 | Date | Change | Rollback |
 |---|---|---|
 | 2026-11-20 | Admin UID/GID 1001 → 1000 | see `docs/runbooks/user-management.md` (admin UID) |
 | 2026-11-20 | `rpcbind.service` + `rpcbind.socket` masked (`systemctl mask --now`). Check: no listener on 111; `nc -zv raspberrypi 111` refused, port 22 succeeds | `sudo systemctl unmask rpcbind.service rpcbind.socket && sudo systemctl enable --now rpcbind.socket rpcbind.service` |
+| 2026-11-20 | Wi-Fi power save off: `iw dev wlan0 set power_save off` (now) + `nmcli connection modify "<wifi>" 802-11-wireless.powersave 2` (persistent). Check after next reboot: `iw dev wlan0 get power_save` → off | `sudo nmcli connection modify "<wifi>" 802-11-wireless.powersave 0` |
+
 
 To do: move "services turned off" into Ansible so a rebuilt Pi stays the same.

@@ -46,10 +46,16 @@ use; normal tailnet access works.
 For the host firewall: choose legacy vs nftables, and keep Docker's rules
 working (`DOCKER-USER` chain).
 
+## Measurements
+
+Pi ↔ Jetson speed and delay (2026-11-20): see [the Pi notes](../pi/README.md#measurements-2026-11-20-pi--jetson-both-on-the-same-5-ghz-wi-fi).
+Wi-Fi signal −57 dBm (good), 5 GHz.
+
 ## Changes
 
 | Date | Change | Rollback |
 |---|---|---|
 | 2026-11-20 | `rpcbind.service` + `rpcbind.socket` masked (`systemctl mask --now`). Check: no listener on 111; `nc -zv nvidia-jetson-orin-nx 111` refused, port 22 succeeds | `sudo systemctl unmask rpcbind.service rpcbind.socket && sudo systemctl enable --now rpcbind.socket rpcbind.service` |
+| 2026-11-20 | Wi-Fi power save off: `iw dev wlP1p1s0 set power_save off` (now) + `nmcli connection modify "<wifi>" 802-11-wireless.powersave 2` (persistent). Check after next reboot: `iw dev wlP1p1s0 get power_save` → off | `sudo nmcli connection modify "<wifi>" 802-11-wireless.powersave 0` |
 
 To do: move "services turned off" into Ansible so a rebuilt Jetson stays the same.
