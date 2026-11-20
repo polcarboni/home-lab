@@ -30,8 +30,9 @@ the router, and gets its own negative test.
 | 546/udp | `NetworkManager` | link-local IPv6 | needed (DHCPv6 client) |
 | ~~111/tcp+udp~~ | ~~`rpcbind`~~ | ~~all~~ | **masked 2026-11-20** (NFS helper, unused) |
 
-Firewall: none of our own yet; only Tailscale's chains (`ts-input`,
-`ts-forward`), with `policy accept`. Every tailnet device can reach every port.
+Firewall (before 2026-11-20): only Tailscale's chains (`ts-input`,
+`ts-forward`), with `policy accept`. Now: our own table `inet lab`, default drop,
+SSH only via `tailscale0` ([runbook](../../docs/runbooks/host-firewall.md)).
 
 ## Measurements (2026-11-20, Pi → Jetson, both on the same 5 GHz Wi-Fi)
 
@@ -63,5 +64,6 @@ Findings:
 | 2026-11-20 | `rpcbind.service` + `rpcbind.socket` masked (`systemctl mask --now`). Check: no listener on 111; `nc -zv raspberrypi 111` refused, port 22 succeeds | `sudo systemctl unmask rpcbind.service rpcbind.socket && sudo systemctl enable --now rpcbind.socket rpcbind.service` |
 | 2026-11-20 | Wi-Fi power save off: `iw dev wlan0 set power_save off` (now) + `nmcli connection modify "<wifi>" 802-11-wireless.powersave 2` (persistent). Check after next reboot: `iw dev wlan0 get power_save` → off | `sudo nmcli connection modify "<wifi>" 802-11-wireless.powersave 0` |
 
+| 2026-11-20 | Host firewall: table `inet lab` via `ansible/firewall.yml` (`lab-firewall.service`). Tests: SSH via Tailscale OK, via Wi-Fi timed out, port 111 timed out; back after reboot | `sudo systemctl disable --now lab-firewall` |
 
 To do: move "services turned off" into Ansible so a rebuilt Pi stays the same.

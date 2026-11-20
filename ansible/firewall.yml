@@ -1,0 +1,50 @@
+# Host firewall (ADR 0005): one nftables table "inet lab" per node, default drop.
+# Rules per node: files/firewall/<inventory_hostname>.nft
+#   Dry run:  ansible-playbook firewall.yml --check --diff -K
+#   Apply:    ansible-playbook firewall.yml --diff -K
+#   Rollback on a node: sudo systemctl disable --now lab-firewall  (removes the table)
+# See docs/runbooks/host-firewall.md
+- name: Host firewall
+  hosts: firewall
+  become: true
+
+  tasks:
+    - name: nftables is installed
+      ansible.builtin.apt:
+        name: nftables
+        state: present
+
+    - name: Folder for the rule file
+      ansible.builtin.file:
+        path: /etc/nftables.d
+        state: directory
+        mode: "0755"
+
+    - name: Rule file (checked with nft -c before it is installed)
+      ansible.builtin.copy:
+        src: "files/firewall/{{ inventory_hostname }}.nft"
+        dest: /etc/nftables.d/lab.nft
+        mode: "0644"
+        validate: /usr/sbin/nft -c -f %s
+      notify: Reload firewall
+
+    - name: systemd unit that loads the table at boot
+      ansible.builtin.template:
+        src: templates/lab-firewall.service.j2
+        dest: /etc/systemd/system/lab-firewall.service
+        mode: "0644"
+      notify: Reload firewall
+
+    - name: Firewall enabled at boot and running
+      ansible.builtin.systemd:
+        name: lab-firewall
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Reload firewall
+      ansible.builtin.systemd:
+        name: lab-firewall
+        state: reloaded
+        daemon_reload: true

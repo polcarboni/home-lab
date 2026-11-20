@@ -1,0 +1,48 @@
+#!/usr/sbin/nft -f
+# Host firewall for the Raspberry Pi (ADR 0005). Managed in the home-lab repo.
+# Only our own table "inet lab" is touched; Tailscale's tables stay as they are.
+
+# Make reloading safe: create the table if missing, then delete it, then rebuild.
+table inet lab
+delete table inet lab
+
+table inet lab {
+    # Interfaces of the home network (Wi-Fi now, cable if plugged in later)
+    set lan_ifs {
+        type ifname
+        elements = { "wlan0", "eth0" }
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # 1. Replies to connections this node started; drop broken packets
+        ct state established,related accept
+        ct state invalid drop
+
+        # 2. The node talking to itself
+        iifname "lo" accept
+
+        # 3. Ping and IPv6 network control (IPv6 breaks without ICMPv6)
+        meta l4proto icmp accept
+        meta l4proto ipv6-icmp accept
+
+        # 4. Tailscale tunnel (direct connections between devices)
+        udp dport 41641 accept
+
+        # 5. Home network only: DHCP / DHCPv6 replies, mDNS (avahi)
+        iifname @lan_ifs udp dport 68 accept
+        iifname @lan_ifs ip6 saddr fe80::/10 udp dport 546 accept
+        iifname @lan_ifs udp dport 5353 accept
+
+        # 6. SSH only through the VPN
+        iifname "tailscale0" tcp dport 22 accept
+
+        # Everything else: dropped by the policy.
+        # Broadcast/multicast chatter from other LAN devices: drop without logging.
+        meta pkttype { broadcast, multicast } counter drop comment "lan chatter"
+        # The rest (someone trying this node directly): log a few (max 5/min) and count.
+        limit rate 5/minute log prefix "lab-drop: "
+        counter comment "dropped"
+    }
+}

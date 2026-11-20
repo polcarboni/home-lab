@@ -19,6 +19,10 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
   ([ADR 0002](docs/adr/0002-ssh-key-only-authentication.md)). Done on the
   Raspberry Pi and the Jetson. Tailscale ACLs to restrict who reaches which
   host are planned.
+- **Host firewall:** nftables, default drop; SSH only through Tailscale, never
+  from the home Wi-Fi or the internet
+  ([ADR 0005](docs/adr/0005-host-firewall-nftables.md),
+  [runbook](docs/runbooks/host-firewall.md)). Applied on the Pi; Jetson next.
 - **Users & groups:** managed with Ansible from one list; SSH access by group
   (`AllowGroups ssh-users`), roles admin / member / guest
   ([ADR 0003](docs/adr/0003-central-user-management-ansible.md)).
@@ -42,10 +46,12 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 | [0002](docs/adr/0002-ssh-key-only-authentication.md) | Key-only SSH authentication |
 | [0003](docs/adr/0003-central-user-management-ansible.md) | Central user and group management with Ansible |
 | [0004](docs/adr/0004-access-for-others-via-tailnet-invite.md) | Other people join by invitation to the tailnet |
+| [0005](docs/adr/0005-host-firewall-nftables.md) | Host firewall with nftables, default drop |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
 
 ## Status
 Early setup. SSH hardened on all nodes (key-only); users and groups managed with
-Ansible. Next: Tailscale ACLs. No services deployed yet.
+Ansible; host firewall on the Pi. Next: host firewall on the Jetson, then DNS.
+No services deployed yet.

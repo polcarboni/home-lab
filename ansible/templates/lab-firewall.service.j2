@@ -1,0 +1,18 @@
+# Managed by Ansible (home-lab). Host firewall, ADR 0005.
+# Loads only our own table "inet lab"; Tailscale's and Docker's rules are not touched
+# (that's why the distribution's nftables.service, which flushes everything, is not used).
+[Unit]
+Description=Home-lab host firewall (nftables table inet lab)
+DefaultDependencies=no
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables.d/lab.nft
+ExecReload=/usr/sbin/nft -f /etc/nftables.d/lab.nft
+ExecStop=/usr/sbin/nft delete table inet lab
+
+[Install]
+WantedBy=multi-user.target
