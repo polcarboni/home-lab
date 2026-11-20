@@ -180,6 +180,8 @@ with real command output, managed by Ansible where possible.
 - [ ] Decide the ADR 0003 question (web-only for others?).
 
 ### Step 1: Tailscale ACLs
+_Postponed on 2026-11-20: Steps 0 and 2 (host firewalls) come first; they don't depend on the ACLs._
+
 - [ ] Tag nodes (e.g. `tag:gateway` Pi, `tag:gpu` Jetson, `tag:compute` laptop).
 - [ ] Rules: me → everything; everyone else → Pi `:443` only; Pi → Jetson API port.
 - [ ] Add ACL `tests` to the policy so it checks itself.
