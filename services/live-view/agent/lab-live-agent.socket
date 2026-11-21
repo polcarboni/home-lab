@@ -1,0 +1,14 @@
+# lab-live agent (ADR 0009): systemd listens; each connection starts one agent.
+# Temporary port 8000 (already open Pi -> Jetson); moves to 9101 in plan step 2.
+# Reachable only over Tailscale: the host firewall accepts 8000 on tailscale0 only.
+[Unit]
+Description=lab-live agent socket (ADR 0009)
+
+[Socket]
+ListenStream=8000
+# One agent process per connection (lab-live-agent@<n>.service).
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target
