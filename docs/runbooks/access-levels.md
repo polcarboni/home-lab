@@ -45,6 +45,10 @@ tailscale status
 
 ### Check level 2
 
+Windows users can run [`lab-check.cmd`](../../scripts/windows/lab-check.cmd)
+and send you the report ([joining the lab](joining-the-lab.md), section 1.5;
+[how to read it](../../scripts/windows/README.md)). Or by hand:
+
 | Test | From | Command | Expected |
 |---|---|---|---|
 | ✅ The VPN works | Their device | `tailscale ping raspberrypi` | `pong from raspberrypi …` |

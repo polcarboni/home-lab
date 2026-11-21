@@ -87,6 +87,24 @@ addresses._ They'll open in your normal browser, as long as Tailscale is on.
 > Tailscale must be **on** whenever you use the lab. You can leave it on all
 > the time.
 
+### 1.5 Send a check report to the lab owner (Windows)
+
+This lets the lab owner see that everything works for you, without you typing
+any commands.
+
+1. Download **`lab-check.cmd`** from the link the lab owner sends you.
+   If the browser warns "isn't commonly downloaded": **⋯** → **Keep**.
+2. Make sure Tailscale is **on**, then **double-click** `lab-check.cmd`.
+   If Windows says "Windows protected your PC": **More info** → **Run anyway**.
+3. A black window shows the checks (about one minute). It doesn't change
+   anything on your computer.
+4. At the end a folder opens with the report selected: a file on your Desktop
+   called `lab-check-<your computer>-<date>.txt`.
+5. **Send that file** to the lab owner (email or chat), then press any key to
+   close the window.
+
+Some lines say **FAIL**? Send the file anyway: it shows the lab owner what to fix.
+
 ---
 
 ## Part 2: SSH access (only if you were offered an account)

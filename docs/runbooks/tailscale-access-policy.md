@@ -127,6 +127,12 @@ From a **new** terminal (keep the old sessions open).
 
 ### Non-admin tester (their device), if you have one
 
+On Windows, easiest: they double-click
+[`scripts/windows/lab-check.cmd`](../../scripts/windows/lab-check.cmd) and send
+you the report ([how to read it](../../scripts/windows/README.md)). Expected:
+"Other people's devices: none visible", SSH port reachable, SSH login refused
+without an account. Or by hand:
+
 | Test | Command | Expected |
 |---|---|---|
 | ✅ Pi reachable | `tailscale ping raspberrypi` | `pong from raspberrypi …` |

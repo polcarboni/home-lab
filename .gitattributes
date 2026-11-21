@@ -1,0 +1,2 @@
+# Windows batch files: keep CRLF exactly as committed (also in GitHub downloads)
+*.cmd -text
