@@ -1,0 +1,30 @@
+; Managed by Ansible (home-lab, monitoring.yml, ADR 0008). Local changes are overwritten.
+; Only the settings that differ from Grafana's defaults (/usr/share/grafana/conf/defaults.ini).
+
+[server]
+; All interfaces; the host firewall allows 3000 only on tailscale0, and the
+; Tailscale policy only for the admin.
+http_port = {{ grafana_port }}
+
+[users]
+allow_sign_up = false
+
+[auth.anonymous]
+; Phase 3: a read-only status page for VPN users. Off until then.
+enabled = false
+
+[security]
+disable_gravatar = true
+
+[snapshots]
+external_enabled = false
+
+[analytics]
+; No usage reports or update checks sent to Grafana Labs.
+reporting_enabled = false
+check_for_updates = false
+check_for_plugin_updates = false
+feedback_links_enabled = false
+
+[news]
+news_feed_enabled = false

@@ -1,8 +1,11 @@
-# Monitoring (ADR 0008), phase 1: node_exporter on every node in [monitored],
-# Prometheus on [monitoring_server] (the Pi), which scrapes them all.
+# Monitoring (ADR 0008):
+#   phase 1: node_exporter on every node in [monitored], Prometheus on
+#            [monitoring_server] (the Pi), which scrapes them all;
+#   phase 2: Grafana on [monitoring_server], with the Prometheus data source and
+#            the dashboards in files/grafana/dashboards/ (folder "Lab").
 #   Dry run:  ansible-playbook monitoring.yml --check --diff -K
 #   Apply:    ansible-playbook monitoring.yml --diff -K
-#   Needs: the Pi firewall opened for 9090 (firewall.yml), the Tailscale policy
+#   Needs: the Pi firewall opened for 9090 and 3000 (firewall.yml), the Tailscale policy
 #          rule Pi -> Jetson tcp:9100 (ADR 0007).
 # See docs/runbooks/monitoring.md
 - name: node_exporter on every monitored node
@@ -105,3 +108,94 @@
         name: prometheus
         state: reloaded
       ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Grafana on the monitoring server
+  hosts: monitoring_server
+  become: true
+
+  tasks:
+    - name: Helper library for the repository task below
+      ansible.builtin.apt:
+        name: python3-debian
+        state: present
+        install_recommends: false
+
+    - name: Grafana's apt repository (key downloaded to /etc/apt/keyrings)
+      ansible.builtin.deb822_repository:
+        name: grafana
+        types: deb
+        uris: https://apt.grafana.com
+        suites: stable
+        components: main
+        signed_by: https://apt.grafana.com/gpg.key
+      # In a dry run the helper library isn't installed yet
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Grafana is installed
+      ansible.builtin.apt:
+        name: grafana
+        state: present
+        install_recommends: false
+        update_cache: true
+      # In a dry run the repository isn't added yet, so the package is unknown
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Grafana settings
+      ansible.builtin.template:
+        src: templates/grafana.ini.j2
+        dest: /etc/grafana/grafana.ini
+        owner: root
+        group: grafana
+        mode: "0640"
+      notify: Restart grafana
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Data source Prometheus (provisioned, read-only in the UI)
+      ansible.builtin.template:
+        src: templates/grafana-datasources.yaml.j2
+        dest: /etc/grafana/provisioning/datasources/lab.yaml
+        owner: root
+        group: grafana
+        mode: "0640"
+      notify: Restart grafana
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Dashboard provider (folder "Lab")
+      ansible.builtin.template:
+        src: templates/grafana-dashboards.yaml.j2
+        dest: /etc/grafana/provisioning/dashboards/lab.yaml
+        owner: root
+        group: grafana
+        mode: "0640"
+      notify: Restart grafana
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Folder for the dashboard files
+      ansible.builtin.file:
+        path: "{{ grafana_dashboards_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Dashboards from the repo
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ grafana_dashboards_dir }}/"
+        mode: "0644"
+      loop: "{{ query('fileglob', 'files/grafana/dashboards/*.json') }}"
+      # Grafana re-reads this folder by itself (every 10 s); no restart needed
+
+    - name: Grafana enabled at boot and running
+      ansible.builtin.systemd:
+        name: grafana-server
+        enabled: true
+        state: started
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Restart grafana
+      ansible.builtin.systemd:
+        name: grafana-server
+        state: restarted
+      ignore_errors: "{{ ansible_check_mode }}"
+
