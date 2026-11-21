@@ -33,6 +33,11 @@
 		// gets a shell (key-only, AllowGroups ssh-users).
 		// Possible improvement (ADR 0007): limit this to a group:ssh-users.
 		{"src": ["autogroup:member"], "dst": ["tag:gateway", "tag:gpu"], "ip": ["tcp:22"]},
+
+		// Pi → Jetson: the Pi's web app calls the translation API (8000) and
+		// monitoring reads node_exporter (9100). VPN users never reach the
+		// Jetson directly (except SSH): they go through the Pi.
+		{"src": ["tag:gateway"], "dst": ["tag:gpu"], "ip": ["tcp:8000", "tcp:9100"]},
 	],
 
 	// Checked on every save; a failing test blocks the save.
@@ -42,6 +47,12 @@
 		{
 			"src":    "owner@github",
 			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443", "tag:gpu:8000"],
+		},
+		// Pi: only the Jetson's service ports, no SSH
+		{
+			"src":    "tag:gateway",
+			"accept": ["tag:gpu:8000", "tag:gpu:9100"],
+			"deny":   ["tag:gpu:22"],
 		},
 	],
 }

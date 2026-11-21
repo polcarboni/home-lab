@@ -28,6 +28,7 @@ Anything not listed is blocked.
 | `group:admins` (the owner's logins only) | Every device, every port | Administration |
 | Every tailnet user (`autogroup:member`) | Pi (`tag:gateway`) `:443` | Level 2: web services through the Pi |
 | Every tailnet user (`autogroup:member`) | Pi and Jetson (`tag:gateway`, `tag:gpu`) `:22` | Level 3 login is decided by Linux, see below |
+| The Pi (`tag:gateway`) | Jetson `:8000` (translation API) and `:9100` (monitoring) | The Pi's web app uses the Jetson **for** VPN users, who never connect to the Jetson themselves (added 2026-11-21, ahead of the services) |
 
 - **Machines get tags** (`tag:gateway` = Pi, `tag:gpu` = Jetson). Rules point
   at tags, not at machine names or IPs. Only admins may set tags.
@@ -98,8 +99,13 @@ Anything not listed is blocked.
   `:22` to it. One group and one line; then giving SSH needs both Tailscale and
   Linux. Do it **before inviting anyone who isn't fully trusted, or who stays
   long-term without needing a shell.**
-- When the Pi needs to reach the Jetson (monitoring, translation API), add a
-  `tag:gateway → tag:gpu:<port>` rule.
+- Pi → Jetson `:8000` / `:9100` is open **before** the services exist, so they
+  work when deployed. Same ports opened on the Jetson's host firewall
+  (`tailscale0` only). If a service ends up on another port, change both.
+- **Docker on the Jetson:** a port published by Docker (`-p 8000:8000`) skips
+  the host firewall's INPUT chain and listens on every interface (also the home
+  Wi-Fi). Publish it on the Tailscale address only, or use host networking, so
+  the rules above still apply.
 
 This ADR replaces the "default policy stays" part of ADR 0004.
 
@@ -122,5 +128,10 @@ This ADR replaces the "default policy stays" part of ADR 0004.
   `tailscale status`) before writing rules for "me", and test the owner's
   access with something only an admin can do (seeing another member's device),
   not with SSH, which everyone may reach.
+- **Pi → Jetson `:8000` / `:9100` added** (policy rule + Jetson host firewall).
+  The policy test with a tag as `src` (`tag:gateway`) works. Tests: from the
+  Pi, `8000` → `Connection refused` (reached, nothing listening yet) and `22`
+  → timed out (Pi may not SSH to the Jetson); from the laptop via Tailscale
+  refused, via the home Wi-Fi timed out. The Pi now lists the Jetson.
 - **Not tested yet:** a non-admin user's view (from the member's device). Do it with the next visitor
   ([runbook](../runbooks/tailscale-access-policy.md), section 5).
