@@ -5,7 +5,7 @@ ports ([ADR 0007](../adr/0007-tailscale-access-policy.md)):
 
 | Who | Can reach |
 |---|---|
-| Owner (`group:admins`, only your login) | Everything |
+| Owner (`group:admins`, only your logins) | Everything |
 | Every tailnet user | Pi `:443` (web) and `:22` on the Pi and the Jetson |
 | Everything else | Blocked, and hidden from other users' device lists |
 
@@ -24,7 +24,7 @@ still to do with the next visitor.
 |---|---|
 | SSH sessions open to the Pi and the Jetson | `ssh raspberrypi` and `ssh nvidia-jetson-orin-nx` in two terminals; keep them open until section 5 is done |
 | You're an admin of the tailnet | Admin console → **Users**: your login has the role *Owner* or *Admin* |
-| Your login name | Admin console → **Users** (the email you sign in with). Needed in `group:admins` and in the owner test. Invited people are **never** listed in the policy |
+| Your login name **as your devices use it** | On the laptop: `tailscale status`, owner column of your own line (e.g. `you@` = `you@github` if you sign in with GitHub). It can differ from the account that created the tailnet: list both in `group:admins`, use the devices' login in the owner test. Invited people are **never** listed |
 | A non-admin tester (optional) | Someone already in the tailnet, for the tests in sections 4 and 5. If there's nobody, skip those parts |
 
 ---
@@ -61,7 +61,7 @@ Nothing is blocked in this phase.
 
 ```jsonc
 "groups": {
-	"group:admins": ["<your login>"],
+	"group:admins": ["<your devices' login>", "<tailnet owner account>"],
 },
 "tagOwners": {
 	"tag:gateway": ["group:admins"],
@@ -100,7 +100,8 @@ the allow-all rule, so phase A doesn't need a rollback.
 
 1. In the JSON editor, replace the whole policy with the content of
    [`tailscale/policy.hujson`](../../tailscale/policy.hujson), then:
-   - `owner@example.com` → your real login (2 places: `group:admins` and `tests`).
+   - `owner@github` → the login your devices use (2 places: `group:admins` and `tests`);
+   - `owner@example.com` → the account that owns the tailnet, if different.
 2. Save your real version privately too:
    `~/home-lab/tailscale/policy.private.hujson`.
 3. **Save** in the editor.
@@ -123,7 +124,7 @@ From a **new** terminal (keep the old sessions open).
 |---|---|---|
 | ✅ SSH to the Pi | `ssh raspberrypi hostname` | `raspberrypi` |
 | ✅ SSH to the Jetson | `ssh nvidia-jetson-orin-nx hostname` | The Jetson's host name |
-| ✅ All devices still visible | `tailscale status` | Same list as before |
+| ✅ All devices still visible | `tailscale status` | Same list as before, **including other members' devices** (offline ones too). Only an admin sees them: if a member's device is missing, `group:admins` has the wrong login |
 
 ### Non-admin tester (their device), if you have one
 

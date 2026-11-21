@@ -2,16 +2,18 @@
 //
 // The live policy is in the Tailscale admin console → Access controls.
 // No invited people are listed here: autogroup:member = everyone in the
-// tailnet (Tailscale keeps that list). The only real login is the owner's
-// (2 places: group:admins and the test): replace owner@example.com in the
-// console, never commit the real one.
-// Not autogroup:admin: it doesn't include the tailnet Owner (tests failed).
+// tailnet (Tailscale keeps that list). Only the owner's logins are listed:
+// replace the placeholders in the console, never commit the real ones.
+//
+// group:admins must contain the login the owner's DEVICES are signed in with
+// (check the owner column of `tailscale status`, e.g. `<name>@github`), not
+// only the account that created the tailnet. See ADR 0007, "Applied".
 //
 // Anything not allowed below is blocked.
 {
 	// The owner only. Invited people are NOT listed (see autogroup:member)
 	"groups": {
-		"group:admins": ["owner@example.com"],
+		"group:admins": ["owner@github", "owner@example.com"], // device login, tailnet Owner account
 	},
 
 	// Who may put these tags on a machine
@@ -22,7 +24,7 @@
 
 	"grants": [
 		// Owner: everything
-		{"src": ["group:admins"], "dst": ["*"], "ip": ["*"]},
+		{"src": ["group:admins"], "dst": ["*", "autogroup:member", "autogroup:tagged"], "ip": ["*"]},
 
 		// Level 2 (VPN): web services through the Pi
 		{"src": ["autogroup:member"], "dst": ["tag:gateway"], "ip": ["tcp:443"]},
@@ -35,10 +37,10 @@
 
 	// Checked on every save; a failing test blocks the save.
 	"tests": [
-		// Owner: everything. Members are tested with a real device instead
-		// (runbook section 5), so no member logins are needed here.
+		// Owner (the login the devices use): everything. Members are tested
+		// with a real device instead (runbook section 5).
 		{
-			"src":    "owner@example.com",
+			"src":    "owner@github",
 			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443", "tag:gpu:8000"],
 		},
 	],

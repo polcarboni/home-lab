@@ -25,7 +25,7 @@ Anything not listed is blocked.
 
 | Who | Can reach | Why |
 |---|---|---|
-| `group:admins` (the owner only) | Every device, every port | Administration |
+| `group:admins` (the owner's logins only) | Every device, every port | Administration |
 | Every tailnet user (`autogroup:member`) | Pi (`tag:gateway`) `:443` | Level 2: web services through the Pi |
 | Every tailnet user (`autogroup:member`) | Pi and Jetson (`tag:gateway`, `tag:gpu`) `:22` | Level 3 login is decided by Linux, see below |
 
@@ -38,9 +38,9 @@ Anything not listed is blocked.
   A VPN user without an account gets `Permission denied (publickey)`.
 - **Invited people are not listed in the policy.** `autogroup:member`
   (everyone in the tailnet) is kept by Tailscale, so inviting or removing
-  someone never changes the policy. Only the owner's login is in it
-  (`group:admins`). `autogroup:admin` was tried and doesn't include the
-  tailnet Owner role.
+  someone never changes the policy. Only the owner's logins are in it
+  (`group:admins`): the login the owner's devices use, and the account that
+  owns the tailnet.
 - **Tests in the policy** check the owner's rules on every save; Tailscale
   refuses a policy whose tests fail. What members can reach is tested with a
   real device (a test needs a real login, and member logins aren't listed).
@@ -106,10 +106,21 @@ This ADR replaces the "default policy stays" part of ADR 0004.
 ## Applied (2026-11-21)
 
 - Pi tagged `tag:gateway`, Jetson tagged `tag:gpu` (admin console).
-- Policy saved; the owner test in the policy passed. A first try with
-  `autogroup:admin` failed the owner test: the tailnet **Owner** role is not in
-  `autogroup:admin`, so `group:admins` (owner's login only) is used.
-- Owner checks: SSH to the Pi and the Jetson OK, all devices still listed.
-- **Not tested yet:** a non-admin user's view (no other users in the tailnet
-  at the time). Do it with the next visitor
+- Policy saved; the owner test in the policy passed.
+- **Mistake found the same day:** `group:admins` held the account that
+  *created* the tailnet (an email account, role Owner), but the owner's devices
+  are signed in with a **different login** (GitHub, role Admin). So the policy
+  treated the owner's laptop as a plain member. Signs: the laptop didn't see
+  a member's PC (`tailscale ping <address>` → `no matching peer`), while the Pi
+  did. SSH still worked only because every member may reach `:22`, so the
+  "owner checks" had passed for the wrong reason.
+  Fix: put the devices' login in `group:admins` and use it as the test `src`.
+  After the fix the laptop lists the member's PC.
+- This also explains the first try with `autogroup:admin`: the test used the
+  Owner account, which isn't an Admin.
+- **Lesson:** check *which login* the devices use (owner column of
+  `tailscale status`) before writing rules for "me", and test the owner's
+  access with something only an admin can do (seeing another member's device),
+  not with SSH, which everyone may reach.
+- **Not tested yet:** a non-admin user's view (from the member's device). Do it with the next visitor
   ([runbook](../runbooks/tailscale-access-policy.md), section 5).
