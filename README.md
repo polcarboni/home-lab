@@ -63,6 +63,8 @@ next; level 1 waits for the domain._
   remove each level of access.
   [Tailscale policy runbook](docs/runbooks/tailscale-access-policy.md): apply,
   test and roll back the tailnet access policy.
+  [Monitoring runbook](docs/runbooks/monitoring.md): install and check
+  Prometheus and Grafana.
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
@@ -81,6 +83,7 @@ next; level 1 waits for the domain._
 | [0005](docs/adr/0005-host-firewall-nftables.md) | Host firewall with nftables, default drop |
 | [0006](docs/adr/0006-access-levels.md) | Three access levels: public, VPN, SSH (Proposed) |
 | [0007](docs/adr/0007-tailscale-access-policy.md) | Tailscale access policy: ports by level, SSH open to the tailnet |
+| [0008](docs/adr/0008-monitoring-prometheus-grafana.md) | Monitoring with Prometheus and Grafana on the Pi |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
@@ -88,6 +91,7 @@ Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.m
 ## Status
 Early setup. SSH hardened on all nodes (key-only); users and groups managed with
 Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
-reach only the Pi's web port and SSH). Next: monitoring, then DNS and HTTPS once
-the domain is bought.
+reach only the Pi's web port and SSH); monitoring with Prometheus (both machines,
+30 days of data). Next: Grafana dashboards, then DNS and HTTPS once the domain
+is bought.
 No services deployed yet.

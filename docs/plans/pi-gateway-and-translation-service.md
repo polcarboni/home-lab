@@ -208,9 +208,11 @@ tailnet user (ease of use); laptop not tagged (it's the owner's device)._
 - [ ] Verify with `openssl s_client` / `curl -v`.
 
 ### Step 5: Monitoring + alerts
-- [ ] node_exporter on all hosts, blackbox probes from the Pi.
+_2026-11-21: decided in [ADR 0008](../adr/0008-monitoring-prometheus-grafana.md) (5 phases); [runbook](../runbooks/monitoring.md). Status page for VPN users only, never public._
+- [x] node_exporter on Pi + Jetson, Prometheus on the Pi (phase 1, 2026-11-21).
+- [ ] Blackbox probes from the Pi (phase 4).
 - [ ] Grafana dashboard; alert when the Jetson or the translation API is down.
-- [ ] Reuse the data for the public status page.
+- [ ] Reuse the data for the status page (VPN users only, never public).
 
 ### Step 6: Translation service
 - [ ] Jetson API around the existing program (status, submit, progress, fetch).

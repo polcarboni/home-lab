@@ -44,3 +44,9 @@ lab_workspaces:
 # Host firewall variant (ADR 0005): nftables, or iptables-legacy per node in the
 # inventory (kernels without the nftables add-ons, e.g. the Jetson).
 lab_firewall_backend: nftables
+
+# Monitoring (ADR 0008, docs/runbooks/monitoring.md)
+node_exporter_listen: ":9100"          # per node in the inventory (Pi: localhost only)
+prometheus_scrape_interval: 30s
+prometheus_retention_time: 30d         # how long data is kept
+prometheus_retention_size: 2GB         # hard limit (SD card on the Pi)

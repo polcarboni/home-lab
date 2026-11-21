@@ -1,0 +1,23 @@
+# Managed by Ansible (home-lab, monitoring.yml, ADR 0008). Local changes are overwritten.
+global:
+  scrape_interval: {{ prometheus_scrape_interval }}
+  evaluation_interval: {{ prometheus_scrape_interval }}
+
+scrape_configs:
+  # Prometheus itself
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { instance: {{ inventory_hostname }} }
+
+  # Machine stats (node_exporter) of every lab node
+  - job_name: node
+    static_configs:
+      # This node: local only
+      - targets: ["localhost:9100"]
+        labels: { instance: {{ inventory_hostname }} }
+{% for name, address in monitoring_remote_targets.items() %}
+      # {{ name }}: through Tailscale (address looked up at deploy time)
+      - targets: ["{{ address }}:9100"]
+        labels: { instance: {{ name }} }
+{% endfor %}

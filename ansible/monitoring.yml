@@ -1,0 +1,107 @@
+# Monitoring (ADR 0008), phase 1: node_exporter on every node in [monitored],
+# Prometheus on [monitoring_server] (the Pi), which scrapes them all.
+#   Dry run:  ansible-playbook monitoring.yml --check --diff -K
+#   Apply:    ansible-playbook monitoring.yml --diff -K
+#   Needs: the Pi firewall opened for 9090 (firewall.yml), the Tailscale policy
+#          rule Pi -> Jetson tcp:9100 (ADR 0007).
+# See docs/runbooks/monitoring.md
+- name: node_exporter on every monitored node
+  hosts: monitored
+  become: true
+
+  tasks:
+    - name: node_exporter is installed
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        # Without the "recommended" extras (smartmontools, ipmitool, openipmi,
+        # nvme-cli, ...): they add services with nothing to watch on these nodes.
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: node_exporter settings (listen address)
+      ansible.builtin.template:
+        src: templates/prometheus-node-exporter.default.j2
+        dest: /etc/default/prometheus-node-exporter
+        mode: "0644"
+      notify: Restart node_exporter
+
+    - name: node_exporter enabled at boot and running
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        enabled: true
+        state: started
+      # In a dry run before the first install the unit doesn't exist yet
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Restart node_exporter
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        state: restarted
+      ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Prometheus on the monitoring server
+  hosts: monitoring_server
+  become: true
+
+  tasks:
+    # Read-only, also in a dry run. Keeps Tailscale addresses out of the repo.
+    - name: Tailscale address of each other monitored node
+      ansible.builtin.command: tailscale ip -4 {{ item }}
+      loop: "{{ groups['monitored'] | difference([inventory_hostname]) }}"
+      register: lab_ts_ips
+      changed_when: false
+      check_mode: false
+
+    - name: Scrape targets (name -> Tailscale address)
+      ansible.builtin.set_fact:
+        monitoring_remote_targets: >-
+          {{ dict(lab_ts_ips.results | map(attribute='item')
+                  | zip(lab_ts_ips.results | map(attribute='stdout'))) }}
+
+    - name: Prometheus is installed
+      ansible.builtin.apt:
+        name:
+          - prometheus
+          - promtool        # config check (validate below) and queries from the shell
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Prometheus settings (data retention)
+      ansible.builtin.template:
+        src: templates/prometheus.default.j2
+        dest: /etc/default/prometheus
+        mode: "0644"
+      notify: Restart prometheus
+
+    - name: Prometheus config (checked with promtool before it is installed)
+      ansible.builtin.template:
+        src: templates/prometheus.yml.j2
+        dest: /etc/prometheus/prometheus.yml
+        mode: "0644"
+        validate: /usr/bin/promtool check config %s
+      notify: Reload prometheus
+
+    - name: Prometheus enabled at boot and running
+      ansible.builtin.systemd:
+        name: prometheus
+        enabled: true
+        state: started
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Restart prometheus
+      ansible.builtin.systemd:
+        name: prometheus
+        state: restarted
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Reload prometheus
+      ansible.builtin.systemd:
+        name: prometheus
+        state: reloaded
+      ignore_errors: "{{ ansible_check_mode }}"

@@ -38,6 +38,10 @@ table inet lab {
         # 6. SSH only through the VPN
         iifname "tailscale0" tcp dport 22 accept
 
+        # 7. Prometheus web page/API (ADR 0008). Only through the VPN; the
+        #    Tailscale policy lets only the admin reach it.
+        iifname "tailscale0" tcp dport 9090 accept comment "prometheus"
+
         # Everything else: dropped by the policy.
         # Broadcast/multicast chatter from other LAN devices: drop without logging.
         meta pkttype { broadcast, multicast } counter drop comment "lan chatter"
