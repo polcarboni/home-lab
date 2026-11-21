@@ -1,0 +1,45 @@
+// Tailscale access policy (ADR 0007).
+//
+// The live policy is in the Tailscale admin console → Access controls.
+// No invited people are listed here: autogroup:member = everyone in the
+// tailnet (Tailscale keeps that list). The only real login is the owner's
+// (2 places: group:admins and the test): replace owner@example.com in the
+// console, never commit the real one.
+// Not autogroup:admin: it doesn't include the tailnet Owner (tests failed).
+//
+// Anything not allowed below is blocked.
+{
+	// The owner only. Invited people are NOT listed (see autogroup:member)
+	"groups": {
+		"group:admins": ["owner@example.com"],
+	},
+
+	// Who may put these tags on a machine
+	"tagOwners": {
+		"tag:gateway": ["group:admins"], // Raspberry Pi
+		"tag:gpu":     ["group:admins"], // Jetson
+	},
+
+	"grants": [
+		// Owner: everything
+		{"src": ["group:admins"], "dst": ["*"], "ip": ["*"]},
+
+		// Level 2 (VPN): web services through the Pi
+		{"src": ["autogroup:member"], "dst": ["tag:gateway"], "ip": ["tcp:443"]},
+
+		// Level 3 (SSH): port open to every tailnet user, Linux decides who
+		// gets a shell (key-only, AllowGroups ssh-users).
+		// Possible improvement (ADR 0007): limit this to a group:ssh-users.
+		{"src": ["autogroup:member"], "dst": ["tag:gateway", "tag:gpu"], "ip": ["tcp:22"]},
+	],
+
+	// Checked on every save; a failing test blocks the save.
+	"tests": [
+		// Owner: everything. Members are tested with a real device instead
+		// (runbook section 5), so no member logins are needed here.
+		{
+			"src":    "owner@example.com",
+			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443", "tag:gpu:8000"],
+		},
+	],
+}

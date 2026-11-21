@@ -1,0 +1,155 @@
+# Runbook: Tailscale access policy
+
+Goal: replace the allow-all tailnet policy with one that allows only listed
+ports ([ADR 0007](../adr/0007-tailscale-access-policy.md)):
+
+| Who | Can reach |
+|---|---|
+| Owner (`group:admins`, only your login) | Everything |
+| Every tailnet user | Pi `:443` (web) and `:22` on the Pi and the Jetson |
+| Everything else | Blocked, and hidden from other users' device lists |
+
+Policy file (redacted): [`tailscale/policy.hujson`](../../tailscale/policy.hujson).
+Everything is done in the **Tailscale admin console** (a normal website, not
+reached through the tailnet). A wrong policy can't lock you out of the console.
+
+Status: applied 2026-11-21. Owner checks passed; the non-admin check (section 5) is
+still to do with the next visitor.
+
+---
+
+## 1. Before you start
+
+| Check | How |
+|---|---|
+| SSH sessions open to the Pi and the Jetson | `ssh raspberrypi` and `ssh nvidia-jetson-orin-nx` in two terminals; keep them open until section 5 is done |
+| You're an admin of the tailnet | Admin console → **Users**: your login has the role *Owner* or *Admin* |
+| Your login name | Admin console → **Users** (the email you sign in with). Needed in `group:admins` and in the owner test. Invited people are **never** listed in the policy |
+| A non-admin tester (optional) | Someone already in the tailnet, for the tests in sections 4 and 5. If there's nobody, skip those parts |
+
+---
+
+## 2. Backup (rollback)
+
+1. Admin console → **Access controls** → **JSON editor**.
+2. Select all the text and save it in a private file on the laptop:
+
+```bash
+mkdir -p ~/home-lab/tailscale
+nano ~/home-lab/tailscale/policy-before-2026-11-21.private.hujson
+```
+
+Paste, save (`Ctrl+O`, `Enter`, `Ctrl+X`). The file contains real logins:
+`*.private.hujson` is gitignored, check with:
+
+```bash
+cd ~/home-lab && git status --short tailscale/
+```
+
+**Expected:** the private file is **not** listed (only `policy.hujson`, if it's new).
+
+**Rollback at any point:** paste the backup back into the JSON editor → **Save**.
+
+---
+
+## 3. Phase A: tags (allow-all stays)
+
+Nothing is blocked in this phase.
+
+1. In the JSON editor, add this block next to what's already there
+   (keep the existing allow-all rule):
+
+```jsonc
+"groups": {
+	"group:admins": ["<your login>"],
+},
+"tagOwners": {
+	"tag:gateway": ["group:admins"],
+	"tag:gpu":     ["group:admins"],
+},
+```
+
+2. **Save.** **Expected:** "Policy saved" with no error.
+3. Admin console → **Machines** → `raspberrypi` → **⋯** → **Edit ACL tags** →
+   add `tag:gateway` → **Save**.
+4. Same for `nvidia-jetson-orin-nx` with `tag:gpu`.
+
+**Expected:** in **Machines**, both show their tag, the owner shows as
+*Tagged devices*. Key expiry stayed **on** when tagging (2026-11-21); turn it
+off in **Machines** → **⋯** → **Disable key expiry** if you want the servers
+to never need a new login.
+
+Check from a **new** terminal on the laptop:
+
+```bash
+tailscale status
+ssh raspberrypi hostname
+ssh nvidia-jetson-orin-nx hostname
+```
+
+**Expected:** both machines listed (owner `tagged-devices`), both `ssh` print
+the host name.
+
+Don't remove the tags later with `tailscale up --force-reauth` from an SSH
+session over Tailscale: it drops the connection. The tags are harmless with
+the allow-all rule, so phase A doesn't need a rollback.
+
+---
+
+## 4. Phase B: the rules
+
+1. In the JSON editor, replace the whole policy with the content of
+   [`tailscale/policy.hujson`](../../tailscale/policy.hujson), then:
+   - `owner@example.com` → your real login (2 places: `group:admins` and `tests`).
+2. Save your real version privately too:
+   `~/home-lab/tailscale/policy.private.hujson`.
+3. **Save** in the editor.
+
+**Expected:** "Policy saved". If a test fails, the editor shows which line and
+**doesn't save**: nothing has changed, fix it and save again.
+
+The default policy has an `"ssh"` block for *Tailscale SSH*. It's not in the
+new policy on purpose: the lab uses OpenSSH, not Tailscale SSH.
+
+---
+
+## 5. Verify
+
+From a **new** terminal (keep the old sessions open).
+
+### Owner (laptop)
+
+| Test | Command | Expected |
+|---|---|---|
+| ✅ SSH to the Pi | `ssh raspberrypi hostname` | `raspberrypi` |
+| ✅ SSH to the Jetson | `ssh nvidia-jetson-orin-nx hostname` | The Jetson's host name |
+| ✅ All devices still visible | `tailscale status` | Same list as before |
+
+### Non-admin tester (their device), if you have one
+
+| Test | Command | Expected |
+|---|---|---|
+| ✅ Pi reachable | `tailscale ping raspberrypi` | `pong from raspberrypi …` |
+| ✅ Port 22 reachable, no account | `ssh <name>@raspberrypi` | `Permission denied (publickey)` (or a login, if they have an account) |
+| ❌ Your laptop hidden | `tailscale status` | Your laptop and phone are **not** listed; the Pi and the Jetson are |
+| ❌ Your laptop blocked | `tailscale ping <your laptop name>` | Fails / no reply |
+
+If anything is wrong: rollback (section 2), then look at it calmly.
+
+When all tests pass: close the old SSH sessions, set ADR 0007 to **Accepted**,
+and update the status line at the top of this runbook.
+
+---
+
+## 6. Later changes
+
+| Change | What to edit |
+|---|---|
+| A new service on the Pi on another port | Add the port to the Pi grant, add a test, save |
+| The Pi needs a Jetson port (monitoring, API) | New grant `{"src": ["tag:gateway"], "dst": ["tag:gpu"], "ip": ["tcp:<port>"]}` + test |
+| A new lab machine | Tag it in **Machines**; add `tagOwners` + grants if it's a new tag |
+| Invite or remove a person | Nothing: `autogroup:member` follows the tailnet's user list |
+| Limit SSH to people with an account (ADR 0007 improvement) | Add `"groups": {"group:ssh-users": [...]}` (their logins) and use it as `src` in the `:22` grant; from then on, giving SSH means Tailscale **and** Linux |
+
+After every change: update `tailscale/policy.hujson` (redacted) in the repo
+and the private copy.

@@ -52,7 +52,8 @@ sharing devices.
 
 **Follow-ups**
 
-- Tailscale access policy (ACL) that limits **ports, not devices**: admin
+- **Done in [ADR 0007](0007-tailscale-access-policy.md)** (applied 2026-11-21).
+  Tailscale access policy (ACL) that limits **ports, not devices**: admin
   everything, others only what they need (SSH, later the Pi's `:443`). Steps
   are in the [gateway plan](../plans/pi-gateway-and-translation-service.md).
   **Do this before inviting anyone who isn't fully trusted, or before the first

@@ -67,3 +67,4 @@ Findings:
 | 2026-11-21 | Catch-up update: `apt full-upgrade` (2026-11-20), ~305 packages, kernel 6.18.39 → 6.18.60. Backup `~/etc-before-2026-11-20.tgz`; rebooted 2026-11-21. After: `dpkg --audit` clean, firewall/tailscaled/ssh active; Ansible `--check` changed=0 | Old kernel 6.18.39 still installed (boot it from the boot media); config from the `/etc` backup |
 
 To do: move "services turned off" into Ansible so a rebuilt Pi stays the same.
+| 2026-11-21 | Tailscale tag `tag:gateway` (admin console) + tailnet access policy ([ADR 0007](../../docs/adr/0007-tailscale-access-policy.md)). Others reach only `:22` and `:443`; this node can't start connections to other tailnet devices (no rule yet). Owner SSH checked OK | Paste the previous policy back in the admin console ([runbook](../../docs/runbooks/tailscale-access-policy.md), section 2) |

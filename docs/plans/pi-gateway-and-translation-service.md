@@ -181,11 +181,14 @@ with real command output, managed by Ansible where possible.
 
 ### Step 1: Tailscale ACLs
 _Postponed on 2026-11-20: Steps 0 and 2 (host firewalls) come first; they don't depend on the ACLs._
+_2026-11-21: written as [ADR 0007](../adr/0007-tailscale-access-policy.md) +
+[runbook](../runbooks/tailscale-access-policy.md). Changed: `:22` open to every
+tailnet user (ease of use); laptop not tagged (it's the owner's device)._
 
-- [ ] Tag nodes (e.g. `tag:gateway` Pi, `tag:gpu` Jetson, `tag:compute` laptop).
-- [ ] Rules: me → everything; everyone else → Pi `:443` only; Pi → Jetson API port.
-- [ ] Add ACL `tests` to the policy so it checks itself.
-- [ ] Verify with a matrix (who × host × port) using `nc -zv` from a non-admin device.
+- [x] Tag nodes: `tag:gateway` Pi, `tag:gpu` Jetson (laptop stays the owner's device), 2026-11-21.
+- [x] Rules: me → everything; everyone else → Pi `:443` + `:22` (ADR 0007). Pi → Jetson API port: add with Step 5/6.
+- [x] Add ACL `tests` to the policy so it checks itself (owner test).
+- [ ] Verify from a non-admin device (no other users yet; next visitor).
 
 ### Step 2: Host firewalls (nftables via Ansible)
 - [ ] Default-deny inbound; allow established/related; allow `tailscale0` only for listed ports.

@@ -87,9 +87,10 @@ refused (`Permission denied (publickey)`).
 
 **Negative / accepted for now**
 
-- **Level 3 is enforced only by Linux.** Every tailnet user can reach port 22
-  until the Tailscale access policy limits it to SSH users (ADR 0004 follow-up).
-  OK while only trusted people are invited.
+- **Level 3 is enforced only by Linux.** Every tailnet user can reach port 22.
+  Kept this way on purpose for ease of use
+  ([ADR 0007](0007-tailscale-access-policy.md)); OK while only trusted people
+  and short-term visitors are invited.
 - **Level 2 has nothing to offer yet.** The web services on the Pi (DNS, reverse
   proxy, HTTPS) are the next steps of the
   [gateway plan](../plans/pi-gateway-and-translation-service.md).
@@ -101,7 +102,8 @@ refused (`Permission denied (publickey)`).
   (DNS-01) can issue certificates that every browser trusts, with no port opened
   and nothing to install on users' Windows or Linux computers. So decide the
   DNS names (gateway plan Step 3) **after** the domain is bought.
-- Tailscale access policy (ACL): VPN users → Pi `:443` only; SSH users → also
-  `:22`; admin → everything. **Before inviting anyone not fully trusted, or the
-  first service.**
+- Tailscale access policy (ACL): see [ADR 0007](0007-tailscale-access-policy.md).
+  Changed from the first idea (VPN users → `:443` only): for ease of use, **every
+  tailnet user reaches `:22`** and Linux alone decides who gets a shell. Limiting
+  `:22` to SSH users is left as a possible improvement.
 - Separate ADR for the public level (where it's hosted, what it shows).

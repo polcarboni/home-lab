@@ -24,6 +24,7 @@ SSH is key-only (ADR 0002).
 - `docs/plans/`: ideas and implementation plans not done yet
 - `hosts/<node>/`: per-node notes
 - `services/<name>/`: one folder per service (compose file + README)
+- `tailscale/`: tailnet access policy, redacted (real copy `*.private.hujson`, gitignored)
 - `scripts/`: helper scripts
 
 ## How work is done here

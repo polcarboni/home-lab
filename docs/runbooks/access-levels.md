@@ -17,12 +17,16 @@ takes it away again. The model is in
 
 | Check | Why |
 |---|---|
-| Is the person fully trusted? | Until the Tailscale access policy exists, every tailnet user can reach port 22 on the lab nodes and can see every device in the tailnet, including personal ones ([ADR 0004](../adr/0004-access-for-others-via-tailnet-invite.md)) |
+| Is the person trusted, or a short-term visitor? | Every tailnet user can reach port 22 on the lab nodes (Linux decides who logs in). Kept this way for ease of use ([ADR 0007](../adr/0007-tailscale-access-policy.md)) |
+| Visitor? Note the date to remove them | Visitors are removed from the tailnet after their test (section 5) |
 | Do they need a shell, or just the web services? | Give level 3 only if they need a shell |
 | Tailscale plan user limit | Check it in the admin console before inviting more people |
 
-If the person is **not** fully trusted: set up the access policy first
-([gateway plan](../plans/pi-gateway-and-translation-service.md), Step 1).
+If the person is **not** trusted and would stay: first limit `:22` to SSH
+users ([Tailscale policy runbook](tailscale-access-policy.md), section 6).
+
+Once the [Tailscale access policy](tailscale-access-policy.md) is applied,
+invited people see and reach only the Pi and the Jetson, not personal devices.
 
 ---
 
@@ -46,6 +50,7 @@ tailscale status
 | ✅ The VPN works | Their device | `tailscale ping raspberrypi` | `pong from raspberrypi …` |
 | ❌ No shell without an account | Their device | `ssh anna@raspberrypi` | `Permission denied (publickey)` |
 | ✅ Web services (once they exist) | Their browser | `https://status.…` | The page opens, no certificate warning |
+| ❌ Personal devices hidden (policy applied) | Their device | `tailscale status` | Only the Pi and the Jetson (and their own devices) |
 
 ---
 

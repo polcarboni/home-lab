@@ -19,6 +19,9 @@ secrets/
 ansible/group_vars/all/users.yml
 ansible/keys/*.pub
 
+# Tailscale policy with real logins (redacted copy: tailscale/policy.hujson)
+tailscale/*.private.hujson
+
 # Private session notes
 SESSION-NOTES.md
 

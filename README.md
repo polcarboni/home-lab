@@ -38,13 +38,14 @@ next; level 1 waits for the domain._
 ## Access & security
 - **Network:** all nodes are connected over Tailscale; no ports are exposed to the
   internet ([ADR 0001](docs/adr/0001-tailscale-for-remote-access.md)). Other people
-  join by invitation to the tailnet; for now every tailnet user can reach every
-  port ([ADR 0004](docs/adr/0004-access-for-others-via-tailnet-invite.md),
-  tracked in [current development](docs/current-development.md)).
+  join by invitation to the tailnet
+  ([ADR 0004](docs/adr/0004-access-for-others-via-tailnet-invite.md)). A Tailscale
+  access policy lets them reach only the Pi's web port and SSH; Linux decides who
+  logs in ([ADR 0007](docs/adr/0007-tailscale-access-policy.md),
+  [runbook](docs/runbooks/tailscale-access-policy.md)).
 - **SSH:** key-only (Ed25519), no password or root login
   ([ADR 0002](docs/adr/0002-ssh-key-only-authentication.md)). Done on the
-  Raspberry Pi and the Jetson. Tailscale ACLs to restrict who reaches which
-  host are planned.
+  Raspberry Pi and the Jetson.
 - **Host firewall:** nftables, default drop; SSH only through Tailscale, never
   from the home Wi-Fi or the internet
   ([ADR 0005](docs/adr/0005-host-firewall-nftables.md),
@@ -60,11 +61,14 @@ next; level 1 waits for the domain._
   and Linux), join the VPN and, if offered, set up SSH.
   [Access levels runbook](docs/runbooks/access-levels.md): give, check and
   remove each level of access.
+  [Tailscale policy runbook](docs/runbooks/tailscale-access-policy.md): apply,
+  test and roll back the tailnet access policy.
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
 - `hosts/`: per-node notes and setup
 - `services/`: one folder per service (compose + README)
+- `tailscale/`: tailnet access policy (redacted)
 - `scripts/`: helper scripts
 
 ## Decisions
@@ -76,11 +80,14 @@ next; level 1 waits for the domain._
 | [0004](docs/adr/0004-access-for-others-via-tailnet-invite.md) | Other people join by invitation to the tailnet |
 | [0005](docs/adr/0005-host-firewall-nftables.md) | Host firewall with nftables, default drop |
 | [0006](docs/adr/0006-access-levels.md) | Three access levels: public, VPN, SSH (Proposed) |
+| [0007](docs/adr/0007-tailscale-access-policy.md) | Tailscale access policy: ports by level, SSH open to the tailnet |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
 
 ## Status
 Early setup. SSH hardened on all nodes (key-only); users and groups managed with
-Ansible; host firewall on the Pi and the Jetson. Next: DNS for the lab.
+Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
+reach only the Pi's web port and SSH). Next: monitoring, then DNS and HTTPS once
+the domain is bought.
 No services deployed yet.
