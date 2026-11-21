@@ -58,7 +58,7 @@ Wi-Fi signal −57 dBm (good), 5 GHz.
 |---|---|---|
 | 2026-11-20 | `rpcbind.service` + `rpcbind.socket` masked (`systemctl mask --now`). Check: no listener on 111; `nc -zv nvidia-jetson-orin-nx 111` refused, port 22 succeeds | `sudo systemctl unmask rpcbind.service rpcbind.socket && sudo systemctl enable --now rpcbind.socket rpcbind.service` |
 | 2026-11-20 | Wi-Fi power save off: `iw dev wlP1p1s0 set power_save off` (now) + `nmcli connection modify "<wifi>" 802-11-wireless.powersave 2` (persistent). Check after next reboot: `iw dev wlP1p1s0 get power_save` → off | `sudo nmcli connection modify "<wifi>" 802-11-wireless.powersave 0` |
-
 | 2026-11-20 | Host firewall: `LAB-INPUT` (mangle) via `ansible/firewall.yml` (`lab-firewall.service`). Tests: SSH via Tailscale OK, via Wi-Fi timed out, port 111 via Tailscale timed out; still after reboot and after `systemctl restart tailscaled`; second run changed=0 | `sudo systemctl disable --now lab-firewall` |
+| 2026-11-21 | Catch-up update: `apt full-upgrade`, 552 packages (Ubuntu, Docker 29.7→29.10, openssh-server), no NVIDIA L4T/CUDA packages, kernel unchanged (5.15.199-tegra). Backup `~/etc-before-2026-11-21.tgz`; reboot for libc6/network-manager. After: `dpkg --audit` clean, `allowgroups ssh-users`, firewall/tailscaled/ssh/docker active, `LAB-INPUT` hooked, power save off; Ansible `--check` changed=0 | No one-step undo; restore config from the `/etc` backup, finish a broken run with `sudo dpkg --configure -a` |
 
 To do: move "services turned off" into Ansible so a rebuilt Jetson stays the same.

@@ -63,7 +63,7 @@ Findings:
 | 2026-11-20 | Admin UID/GID 1001 → 1000 | see `docs/runbooks/user-management.md` (admin UID) |
 | 2026-11-20 | `rpcbind.service` + `rpcbind.socket` masked (`systemctl mask --now`). Check: no listener on 111; `nc -zv raspberrypi 111` refused, port 22 succeeds | `sudo systemctl unmask rpcbind.service rpcbind.socket && sudo systemctl enable --now rpcbind.socket rpcbind.service` |
 | 2026-11-20 | Wi-Fi power save off: `iw dev wlan0 set power_save off` (now) + `nmcli connection modify "<wifi>" 802-11-wireless.powersave 2` (persistent). Check after next reboot: `iw dev wlan0 get power_save` → off | `sudo nmcli connection modify "<wifi>" 802-11-wireless.powersave 0` |
-
 | 2026-11-20 | Host firewall: table `inet lab` via `ansible/firewall.yml` (`lab-firewall.service`). Tests: SSH via Tailscale OK, via Wi-Fi timed out, port 111 timed out; back after reboot | `sudo systemctl disable --now lab-firewall` |
+| 2026-11-21 | Catch-up update: `apt full-upgrade` (2026-11-20), ~305 packages, kernel 6.18.39 → 6.18.60. Backup `~/etc-before-2026-11-20.tgz`; rebooted 2026-11-21. After: `dpkg --audit` clean, firewall/tailscaled/ssh active; Ansible `--check` changed=0 | Old kernel 6.18.39 still installed (boot it from the boot media); config from the `/etc` backup |
 
 To do: move "services turned off" into Ansible so a rebuilt Pi stays the same.
