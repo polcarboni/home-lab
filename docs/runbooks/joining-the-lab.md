@@ -92,7 +92,9 @@ addresses._ They'll open in your normal browser, as long as Tailscale is on.
 This lets the lab owner see that everything works for you, without you typing
 any commands.
 
-1. Download **`lab-check.cmd`** from the link the lab owner sends you.
+1. Open the link the lab owner sends you. The browser shows a page of text:
+   press **Ctrl+S** and save it on the Desktop as **`lab-check.cmd`**
+   (if there's a *Save as type* box, choose **All files**).
    If the browser warns "isn't commonly downloaded": **⋯** → **Keep**.
 2. Make sure Tailscale is **on**, then **double-click** `lab-check.cmd`.
    If Windows says "Windows protected your PC": **More info** → **Run anyway**.

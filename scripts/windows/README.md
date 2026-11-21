@@ -36,8 +36,21 @@ At the top of the PowerShell part of the file:
 
 ## How the person gets it
 
-Send them the download link of the raw file (GitHub → file → **Download raw
-file**). Email services often block `.cmd` attachments, even inside a `.zip`.
+Send them this link (public gist, always the latest version):
+
+<https://gist.githubusercontent.com/polcarboni/0d1a79fb03cd0c62b3dce2ac8bddc447/raw/lab-check.cmd>
+
+The browser shows the text: they save it with **right-click on the link → Save
+link as…**, or **Ctrl+S** on the page, keeping the name `lab-check.cmd`
+(Edge: *Save as type* → **All files**, so it doesn't become `.txt`).
+Don't attach the file: email services block `.cmd`, even inside a `.zip`.
+
+After changing the script, update the gist (same link):
+
+```bash
+gh gist edit 0d1a79fb03cd0c62b3dce2ac8bddc447 scripts/windows/lab-check.cmd --filename lab-check.cmd
+```
+
 On first run, Windows may warn:
 
 | Warning | What to click |
