@@ -1,74 +1,128 @@
-# Joining the lab: connect in 2 steps
+# Joining the lab
 
-For anyone who has been given access to the lab (friends, family, guests).
-It takes about 10 minutes, and you don't need to be technical.
+For anyone who has been invited to the lab (friends, family, guests).
+You don't need to be technical. Windows and Linux are both covered.
 
-| Step | What | Why |
+## What you can get
+
+| Level | What you get | What you need |
 |---|---|---|
-| 1 | Join the **VPN** (Tailscale) | The lab isn't reachable from the internet. The VPN is the only way in |
-| 2 | Create an **SSH key** and send the public half to the lab owner | It's your personal "key" to log in. There are no passwords |
+| **1. Public** | Public pages | Nothing. _Not available yet._ |
+| **2. VPN** | The lab's web pages (status, video translation) | **Part 1** of this guide (about 5 minutes) |
+| **3. SSH** | A terminal on the lab's computers | Part 1 **and** Part 2, only if the lab owner offered you an account |
+
+Most people only need **Part 1**.
 
 Before you start, the lab owner gives you:
 
-- an **invite to the lab's tailnet** (a link or an email from Tailscale)
-- your **user name** on the lab (e.g. `anna`)
+- an **invite to the lab's network** (an email or a link from Tailscale)
+- for SSH only: your **user name** on the lab (e.g. `anna`)
 
 ---
 
-## Step 1: Join the VPN (Tailscale)
+## Part 1: Join the VPN (Tailscale)
 
-### 1.1 Install Tailscale
+The lab can't be reached from the internet. The VPN (Tailscale) is the only
+way in. It only carries traffic to the lab; the rest of your internet works as
+before.
 
-| Your computer | How |
-|---|---|
-| Windows / macOS | Download it from <https://tailscale.com/download> and install it |
-| Linux | `curl -fsSL https://tailscale.com/install.sh \| sh` |
-
-### 1.2 Sign in and accept the invite
+### 1.1 Accept the invite
 
 1. **Open the invite** from the lab owner.
-2. Sign in with a Google, Microsoft, GitHub or Apple account.
-3. **Accept** the invite. You're now part of the lab's network (the "tailnet"),
-   and its computers appear in your Tailscale app.
+2. Sign in with a Google, Microsoft, GitHub or Apple account. Use the
+   **same account** every time you sign in to Tailscale later.
+3. **Accept** the invite.
 
-On Linux, start Tailscale and sign in once with:
+### 1.2 Install Tailscale and sign in
+
+**Windows**
+
+1. Download Tailscale from <https://tailscale.com/download/windows> and install it.
+2. A Tailscale icon appears near the clock (bottom right; it may be hidden
+   under the small `^` arrow).
+3. Click the icon → **Log in…**. A browser window opens: sign in with the
+   account from 1.1.
+
+**Linux**
+
+Open a terminal and run, one at a time:
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+```
 
 ```bash
 sudo tailscale up
 ```
 
+`tailscale up` prints a link. Open it in a browser and sign in with the
+account from 1.1. The terminal says `Success.` when you're connected.
+
 ### 1.3 Check that it works
 
-Open the Tailscale app (or run `tailscale status` in a terminal). You should
-see the lab's computers, e.g.:
+| Windows | Linux |
+|---|---|
+| Click the Tailscale icon → **Network devices** | Run `tailscale status` |
+
+You should see the lab's computers:
 
 | Name | What it is |
 |---|---|
-| `raspberrypi` | Raspberry Pi: always on |
-| `nvidia-jetson-orin-nx` | Jetson: AI / GPU work |
+| `raspberrypi` | The lab's front door: web pages are reached through it |
+| `nvidia-jetson-orin-nx` | AI / GPU computer |
 
-You'll use these names in Step 2.
+Then test the connection. Open **PowerShell** (Windows) or a terminal (Linux):
 
-> Tailscale must be **on** whenever you want to connect. You can leave it on;
-> it only carries traffic to the lab.
+```
+tailscale ping raspberrypi
+```
+
+**Expected:** a line like `pong from raspberrypi (…) via … in 25ms`.
+
+### 1.4 Open the lab's web pages
+
+_Coming soon: the web pages aren't online yet. The lab owner will send you the
+addresses._ They'll open in your normal browser, as long as Tailscale is on.
+
+> Tailscale must be **on** whenever you use the lab. You can leave it on all
+> the time.
 
 ---
 
-## Step 2: Create an SSH key and connect
+## Part 2: SSH access (only if you were offered an account)
 
-An SSH key comes in two halves:
+You log in with an **SSH key**, not a password. A key comes in two halves:
 
 | File | What it is | Share it? |
 |---|---|---|
 | `id_ed25519.pub` | **Public** key: like a lock you give to the lab | ✅ yes, send it to the lab owner |
 | `id_ed25519` | **Private** key: the only key that opens that lock | ❌ **never**, it stays on your computer |
 
-### 2.1 Create the key
+### 2.1 Open a terminal
 
-Open a terminal: **PowerShell** on Windows, **Terminal** on macOS and Linux.
-The command is the same everywhere:
+| Windows | Linux |
+|---|---|
+| Start menu → type `PowerShell` → open **Windows PowerShell** | Open **Terminal** |
 
-```bash
+Check that SSH is installed:
+
+```
+ssh -V
+```
+
+**Expected:** something like `OpenSSH_9.5p1 …`.
+
+If it's missing:
+
+| Windows | Linux |
+|---|---|
+| Settings → System → Optional features → add **OpenSSH Client** | `sudo apt install openssh-client` (Debian/Ubuntu) |
+
+### 2.2 Create the key
+
+The command is the same on Windows and Linux:
+
+```
 ssh-keygen -t ed25519 -C "anna@laptop"
 ```
 
@@ -83,25 +137,25 @@ Replace `anna@laptop` with your name and device. It's only a label.
 If it says the file **already exists**, you already have a key. Answer `n`
 and use the existing one.
 
-### 2.2 Send the public key to the lab owner
+### 2.3 Send the public key to the lab owner
 
 Show it on screen:
 
-| Windows (PowerShell) | macOS / Linux |
+| Windows (PowerShell) | Linux |
 |---|---|
 | `type $env:USERPROFILE\.ssh\id_ed25519.pub` | `cat ~/.ssh/id_ed25519.pub` |
 
-It's **one line** that starts with `ssh-ed25519 AAAA…`. Copy the whole line and
-send it to the lab owner (chat or email are fine: a public key isn't secret).
+It's **one line** that starts with `ssh-ed25519 AAAA…` and ends with your label
+(`anna@laptop`). Copy the whole line and send it to the lab owner (chat or
+email are fine: a public key isn't secret).
 
-**Only send the line that ends in your label** (`anna@laptop`). Never send the
-file without `.pub`.
+**Never send the file without `.pub`.**
 
 Then wait until the lab owner says your account is ready.
 
-### 2.3 Connect
+### 2.4 Connect
 
-```bash
+```
 ssh anna@raspberrypi
 ```
 
@@ -117,10 +171,10 @@ Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
 
 This is normal the first time. The lab owner can confirm the fingerprint if you
-want to be sure. Type `yes`, then your **passphrase** from 2.1.
+want to be sure. Type `yes`, then your **passphrase** from 2.2.
 
 You're in when the prompt shows something like `anna@raspberrypi:~$`. Type
-`exit` to leave.
+`exit` to leave. The same works for `nvidia-jetson-orin-nx`.
 
 ---
 
@@ -129,21 +183,22 @@ You're in when the prompt shows something like `anna@raspberrypi:~$`. Type
 | Message | Likely cause | Fix |
 |---|---|---|
 | `Could not resolve hostname` | Tailscale is off, or the name is wrong | Turn Tailscale on; try the full name from the app |
-| `Connection timed out` | That lab computer is offline | Check the Tailscale app; ask the lab owner |
-| `Permission denied (publickey)` | Account not ready yet, wrong user name, or a different key | Check the user name; ask the lab owner if the key was added |
-| `Enter passphrase` keeps failing | Wrong passphrase | If it's forgotten, make a new key (2.1) and send the new `.pub` |
+| `tailscale ping` gets no `pong` | That lab computer is offline | Check the Tailscale app; ask the lab owner |
+| `Connection timed out` | That lab computer is offline, or you're not on the VPN | Turn Tailscale on; ask the lab owner |
+| `Permission denied (publickey)` | No SSH account yet, wrong user name, or a different key | Check the user name; ask the lab owner if the key was added |
+| `Enter passphrase` keeps failing | Wrong passphrase | If it's forgotten, make a new key (2.2) and send the new `.pub` |
+| Windows: `ssh` is not recognized | OpenSSH Client not installed | See 2.1 |
 
 ## Good to know
 
-- **Lost or new computer?** Make a new key on the new computer and send the new
-  `.pub`. Tell the lab owner, so the old key can be removed.
+- **Lost or new computer?** Tell the lab owner, so the old device and key can
+  be removed. On the new computer, repeat Part 1 (and Part 2 with a new key).
 - **Guest accounts** have an end date, can't use tunnels or port forwarding, and
   have limited CPU and memory.
-- To leave, tell the lab owner. Your account and key are removed on every lab
+- **To leave**, tell the lab owner. Your access is removed on every lab
   computer at once.
 
 ---
 
-_For the lab owner: how to add the person is in the
-[user management runbook](user-management.md#6-add-a-user) (key →
-`ansible/keys/<name>.pub`, entry in `users.yml`, apply)._
+_For the lab owner: how to give, check and remove each level is in the
+[access levels runbook](access-levels.md)._

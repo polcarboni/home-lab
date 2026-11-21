@@ -51,10 +51,10 @@ Internal connections:
 | Jetson → internet (download source videos) | ✅ outbound only |
 | Jetson app ports ← anyone else | ❌ |
 
-> **Impact on ADR 0003:** with web-only access for others, member/guest Unix
-> accounts (SSH, GPU group, restricted shell) are no longer needed. Ansible
-> still manages my admin account, the hardening, firewalls and services.
-> Decide whether to supersede/trim ADR 0003 before implementing it further.
+> **Updated 2026-11-21:** others are not web-only. The access model is now
+> three levels: public / VPN / SSH ([ADR 0006](../adr/0006-access-levels.md)).
+> VPN users get the web app above; people who also need a shell get a Linux
+> account (ADR 0003 roles), so SSH is ✅ for them.
 
 Two layers enforce every rule: **Tailscale ACLs** (can the packet arrive?) and
 the **host firewall** (does this port accept it?). If one is misconfigured, the
@@ -226,9 +226,9 @@ _Postponed on 2026-11-20: Steps 0 and 2 (host firewalls) come first; they don't 
 
 | Decision | Options | Notes |
 |---|---|---|
-| Others' access | Web-only (chosen direction) vs keep SSH for members | Affects ADR 0003 |
+| ~~Others' access~~ | Decided 2026-11-21: three levels, SSH only for those with an account | [ADR 0006](../adr/0006-access-levels.md) |
 | Reverse proxy | Caddy (simple, auto TLS) / Traefik | |
-| Certificates | Internal CA (step-ca) / Let's Encrypt DNS-01 | DNS-01 needs a real domain |
+| Certificates | Internal CA (step-ca) / Let's Encrypt DNS-01 | DNS-01 needs a real domain: being bought (2026-11-21), so DNS-01 is likely |
 | DNS server | Pi-hole / AdGuard Home / CoreDNS / Unbound | |
 | Login | Built into the app / proxy-level auth (e.g. Authelia) / Tailscale identity headers | |
 | Notifications | None / email / chat message | |

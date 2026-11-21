@@ -2,6 +2,32 @@
 
 Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML work.
 
+## How it works
+
+Three small computers at home work together as a private system, like the
+internal network of a small company. Access comes in three levels; each level
+needs the one before it:
+
+| Level | Who | What they can reach | How they get in |
+|---|---|---|---|
+| **1. Public** | anyone on the internet | portfolio and project write-ups | _not available yet_ (a domain is being set up) |
+| **2. VPN** | invited people | the lab's web pages: status, video translation | invitation to the lab's private network (Tailscale) |
+| **3. SSH** | invited people with an account | a terminal on the lab computers, with the rights of their role | Linux account + SSH key, managed with Ansible |
+
+The Raspberry Pi is the only front door for web pages: every request goes to
+it first, and the other machines do the heavy work behind it. Nothing in the
+house is open to the internet. The public level will be served from outside
+the home network. All accounts, firewall rules and permissions are defined in
+this repository and applied with Ansible
+([ADR 0006](docs/adr/0006-access-levels.md)).
+
+- **Want to join?** [Joining the lab](docs/runbooks/joining-the-lab.md)
+  (Windows and Linux).
+- **Owner:** [give, check and remove access](docs/runbooks/access-levels.md).
+
+_Status: being built. Level 3 (SSH) works today; level 2's web pages come
+next; level 1 waits for the domain._
+
 ## Nodes
 | Node | Role |
 |---|---|
@@ -30,8 +56,10 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
   disable passwords, add or revoke keys and users, recover from a lockout.
   [User management runbook](docs/runbooks/user-management.md): add, test and
   remove users with Ansible.
-  [Joining the lab](docs/runbooks/joining-the-lab.md): for new users, join the
-  VPN and create an SSH key, in 2 steps.
+  [Joining the lab](docs/runbooks/joining-the-lab.md): for new users (Windows
+  and Linux), join the VPN and, if offered, set up SSH.
+  [Access levels runbook](docs/runbooks/access-levels.md): give, check and
+  remove each level of access.
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
@@ -47,6 +75,7 @@ Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML wo
 | [0003](docs/adr/0003-central-user-management-ansible.md) | Central user and group management with Ansible |
 | [0004](docs/adr/0004-access-for-others-via-tailnet-invite.md) | Other people join by invitation to the tailnet |
 | [0005](docs/adr/0005-host-firewall-nftables.md) | Host firewall with nftables, default drop |
+| [0006](docs/adr/0006-access-levels.md) | Three access levels: public, VPN, SSH (Proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
