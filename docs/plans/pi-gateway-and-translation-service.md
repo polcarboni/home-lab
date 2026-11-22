@@ -188,7 +188,7 @@ tailnet user (ease of use); laptop not tagged (it's the owner's device)._
 - [x] Tag nodes: `tag:gateway` Pi, `tag:gpu` Jetson (laptop stays the owner's device), 2026-11-21.
 - [x] Rules: me → everything; everyone else → Pi `:443` + `:22` (ADR 0007). Pi → Jetson `:8000` (API) + `:9100` (monitoring), opened in advance.
 - [x] Add ACL `tests` to the policy so it checks itself (owner test).
-- [ ] Verify from a non-admin device (no other users yet; next visitor).
+- [x] Verify from a non-admin device (2026-11-22, `lab-check` on a member's Windows PC: 13 OK).
 
 ### Step 2: Host firewalls (nftables via Ansible)
 - [ ] Default-deny inbound; allow established/related; allow `tailscale0` only for listed ports.

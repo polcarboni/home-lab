@@ -25,7 +25,7 @@ Anything not listed is blocked.
 
 | Who | Can reach | Why |
 |---|---|---|
-| `group:admins` (the owner's logins only) | Every device, every port | Administration |
+| `group:admins` (the owner's logins only) | Own devices and the lab computers (`autogroup:tagged`), every port. **Not** other members' devices (changed 2026-11-22, see below) | Administration |
 | Every tailnet user (`autogroup:member`) | Pi (`tag:gateway`) `:443` | Level 2: web services through the Pi |
 | Every tailnet user (`autogroup:member`) | Pi and Jetson (`tag:gateway`, `tag:gpu`) `:22` | Level 3 login is decided by Linux, see below |
 | The Pi (`tag:gateway`) | Jetson `:8000` (translation API) and `:9100` (monitoring) | The Pi's web app uses the Jetson **for** VPN users, who never connect to the Jetson themselves (added 2026-11-21, ahead of the services) |
@@ -126,12 +126,28 @@ This ADR replaces the "default policy stays" part of ADR 0004.
   Owner account, which isn't an Admin.
 - **Lesson:** check *which login* the devices use (owner column of
   `tailscale status`) before writing rules for "me", and test the owner's
-  access with something only an admin can do (seeing another member's device),
-  not with SSH, which everyone may reach.
+  access with something only an admin can do, not with SSH, which everyone
+  may reach.
 - **Pi → Jetson `:8000` / `:9100` added** (policy rule + Jetson host firewall).
   The policy test with a tag as `src` (`tag:gateway`) works. Tests: from the
   Pi, `8000` → `Connection refused` (reached, nothing listening yet) and `22`
   → timed out (Pi may not SSH to the Jetson); from the laptop via Tailscale
   refused, via the home Wi-Fi timed out. The Pi now lists the Jetson.
-- **Not tested yet:** a non-admin user's view (from the member's device). Do it with the next visitor
-  ([runbook](../runbooks/tailscale-access-policy.md), section 5).
+- **Visitor test, 2026-11-22** (a member's Windows 11 PC, `lab-check`):
+  - **First run: owner's devices visible.** The member saw the owner's laptop,
+    PC and phone (names only; no rule let them connect). Cause: the admin rule
+    had `dst: ["*", "autogroup:member", …]`, and Tailscale shows a device
+    **every peer that may reach it**, so allowing admin → member also showed
+    the admin's devices to the member.
+  - **Fix:** the admin rule's `dst` is now `["group:admins", "autogroup:tagged"]`:
+    own devices and the lab computers only. Trade-off: the owner's devices can
+    no longer reach members' devices (no remote help over the tailnet), and a
+    member's PC no longer shows up in the owner's `tailscale status`.
+    Policy tests added: owner → member denied; member → lab `:22` / `:443`
+    allowed, member → owner and → Jetson `:8000` denied.
+  - **Second run: 13 OK.** Only the Pi and the Jetson visible, `:22` reachable
+    on both, SSH login refused without an account, `:443` not answering yet
+    (expected). Relayed via DERP (works).
+- **Lesson:** in Tailscale, *visibility follows access in both directions*.
+  To hide devices from someone, they must not be reachable **from** your
+  devices either, not just block them from reaching yours.

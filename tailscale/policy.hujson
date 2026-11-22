@@ -23,8 +23,10 @@
 	},
 
 	"grants": [
-		// Owner: everything
-		{"src": ["group:admins"], "dst": ["*", "autogroup:member", "autogroup:tagged"], "ip": ["*"]},
+		// Owner: own devices + lab computers. NOT other members' devices:
+		// Tailscale shows a device every peer allowed to reach it, so
+		// reaching members would make the owner's devices visible to them.
+		{"src": ["group:admins"], "dst": ["group:admins", "autogroup:tagged"], "ip": ["*"]},
 
 		// Level 2 (VPN): web services through the Pi
 		{"src": ["autogroup:member"], "dst": ["tag:gateway"], "ip": ["tcp:443"]},
@@ -42,11 +44,20 @@
 
 	// Checked on every save; a failing test blocks the save.
 	"tests": [
-		// Owner (the login the devices use): everything. Members are tested
-		// with a real device instead (runbook section 5).
+		// Owner (the login the devices use): own devices + the lab, not members.
+		// Also tested with a real member device (runbook section 5).
 		{
 			"src":    "owner@github",
-			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443", "tag:gpu:8000"],
+			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443", "tag:gpu:8000",
+			           "owner@github:22"],
+			"deny":   ["member@example.com:22"],
+		},
+		// A member: the lab only, never the owner's devices.
+		// member@example.com → a real member login in the console (never commit it)
+		{
+			"src":    "member@example.com",
+			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443"],
+			"deny":   ["owner@github:22", "tag:gpu:8000"],
 		},
 		// Pi: only the Jetson's service ports, no SSH
 		{

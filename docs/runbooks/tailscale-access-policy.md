@@ -13,8 +13,9 @@ Policy file (redacted): [`tailscale/policy.hujson`](../../tailscale/policy.hujso
 Everything is done in the **Tailscale admin console** (a normal website, not
 reached through the tailnet). A wrong policy can't lock you out of the console.
 
-Status: applied 2026-11-21. Owner checks passed; the non-admin check (section 5) is
-still to do with the next visitor.
+Status: applied 2026-11-21, fully verified 2026-11-22 (owner and a visitor).
+Changed 2026-11-22: admins no longer reach members' devices, so members don't
+see the owner's devices (ADR 0007, "Applied").
 
 ---
 
@@ -124,7 +125,8 @@ From a **new** terminal (keep the old sessions open).
 |---|---|---|
 | ✅ SSH to the Pi | `ssh raspberrypi hostname` | `raspberrypi` |
 | ✅ SSH to the Jetson | `ssh nvidia-jetson-orin-nx hostname` | The Jetson's host name |
-| ✅ All devices still visible | `tailscale status` | Same list as before, **including other members' devices** (offline ones too). Only an admin sees them: if a member's device is missing, `group:admins` has the wrong login |
+| ✅ Own devices visible | `tailscale status` | Your devices, the Pi and the Jetson. **Other members' devices are not listed** (on purpose, since 2026-11-22: see ADR 0007) |
+| ❌ Members blocked | Policy tests (run on every save) | Owner → member `:22` denied. Tailscale rejects the save if not |
 
 ### Non-admin tester (their device), if you have one
 

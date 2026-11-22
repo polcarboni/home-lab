@@ -6,6 +6,8 @@ their Desktop, which they send back to the owner. No typing, nothing is changed
 on their computer. Admin rights are only needed if Smart App Control blocks it
 (see below).
 
+Tested 2026-11-22 on Windows 11 Pro (a visitor's PC): 13 OK.
+
 The person's steps are in [joining the lab](../../docs/runbooks/joining-the-lab.md),
 section 1.5.
 
