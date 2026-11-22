@@ -61,8 +61,10 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
   A viewer without the capability sees nothing.
 - **Ports:** web app on the Pi `8090`, `tailscale0` only, admin only by
   policy (until phase 3 of ADR 0008: then behind HTTPS on `443` for VPN
-  users). Agent `9101`: on the Pi localhost only; on the Jetson `tailscale0`
-  only, and the policy lets only the Pi reach it.
+  users). Agent `9101`: on the Pi localhost only; on the other servers
+  (the Jetson, later more) `tailscale0` only, and the policy lets only the
+  Pi reach it (`tag:gateway` → `autogroup:tagged`, so new tagged servers
+  need no policy change; plan, "Deploy and update").
 - **Code** in `services/live-view/` (`agent/`, `app/`, `web/` for the
   TypeScript page), installed with Ansible
   (`ansible/live-view.yml`); agent addresses looked up at deploy time

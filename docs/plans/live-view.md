@@ -1,6 +1,6 @@
 # Plan: live view (ADR 0009)
 
-_Status: in progress (WIP: terminal prototype) since 2026-11-22. Branch `feat/live-view`._
+_Status: in progress since 2026-11-22 (step a). Branch `feat/live-view`._
 
 Design and reasons: [ADR 0009](../adr/0009-live-view.md). In short: a page on
 the Pi that shows live usage (about every second) of the lab machines the
@@ -112,17 +112,65 @@ ansible/live-view.yml
 ansible/templates/lab-live-agent.socket.j2, lab-live-agent@.service.j2, lab-live-agents.json.j2
 ```
 
-### Next steps (replace steps 1–2 above; then 3–5 as planned)
+### Deploy and update: one routine for every server (agreed 2026-11-22)
 
-| # | Step | Done when |
+You edit only on the laptop (the repo); one Ansible command updates every
+server. Nothing runs all the time: systemd listens on `9101` and starts
+`agent.py` only while a viewer is connected.
+
+```
+LAPTOP (edit + test here)                 every server in [live_view]
+services/live-view/agent/agent.py ─copy─▶ /opt/lab-live/agent.py       (same file everywhere)
+ansible/templates/*.j2 ───── fill in ───▶ lab-live-agent.socket        (listens on 9101)
+                             per host     lab-live-agent@.service      (+ jtop group if lab_live_jtop)
+
+                                          the Pi only (viewer)
+services/live-view/app/*.py ─── copy ───▶ /opt/lab-live/app/ + command `lab-live`
+inventory [live_view] ──── generates ───▶ /etc/lab-live/agents.json    (the list of servers)
+```
+
+| Piece | Runs when | Always on? |
 |---|---|---|
-| a | **First:** on the Jetson, print jtop's field names (below). Then collectors + message format + jtop collector | `python3 agent.py`: GPU fields on the Jetson, none on the Pi |
-| b | `agents.py` + `cli.py` with `--agent` | `lab-live` shows both; with the Jetson socket stopped it shows `offline` and recovers |
-| c | Port `9101`: policy + Jetson firewall (with rollback), Pi agent on localhost | Works from the Pi; from the laptop `nc <jetson> 9101` is refused |
-| d | `ansible/live-view.yml` (replaces the hand install) | Dry run, apply, second run `changed=0` |
-| e | Web part (`web.py` + TypeScript page) | Step 3 of the table above |
+| Socket (systemd) | Listens on `9101`, no CPU | Yes (systemd itself) |
+| `agent.py` | One per viewer connection; exits when the viewer leaves | No |
+| `lab-live` (Pi) | When you type it | No (later `web.py` is the only real service) |
 
-jtop check (field names change between versions; 4.3.2 is installed):
+**Per-host differences come from the inventory, never from separate code:**
+
+| Setting | Where | Effect |
+|---|---|---|
+| Group `[live_view]` | `inventory.ini` | Gets an agent + firewall `9101` (Tailscale only); listed in the Pi's `agents.json` |
+| `lab_live_jtop=true` | Host line (Jetsons) | Adds `SupplementaryGroups=jtop`; the play **fails** if the `jtop` group is missing. Not `[gpu_nodes]`: a non-Jetson GPU has no jtop |
+| Group `[live_view_viewer]` | `inventory.ini` (the Pi) | Gets `app/`, `agents.json`, `lab-live`; its own agent on `127.0.0.1:9101` |
+
+**Tailscale policy:** one rule, `tag:gateway` → `autogroup:tagged` `tcp:9101`
+(not only `tag:gpu`), so a new tagged server needs no policy change.
+
+**Update routine** (from `~/home-lab/ansible`):
+
+```bash
+ansible-playbook live-view.yml --check --diff -K   # what would change
+ansible-playbook live-view.yml -K                  # apply; the next connection runs the new code
+```
+
+**New server:** tailnet + tag → `inventory.ini` (`[lab]`, `[firewall]`, `[live_view]`)
+→ `site.yml` → `live-view.yml`. It then shows up in `lab-live`.
+
+Not chosen: `ansible-pull` (each server pulls the repo on a timer): needs a
+GitHub push before every test, plus git and a timer on every server.
+
+### Next steps (new order 2026-11-22: no more installs by hand)
+
+| # | Step | Where it runs | Done when |
+|---|---|---|---|
+| a | Collectors (`base`, `jetson`) + message format v1 in `agent.py` (written) | Copy to `~`, run by hand | Jetson: `gpu_pct`, `gpu_temp_c`, `power_w` every second; laptop/Pi: base fields only (laptop ✅) |
+| b | `app/agents.py` + `app/cli.py`, `--agent NAME=HOST:PORT` | Pi, from `~`, against the **old** Jetson socket on `8000` | Shows Pi + Jetson; Jetson socket stopped → `offline`, back by itself when started |
+| c | `ansible/live-view.yml` + templates + inventory groups + firewall `9101` + runbook `docs/runbooks/live-view.md`. **Removes** the hand install (port `8000` socket, `/opt/lab-live`, the Pi's `~` copies) | Laptop | `--check --diff` shows only the expected changes |
+| d | Policy rule `tag:gateway` → `autogroup:tagged:9101` (rollback copy first), apply the playbook | Admin console + laptop | `lab-live` on the Pi shows both; from the laptop `nc <jetson> 9101` refused; second run `changed=0`; idle: no `lab-live-agent@*` units |
+| e | Web part (`web.py` + TypeScript page) | | Step 3 of the table above |
+
+jtop field names, checked 2026-11-22 (jetson-stats 4.3.2): `GPU` (%),
+`Temp gpu` (°C), `Power TOT` (mW). Re-check after a jetson-stats upgrade:
 
 ```bash
 python3 - <<'EOF'
