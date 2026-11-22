@@ -169,7 +169,12 @@ GitHub push before every test, plus git and a timer on every server.
 | d ✅ | Policy rule `tag:gateway` → `autogroup:tagged:9101` + tests (rollback copy first) | Admin console + laptop | ✅ 2026-11-22: `lab-live` on the Pi shows both; offline/back; second run `changed=0`; idle: no agents; home Wi-Fi refused (ping control); member denied (policy test). The admin's laptop *can* reach `9101` (admins reach every port on tagged servers) |
 | e | **Web part**, in small pieces (order agreed 2026-11-22: raw numbers first, layout later). Packages and files are installed with Ansible from e1 on; only *starting* `web.py` is by hand until e3 | | |
 | e1 ✅ | `app/web.py` (aiohttp: `/` = page, `/events` = Server-Sent Events, 1 s) + `web/index.html` showing the **raw** values per server. Playbook part 2: `python3-aiohttp`, `web.py`, `/opt/lab-live/web/index.html` | Pi: `python3 /opt/lab-live/app/web.py` (listens on `127.0.0.1:8090`); laptop: `ssh -L 8090:127.0.0.1:8090 raspberrypi` → `http://localhost:8090` | Both servers' raw values every second; Jetson stopped → `offline` |
-| e2 | Layout: cards, bars, `offline` state; TypeScript + build on the laptop (Node.js, esbuild) | | |
+| e2 | **Layout** (design agreed 2026-11-22, see "Page design" below), in pieces: | | |
+| e2a | TypeScript tools on the laptop (Ubuntu `nodejs` + `npm`; TypeScript + esbuild as project dev dependencies, pinned in `package-lock.json`); the playbook builds the page on the laptop and copies the result. Built files not committed | Laptop | Page unchanged, but built from TypeScript |
+| e2b | Modular cards: name, online/offline, one column per value the server sends (numbers), an open/close **Users** menu (empty) | Page | Pi and Jetson cards with their own columns |
+| e2c | Agent collector `users` (CPU %, memory %, processes per Linux user, every 5 s); message format v2 | Agents | `users` list in the stream |
+| e2d | User table in the menu | Page | Menu shows the users |
+| later | Circles 0–100 for percentage values | Page | |
 | e3 ✅ | Nothing runs when idle: `lab-live-web.socket` (8090) starts **one** `web.py` on the first visit; it counts open pages (shown on the page, logged) and exits 60 s after the last one closed; restarted by the playbook only if running when its code changes | Pi | ✅ 2026-11-22: curl → started, `viewers: 1`; 70 s later `inactive` |
 | e4 ✅ | Pi firewall rule 9: `8090` on `tailscale0` (rule 8 = Grafana `3000` copied in unchanged: it was already live from `feat/grafana`, and `firewall.yml` writes the whole file). No more tunnel | Laptop + phone | ✅ 2026-11-22: `http://raspberrypi:8090` on laptop and phone, `2 pages open`; stops 60 s after both close; starts again on the next visit |
 | e5 | Access from the Tailscale policy (app capability, `tailscale whois`) | | |
@@ -188,10 +193,34 @@ with jtop() as j:
 EOF
 ```
 
+## Page design (agreed 2026-11-22)
+
+```
+┌─ nvidia-jetson-orin-nx ─────────────────────────────── online ─┐
+│   CPU    MEM    DISK    TEMP     GPU    GPU TEMP  POWER          │
+│   1.4 %  9.7 %  41.8 %  55.1 °C  0.0 %  51.2 °C   5.2 W          │
+│ ▾ Users                                                          │
+│     USER         CPU     MEM     PROCESSES                       │
+│     polcarboni   1.1 %   2.3 %   14                              │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+- **Modular:** every value is described once (key, label, unit, kind
+  `percent` 0–100 or `absolute`). A card shows a column for each value its
+  server sends: no layout change for a new server or a new value.
+- **Now numbers; later** circles 0–100 for `percent`, numbers + unit for `absolute`.
+- **Users menu** per card (open/close): CPU %, memory %, processes per Linux
+  user, from the agent every 5 s (going through all processes every second
+  would cost the Pi ~1–3 % CPU while someone watches).
+- **Who sees user names:** everyone who may open the page sees the user
+  menu of the servers they may see. Owner's decision 2026-11-22: the page is
+  VPN-only (never public). This includes short-term visitors (e.g. guest
+  accounts); if that should change, e5 can hide the menu for non-admins.
+
 ## Open questions for step 0 / 1
 
-- Node.js from Ubuntu or the official LTS? (The Pi is not affected either way.)
-- Frontend: plain TypeScript + DOM, or a small library (e.g. for gauges/charts)?
+- Node.js from Ubuntu or the official LTS? **Proposed:** Ubuntu's `nodejs` + `npm`, tools inside the project. To confirm in e2a. The Pi never needs Node.js.
+- Frontend: plain TypeScript + DOM, or a library? **Proposed:** plain TypeScript + DOM (no dependencies; circles drawn with SVG). To confirm in e2a.
 - ~~Agent message format~~: agreed 2026-11-22 (see Architecture).
 - Laptop as a third machine later (agent only works while it's on).
 
