@@ -1,56 +1,106 @@
 #!/usr/bin/env python3
 """lab-live web (ADR 0009): the live values of the lab servers in the browser.
 
-Step e1: serves one page (web/index.html) and a live stream (/events,
-Server-Sent Events) with every server's latest values, once per second.
-Uses agents.py, like the terminal viewer cli.py.
+Serves one page (web/index.html) and a live stream (/events, Server-Sent
+Events): once per second the number of open pages and every server's latest
+values. Uses agents.py, like the terminal viewer cli.py.
+
+Started by systemd on the first visit (socket activation): it then exits by
+itself when no page has been open for --idle-exit seconds, and systemd starts
+it again on the next visit. Started by hand (development), it keeps running.
 """
 import argparse
 import asyncio
 import json
 import os
+import signal
+import socket
 import sys
+import time
+from dataclasses import dataclass, field
 
 from aiohttp import web
 
 from agents import from_args, from_config, parse_address
 
 DEFAULT_CONFIG = "/etc/lab-live/agents.json"
+IDLE_CHECK_S = 5
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The page: next to web.py (copied by hand / installed), or in the repo layout.
+# The page: next to web.py, or in the repo / installed layout (../web/).
 PAGE_CANDIDATES = [os.path.join(HERE, "index.html"), os.path.join(HERE, "..", "web", "index.html")]
 
 
-def snapshot(agents: list) -> list:
-    """What the page gets every second: one entry per server, values as the agent sent them."""
-    return [{"name": a.name, "online": a.online, "error": a.error, "latest": a.latest}
-            for a in agents]
+@dataclass
+class State:
+    """What changes while running (kept out of the app object itself, as aiohttp wants)."""
+    viewers: int = 0                                # open pages (/events connections)
+    idle_since: float = field(default_factory=time.monotonic)   # idle from the start until a page opens
+
+
+def log(msg: str) -> None:
+    print(f"lab-live web: {msg}", flush=True)       # stdout goes to the journal under systemd
+
+
+def systemd_socket():
+    """The listening socket handed over by systemd, or None when started by hand."""
+    if os.environ.get("LISTEN_PID") == str(os.getpid()) and int(os.environ.get("LISTEN_FDS", "0")) >= 1:
+        return socket.socket(fileno=3)              # systemd's first socket is always fd 3
+    return None
+
+
+def snapshot(app: web.Application) -> dict:
+    """What the page gets every second."""
+    return {
+        "viewers": app["state"].viewers,
+        "servers": [{"name": a.name, "online": a.online, "error": a.error, "latest": a.latest}
+                    for a in app["agents"]],
+    }
 
 
 async def page(request: web.Request) -> web.FileResponse:
-    return web.FileResponse(request.app["page"])
+    return web.FileResponse(request.app["page"])   # read on every request: edit + F5 is enough
 
 
 async def events(request: web.Request) -> web.StreamResponse:
-    """Server-Sent Events: one "data: <json>" message per second until the browser leaves."""
+    """Server-Sent Events: one "data: <json>" message per second until the page is closed."""
+    app, state = request.app, request.app["state"]
     resp = web.StreamResponse(headers={"Content-Type": "text/event-stream",
                                        "Cache-Control": "no-cache"})
     await resp.prepare(request)
+    state.viewers += 1
+    log(f"viewer connected ({state.viewers} watching)")
     try:
         while True:
-            data = json.dumps(snapshot(request.app["agents"]))
-            await resp.write(f"data: {data}\n\n".encode())
+            await resp.write(f"data: {json.dumps(snapshot(app))}\n\n".encode())
             await asyncio.sleep(1)
-    except (ConnectionResetError, asyncio.CancelledError):   # tab closed
+    except (ConnectionResetError, asyncio.CancelledError):    # page closed
         pass
+    finally:
+        state.viewers -= 1
+        if state.viewers == 0:
+            state.idle_since = time.monotonic()
+        log(f"viewer left ({state.viewers} watching)")
     return resp
 
 
-async def start_agents(app: web.Application) -> None:
+async def idle_watch(app: web.Application) -> None:
+    """Exit cleanly after idle_exit seconds without any open page."""
+    state = app["state"]
+    while True:
+        await asyncio.sleep(IDLE_CHECK_S)
+        if state.viewers == 0 and time.monotonic() - state.idle_since >= app["idle_exit"]:
+            log(f"no viewers for {app['idle_exit']} s, exiting (systemd starts me again on the next visit)")
+            signal.raise_signal(signal.SIGTERM)    # aiohttp shuts down cleanly on SIGTERM
+            return
+
+
+async def start_background(app: web.Application) -> None:
     app["tasks"] = [asyncio.create_task(a.run()) for a in app["agents"]]
+    if app["idle_exit"] > 0:
+        app["tasks"].append(asyncio.create_task(idle_watch(app)))
 
 
-async def stop_agents(app: web.Application) -> None:
+async def stop_background(app: web.Application) -> None:
     for t in app["tasks"]:
         t.cancel()
 
@@ -58,12 +108,17 @@ async def stop_agents(app: web.Application) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description="Live usage of the lab servers in the browser (ADR 0009)")
     p.add_argument("--listen", default="127.0.0.1:8090", metavar="HOST:PORT",
-                   help="where the page is served (default: %(default)s, the Pi itself only)")
+                   help="where the page is served when started by hand (default: %(default)s); "
+                        "under systemd the socket comes from systemd")
     p.add_argument("--agent", action="append", default=[], metavar="NAME=HOST:PORT",
                    help="watch this agent instead of the config file (repeat for more)")
     p.add_argument("--config", default=DEFAULT_CONFIG, help="list of agents (default: %(default)s)")
+    p.add_argument("--idle-exit", type=int, default=None, metavar="SECONDS",
+                   help="exit after this long without viewers; 0 = never "
+                        "(default: 60 under systemd, 0 when started by hand)")
     args = p.parse_args()
 
+    sock = systemd_socket()
     try:
         agents = from_args(args.agent) if args.agent else from_config(args.config)
         host, port = parse_address(args.listen)
@@ -75,12 +130,21 @@ def main() -> None:
 
     app = web.Application()
     app["agents"], app["page"] = agents, page_file
+    app["state"] = State()
+    app["idle_exit"] = args.idle_exit if args.idle_exit is not None else (60 if sock else 0)
     app.router.add_get("/", page)
     app.router.add_get("/events", events)
-    app.on_startup.append(start_agents)
-    app.on_cleanup.append(stop_agents)
-    web.run_app(app, host=host, port=port, print=lambda _: print(
-        f"lab-live web: http://{host}:{port}/  ({len(agents)} servers, Ctrl+C to stop)", flush=True))
+    app.on_startup.append(start_background)
+    app.on_cleanup.append(stop_background)
+
+    where = f"systemd socket {sock.getsockname()}" if sock else f"http://{host}:{port}/"
+    idle = f"exits after {app['idle_exit']} s without viewers" if app["idle_exit"] else "keeps running"
+    start_msg = f"started on {where}, {len(agents)} servers, {idle}"
+    if sock:
+        web.run_app(app, sock=sock, print=lambda _: log(start_msg))
+    else:
+        web.run_app(app, host=host, port=port, print=lambda _: log(start_msg + " (Ctrl+C to stop)"))
+    log("stopped")
 
 
 if __name__ == "__main__":

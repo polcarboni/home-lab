@@ -4,7 +4,7 @@
 #   Dry run:  ansible-playbook live-view.yml --check --diff -K
 #   Apply:    ansible-playbook live-view.yml --diff -K
 #   After a code change: the same command. Nothing to restart: the next
-#   connection starts the new agent.py.
+#   connection starts the new agent.py; a running web page is restarted.
 # See docs/runbooks/live-view.md
 - name: Live view agent on every server
   hosts: live_view
@@ -119,9 +119,10 @@
         - agents.py
         - cli.py
         - web.py
+      notify: Restart web page if running
 
-    # web.py finds it at ../web/index.html (same layout as in the repo).
-    # Started by hand for now: python3 /opt/lab-live/app/web.py
+    # web.py finds it at ../web/index.html (same layout as in the repo) and
+    # reads it on every page load: no restart needed after a change.
     - name: Web page
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../services/live-view/web/index.html"
@@ -134,6 +135,7 @@
         dest: /etc/lab-live/agents.json
         mode: "0644"
         validate: /usr/bin/python3 -m json.tool %s
+      notify: Restart web page if running
 
     - name: The lab-live command
       ansible.builtin.copy:
@@ -143,3 +145,44 @@
           #!/bin/sh
           # Managed by Ansible (home-lab, live-view.yml, ADR 0009).
           exec /usr/bin/python3 /opt/lab-live/app/cli.py "$@"
+
+    - name: Web page service (one web.py for all visitors)
+      ansible.builtin.template:
+        src: templates/lab-live-web.service.j2
+        dest: /etc/systemd/system/lab-live-web.service
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Web page socket (listens on lab_live_web_listen)
+      ansible.builtin.template:
+        src: templates/lab-live-web.socket.j2
+        dest: /etc/systemd/system/lab-live-web.socket
+        mode: "0644"
+      notify: Restart web page socket
+
+    - name: Web page socket enabled at boot and listening
+      ansible.builtin.systemd:
+        name: lab-live-web.socket
+        enabled: true
+        state: started
+        daemon_reload: true
+      # In a dry run before the first install the unit doesn't exist yet
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Restart web page socket
+      ansible.builtin.systemd:
+        name: lab-live-web.socket
+        state: restarted
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    # Only if it is running right now (a viewer is watching): load the new code.
+    # Not running = nothing to do, the next visit starts the new version.
+    - name: Restart web page if running
+      ansible.builtin.command: systemctl try-restart lab-live-web.service
+      changed_when: true

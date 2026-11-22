@@ -1,0 +1,15 @@
+# Managed by Ansible (home-lab, live-view.yml, ADR 0009). Local changes are overwritten.
+# lab-live web page: systemd listens; the first visit starts lab-live-web.service
+# (ONE web.py for all visitors). web.py exits by itself 60 s after the last
+# viewer left; systemd keeps listening and starts it again on the next visit.
+# Reachable only over Tailscale (Pi firewall: tailscale0 only).
+[Unit]
+Description=lab-live web page socket (ADR 0009)
+
+[Socket]
+ListenStream={{ lab_live_web_listen }}
+# Accept=no (default): hand the listening socket to one long-running web.py.
+Service=lab-live-web.service
+
+[Install]
+WantedBy=sockets.target

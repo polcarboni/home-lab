@@ -55,3 +55,4 @@ prometheus_retention_size: 2GB         # hard limit (SD card on the Pi)
 lab_live_port: 9101                    # agent port on every server in [live_view]
 lab_live_listen: "{{ lab_live_port }}" # per node in the inventory (Pi: localhost only)
 lab_live_jtop: false                   # true on Jetsons: agent may read jtop (GPU, power)
+lab_live_web_listen: 8090              # web page port on [live_view_viewer] (firewall: tailscale0 only)
