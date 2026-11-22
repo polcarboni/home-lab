@@ -40,6 +40,10 @@
 		// monitoring reads node_exporter (9100). VPN users never reach the
 		// Jetson directly (except SSH): they go through the Pi.
 		{"src": ["tag:gateway"], "dst": ["tag:gpu"], "ip": ["tcp:8000", "tcp:9100"]},
+
+		// Pi → every lab server: live view agents (ADR 0009). autogroup:tagged, so a
+		// new tagged server needs no change here.
+		{"src": ["tag:gateway"], "dst": ["autogroup:tagged"], "ip": ["tcp:9101"]},
 	],
 
 	// Checked on every save; a failing test blocks the save.
@@ -57,12 +61,12 @@
 		{
 			"src":    "member@example.com",
 			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443"],
-			"deny":   ["owner@github:22", "tag:gpu:8000"],
+			"deny":   ["owner@github:22", "tag:gpu:8000", "tag:gpu:9101"],
 		},
 		// Pi: only the Jetson's service ports, no SSH
 		{
 			"src":    "tag:gateway",
-			"accept": ["tag:gpu:8000", "tag:gpu:9100"],
+			"accept": ["tag:gpu:8000", "tag:gpu:9100", "tag:gpu:9101"],
 			"deny":   ["tag:gpu:22"],
 		},
 	],
