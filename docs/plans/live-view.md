@@ -1,6 +1,6 @@
 # Plan: live view (ADR 0009)
 
-_Status: in progress since 2026-11-22 (step a). Branch `feat/live-view`._
+_Status: in progress since 2026-11-22 (step b). Branch `feat/live-view`._
 
 Design and reasons: [ADR 0009](../adr/0009-live-view.md). In short: a page on
 the Pi that shows live usage (about every second) of the lab machines the
@@ -163,7 +163,7 @@ GitHub push before every test, plus git and a timer on every server.
 
 | # | Step | Where it runs | Done when |
 |---|---|---|---|
-| a | Collectors (`base`, `jetson`) + message format v1 in `agent.py` (written) | Copy to `~`, run by hand | Jetson: `gpu_pct`, `gpu_temp_c`, `power_w` every second; laptop/Pi: base fields only (laptop ✅) |
+| a ✅ | Collectors (`base`, `jetson`) + message format v1 in `agent.py` | Copy to `~`, run by hand | ✅ 2026-11-22: Jetson `gpu_pct`, `gpu_temp_c`, `power_w` (~5–6 W idle); Pi and laptop base fields only |
 | b | `app/agents.py` + `app/cli.py`, `--agent NAME=HOST:PORT` | Pi, from `~`, against the **old** Jetson socket on `8000` | Shows Pi + Jetson; Jetson socket stopped → `offline`, back by itself when started |
 | c | `ansible/live-view.yml` + templates + inventory groups + firewall `9101` + runbook `docs/runbooks/live-view.md`. **Removes** the hand install (port `8000` socket, `/opt/lab-live`, the Pi's `~` copies) | Laptop | `--check --diff` shows only the expected changes |
 | d | Policy rule `tag:gateway` → `autogroup:tagged:9101` (rollback copy first), apply the playbook | Admin console + laptop | `lab-live` on the Pi shows both; from the laptop `nc <jetson> 9101` refused; second run `changed=0`; idle: no `lab-live-agent@*` units |

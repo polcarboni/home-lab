@@ -10,3 +10,5 @@ StandardOutput=socket
 StandardError=journal
 # Throw-away system user, created only while the agent runs.
 DynamicUser=yes
+# Read jtop's socket for GPU and power values (Jetson only; templated later).
+SupplementaryGroups=jtop
