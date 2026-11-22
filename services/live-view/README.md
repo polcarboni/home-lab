@@ -8,8 +8,8 @@ next. Architecture, deploy routine and steps:
 | File | Runs on | Job |
 |---|---|---|
 | `agent/agent.py` | Every server | Runs the collectors (`Base` everywhere, `Jetson` where jtop exists), prints one JSON line per second (message format v1) |
-| `agent/lab-live-agent.socket` | Every server | systemd listens and starts one agent per connection (port moves to `9101` with Ansible) |
-| `agent/lab-live-agent@.service` | Every server | One agent for one connection, as a throw-away user (+ `jtop` group on Jetsons); exits when the viewer leaves |
+| [`ansible/templates/lab-live-agent.socket.j2`](../../ansible/templates/lab-live-agent.socket.j2) | Every server | systemd listens on `9101` (Pi: localhost only) and starts one agent per connection |
+| [`ansible/templates/lab-live-agent@.service.j2`](../../ansible/templates/lab-live-agent@.service.j2) | Every server | One agent for one connection, as a throw-away user (+ `jtop` group where `lab_live_jtop`), read-only system; exits when the viewer leaves |
 | `app/agents.py` | Pi | One connection per server: keeps the latest values, reconnects every 5 s, marks `offline` |
 | `app/cli.py` | Pi | The `lab-live` command: prints every server once per second |
 
