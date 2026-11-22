@@ -1,6 +1,6 @@
 # Plan: live view (ADR 0009)
 
-_Status: in progress since 2026-11-22. Terminal view installed with Ansible (steps a–d ✅); next: step e, the web page. Branch `feat/live-view`._
+_Status: in progress since 2026-11-22. Terminal view installed with Ansible (steps a–d ✅); web page with raw values on `http://raspberrypi:8090`, on demand (e1, e3, e4 ✅); next: e2, the layout. Branch `feat/live-view`._
 
 Design and reasons: [ADR 0009](../adr/0009-live-view.md). In short: a page on
 the Pi that shows live usage (about every second) of the lab machines the
@@ -168,10 +168,10 @@ GitHub push before every test, plus git and a timer on every server.
 | c ✅ | `ansible/live-view.yml` (part 1 agents, part 2 viewer) + templates + inventory groups `[live_view]`, `[live_view_viewer]` + Jetson firewall `9101` + runbook [`live-view.md`](../runbooks/live-view.md). Built piece by piece (c1–c6). No hand install to remove (the Jetson had none) | Laptop | ✅ 2026-11-22: each piece dry run → apply → test |
 | d ✅ | Policy rule `tag:gateway` → `autogroup:tagged:9101` + tests (rollback copy first) | Admin console + laptop | ✅ 2026-11-22: `lab-live` on the Pi shows both; offline/back; second run `changed=0`; idle: no agents; home Wi-Fi refused (ping control); member denied (policy test). The admin's laptop *can* reach `9101` (admins reach every port on tagged servers) |
 | e | **Web part**, in small pieces (order agreed 2026-11-22: raw numbers first, layout later). Packages and files are installed with Ansible from e1 on; only *starting* `web.py` is by hand until e3 | | |
-| e1 | `app/web.py` (aiohttp: `/` = page, `/events` = Server-Sent Events, 1 s) + `web/index.html` showing the **raw** values per server. Playbook part 2: `python3-aiohttp`, `web.py`, `/opt/lab-live/web/index.html` | Pi: `python3 /opt/lab-live/app/web.py` (listens on `127.0.0.1:8090`); laptop: `ssh -L 8090:127.0.0.1:8090 raspberrypi` → `http://localhost:8090` | Both servers' raw values every second; Jetson stopped → `offline` |
+| e1 ✅ | `app/web.py` (aiohttp: `/` = page, `/events` = Server-Sent Events, 1 s) + `web/index.html` showing the **raw** values per server. Playbook part 2: `python3-aiohttp`, `web.py`, `/opt/lab-live/web/index.html` | Pi: `python3 /opt/lab-live/app/web.py` (listens on `127.0.0.1:8090`); laptop: `ssh -L 8090:127.0.0.1:8090 raspberrypi` → `http://localhost:8090` | Both servers' raw values every second; Jetson stopped → `offline` |
 | e2 | Layout: cards, bars, `offline` state; TypeScript + build on the laptop (Node.js, esbuild) | | |
-| e3 | Nothing runs when idle: socket-activated `web.py`, exits 60 s after the last viewer | | |
-| e4 | Pi firewall `8090` on `tailscale0` (Ansible), open `http://raspberrypi:8090` directly | | |
+| e3 ✅ | Nothing runs when idle: `lab-live-web.socket` (8090) starts **one** `web.py` on the first visit; it counts open pages (shown on the page, logged) and exits 60 s after the last one closed; restarted by the playbook only if running when its code changes | Pi | ✅ 2026-11-22: curl → started, `viewers: 1`; 70 s later `inactive` |
+| e4 ✅ | Pi firewall rule 9: `8090` on `tailscale0` (rule 8 = Grafana `3000` copied in unchanged: it was already live from `feat/grafana`, and `firewall.yml` writes the whole file). No more tunnel | Laptop + phone | ✅ 2026-11-22: `http://raspberrypi:8090` on laptop and phone, `2 pages open`; stops 60 s after both close; starts again on the next visit |
 | e5 | Access from the Tailscale policy (app capability, `tailscale whois`) | | |
 | e6 | Runbook, ADR 0009 → Accepted | | |
 
