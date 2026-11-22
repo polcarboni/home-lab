@@ -1,4 +1,5 @@
-# Live view (ADR 0009): an agent on every server in [live_view].
+# Live view (ADR 0009): an agent on every server in [live_view], the viewer
+# (`lab-live`) on [live_view_viewer] (the Pi).
 # Code from services/live-view/, settings from the inventory (lab_live_*).
 #   Dry run:  ansible-playbook live-view.yml --check --diff -K
 #   Apply:    ansible-playbook live-view.yml --diff -K
@@ -71,3 +72,56 @@
         state: restarted
         daemon_reload: true
       ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Live view viewer
+  hosts: live_view_viewer
+  become: true
+
+  tasks:
+    # Read-only, also in a dry run. Keeps Tailscale addresses out of the repo.
+    - name: Tailscale address of each other server
+      ansible.builtin.command: tailscale ip -4 {{ item }}
+      loop: "{{ groups['live_view'] | difference([inventory_hostname]) }}"
+      register: lab_live_ts_ips
+      changed_when: false
+      check_mode: false
+
+    - name: Agent addresses (name -> Tailscale address)
+      ansible.builtin.set_fact:
+        lab_live_remote_ips: >-
+          {{ dict(lab_live_ts_ips.results | map(attribute='item')
+                  | zip(lab_live_ts_ips.results | map(attribute='stdout'))) }}
+
+    - name: Folders for the viewer and its config
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /opt/lab-live/app
+        - /etc/lab-live
+
+    - name: Viewer program
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/app/{{ item }}"
+        dest: "/opt/lab-live/app/{{ item }}"
+        mode: "0644"
+      loop:
+        - agents.py
+        - cli.py
+
+    - name: List of agents (generated from [live_view], checked as JSON)
+      ansible.builtin.template:
+        src: templates/lab-live-agents.json.j2
+        dest: /etc/lab-live/agents.json
+        mode: "0644"
+        validate: /usr/bin/python3 -m json.tool %s
+
+    - name: The lab-live command
+      ansible.builtin.copy:
+        dest: /usr/local/bin/lab-live
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Managed by Ansible (home-lab, live-view.yml, ADR 0009).
+          exec /usr/bin/python3 /opt/lab-live/app/cli.py "$@"
