@@ -9,7 +9,7 @@ _Last updated: 2026-11-21_
 
 | Since | What | Why it's OK for now | Revisit when |
 |---|---|---|---|
-| 2026-11-21 | **Port 22 open to every tailnet user** (ADR 0007): Linux alone decides who gets a shell | Ease of use: SSH is given or removed in one place. Only trusted people and short-term visitors, removed after their test | Before inviting anyone not trusted who stays: limit `:22` to a `group:ssh-users`. Also: test a non-admin user's view with the next visitor ([runbook](runbooks/tailscale-access-policy.md), section 5) |
+| 2026-11-21 | **Port 22 open to every tailnet user** (ADR 0007): Linux alone decides who gets a shell | Ease of use: SSH is given or removed in one place. Only trusted people and short-term visitors, removed after their test | Before inviting anyone not trusted who stays: limit `:22` to a `group:ssh-users`. |
 | 2026-11-19 | A test guest account (role `guest`) is active on both nodes | Used to try guest access; it expires on 2026-11-26 | After 2026-11-26: remove it ([runbook section 7](runbooks/user-management.md#7-remove-a-user)) |
 
 Decision records: [ADR 0004](adr/0004-access-for-others-via-tailnet-invite.md), [ADR 0007](adr/0007-tailscale-access-policy.md).

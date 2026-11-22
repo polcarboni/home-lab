@@ -7,3 +7,4 @@ command output from both sides, and the result.
 |---|---|---|
 | 01 | [From password to key-only SSH on the Raspberry Pi](01-ssh-password-to-key.md) | OpenSSH, Ed25519, sshd hardening, Tailscale |
 | 02 | [Users and groups as code: Ansible across the Pi and the Jetson](02-users-groups-ansible.md) | Ansible, Linux groups, sshd `AllowGroups`, sudoers, systemd slices |
+| 03 | [Testing the access policy as a visitor: "hidden" wasn't hidden](03-tailscale-visitor-test.md) | Tailscale grants and policy tests, peer visibility, Windows SmartScreen / Smart App Control |
