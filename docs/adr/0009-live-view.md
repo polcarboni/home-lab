@@ -63,8 +63,9 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
   policy (until phase 3 of ADR 0008: then behind HTTPS on `443` for VPN
   users). Agent `9101`: on the Pi localhost only; on the other servers
   (the Jetson, later more) `tailscale0` only, and the policy lets only the
-  Pi reach it (`tag:gateway` → `autogroup:tagged`, so new tagged servers
-  need no policy change; plan, "Deploy and update").
+  Pi (and the admin, who reaches every port on tagged servers) reach it
+  (`tag:gateway` → `autogroup:tagged`, so new tagged servers need no policy
+  change; plan, "Deploy and update").
 - **Code** in `services/live-view/` (`agent/`, `app/`, `web/` for the
   TypeScript page), installed with Ansible
   (`ansible/live-view.yml`); agent addresses looked up at deploy time

@@ -1,8 +1,9 @@
 # live-view (WIP)
 
 Live usage of the lab servers, about every second ([ADR 0009](../../docs/adr/0009-live-view.md)).
-**Work in progress:** terminal viewer works, tested by hand; Ansible install is
-next. Architecture, deploy routine and steps:
+**Work in progress:** the terminal viewer (`lab-live` on the Pi) is installed
+with Ansible and checked (2026-11-22); the web page is next. Install, update,
+add a server: [runbook](../../docs/runbooks/live-view.md). Plan:
 [docs/plans/live-view.md](../../docs/plans/live-view.md).
 
 | File | Runs on | Job |

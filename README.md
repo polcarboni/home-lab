@@ -65,6 +65,8 @@ next; level 1 waits for the domain._
   test and roll back the tailnet access policy.
   [Monitoring runbook](docs/runbooks/monitoring.md): install and check
   Prometheus and Grafana.
+  [Live view runbook](docs/runbooks/live-view.md): install, update and add
+  servers to the live usage view (`lab-live`).
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)

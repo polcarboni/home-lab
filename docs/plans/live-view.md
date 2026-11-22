@@ -1,6 +1,6 @@
 # Plan: live view (ADR 0009)
 
-_Status: in progress since 2026-11-22 (step c). Branch `feat/live-view`._
+_Status: in progress since 2026-11-22. Terminal view installed with Ansible (steps a–d ✅); next: step e, the web page. Branch `feat/live-view`._
 
 Design and reasons: [ADR 0009](../adr/0009-live-view.md). In short: a page on
 the Pi that shows live usage (about every second) of the lab machines the
@@ -165,8 +165,8 @@ GitHub push before every test, plus git and a timer on every server.
 |---|---|---|---|
 | a ✅ | Collectors (`base`, `jetson`) + message format v1 in `agent.py` | Copy to `~`, run by hand | ✅ 2026-11-22: Jetson `gpu_pct`, `gpu_temp_c`, `power_w` (~5–6 W idle); Pi and laptop base fields only |
 | b ✅ | `app/agents.py` + `app/cli.py`, `--agent NAME=HOST:PORT` (replaces `lab_live.py`) | Pi, from `~`; agents served by hand with `systemd-socket-activate` (README) | ✅ 2026-11-22: Pi + Jetson every second; agent stopped → `offline` on the Pi; back by itself within ~5 s (laptop test). Note: the Jetson had **no** `lab-live-agent.socket` loaded (hand install gone or never there) |
-| c | `ansible/live-view.yml` + templates + inventory groups + firewall `9101` + runbook `docs/runbooks/live-view.md`. **Removes** the hand install (port `8000` socket, `/opt/lab-live`, the Pi's `~` copies) | Laptop | `--check --diff` shows only the expected changes |
-| d | Policy rule `tag:gateway` → `autogroup:tagged:9101` (rollback copy first), apply the playbook | Admin console + laptop | `lab-live` on the Pi shows both; from the laptop `nc <jetson> 9101` refused; second run `changed=0`; idle: no `lab-live-agent@*` units |
+| c ✅ | `ansible/live-view.yml` (part 1 agents, part 2 viewer) + templates + inventory groups `[live_view]`, `[live_view_viewer]` + Jetson firewall `9101` + runbook [`live-view.md`](../runbooks/live-view.md). Built piece by piece (c1–c6). No hand install to remove (the Jetson had none) | Laptop | ✅ 2026-11-22: each piece dry run → apply → test |
+| d ✅ | Policy rule `tag:gateway` → `autogroup:tagged:9101` + tests (rollback copy first) | Admin console + laptop | ✅ 2026-11-22: `lab-live` on the Pi shows both; offline/back; second run `changed=0`; idle: no agents; home Wi-Fi refused (ping control); member denied (policy test). The admin's laptop *can* reach `9101` (admins reach every port on tagged servers) |
 | e | Web part (`web.py` + TypeScript page) | | Step 3 of the table above |
 
 jtop field names, checked 2026-11-22 (jetson-stats 4.3.2): `GPU` (%),
