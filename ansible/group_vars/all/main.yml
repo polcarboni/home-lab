@@ -50,3 +50,8 @@ node_exporter_listen: ":9100"          # per node in the inventory (Pi: localhos
 prometheus_scrape_interval: 30s
 prometheus_retention_time: 30d         # how long data is kept
 prometheus_retention_size: 2GB         # hard limit (SD card on the Pi)
+
+# Live view (ADR 0009, docs/runbooks/live-view.md)
+lab_live_port: 9101                    # agent port on every server in [live_view]
+lab_live_listen: "{{ lab_live_port }}" # per node in the inventory (Pi: localhost only)
+lab_live_jtop: false                   # true on Jetsons: agent may read jtop (GPU, power)
