@@ -1,0 +1,73 @@
+# Live view (ADR 0009): an agent on every server in [live_view].
+# Code from services/live-view/, settings from the inventory (lab_live_*).
+#   Dry run:  ansible-playbook live-view.yml --check --diff -K
+#   Apply:    ansible-playbook live-view.yml --diff -K
+#   After a code change: the same command. Nothing to restart: the next
+#   connection starts the new agent.py.
+# See docs/runbooks/live-view.md
+- name: Live view agent on every server
+  hosts: live_view
+  become: true
+
+  tasks:
+    - name: The jtop group exists where lab_live_jtop is set
+      ansible.builtin.getent:
+        database: group
+        key: jtop
+      when: lab_live_jtop | bool
+
+    - name: psutil is installed
+      ansible.builtin.apt:
+        name: python3-psutil
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Folder for the agent
+      ansible.builtin.file:
+        path: /opt/lab-live
+        state: directory
+        mode: "0755"
+
+    - name: Agent program (same file on every server)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/agent/agent.py"
+        dest: /opt/lab-live/agent.py
+        mode: "0644"
+
+    - name: Agent service (one agent per connection)
+      ansible.builtin.template:
+        src: templates/lab-live-agent@.service.j2
+        dest: /etc/systemd/system/lab-live-agent@.service
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Agent socket (listens on lab_live_listen)
+      ansible.builtin.template:
+        src: templates/lab-live-agent.socket.j2
+        dest: /etc/systemd/system/lab-live-agent.socket
+        mode: "0644"
+      notify: Restart agent socket
+
+    - name: Agent socket enabled at boot and listening
+      ansible.builtin.systemd:
+        name: lab-live-agent.socket
+        enabled: true
+        state: started
+        daemon_reload: true
+      # In a dry run before the first install the unit doesn't exist yet
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    # Only the listening socket restarts; agents already running keep going.
+    - name: Restart agent socket
+      ansible.builtin.systemd:
+        name: lab-live-agent.socket
+        state: restarted
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
