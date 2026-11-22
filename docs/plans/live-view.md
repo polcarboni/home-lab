@@ -167,7 +167,13 @@ GitHub push before every test, plus git and a timer on every server.
 | b ✅ | `app/agents.py` + `app/cli.py`, `--agent NAME=HOST:PORT` (replaces `lab_live.py`) | Pi, from `~`; agents served by hand with `systemd-socket-activate` (README) | ✅ 2026-11-22: Pi + Jetson every second; agent stopped → `offline` on the Pi; back by itself within ~5 s (laptop test). Note: the Jetson had **no** `lab-live-agent.socket` loaded (hand install gone or never there) |
 | c ✅ | `ansible/live-view.yml` (part 1 agents, part 2 viewer) + templates + inventory groups `[live_view]`, `[live_view_viewer]` + Jetson firewall `9101` + runbook [`live-view.md`](../runbooks/live-view.md). Built piece by piece (c1–c6). No hand install to remove (the Jetson had none) | Laptop | ✅ 2026-11-22: each piece dry run → apply → test |
 | d ✅ | Policy rule `tag:gateway` → `autogroup:tagged:9101` + tests (rollback copy first) | Admin console + laptop | ✅ 2026-11-22: `lab-live` on the Pi shows both; offline/back; second run `changed=0`; idle: no agents; home Wi-Fi refused (ping control); member denied (policy test). The admin's laptop *can* reach `9101` (admins reach every port on tagged servers) |
-| e | Web part (`web.py` + TypeScript page) | | Step 3 of the table above |
+| e | **Web part**, in small pieces (order agreed 2026-11-22: raw numbers first, layout later). Packages and files are installed with Ansible from e1 on; only *starting* `web.py` is by hand until e3 | | |
+| e1 | `app/web.py` (aiohttp: `/` = page, `/events` = Server-Sent Events, 1 s) + `web/index.html` showing the **raw** values per server. Playbook part 2: `python3-aiohttp`, `web.py`, `/opt/lab-live/web/index.html` | Pi: `python3 /opt/lab-live/app/web.py` (listens on `127.0.0.1:8090`); laptop: `ssh -L 8090:127.0.0.1:8090 raspberrypi` → `http://localhost:8090` | Both servers' raw values every second; Jetson stopped → `offline` |
+| e2 | Layout: cards, bars, `offline` state; TypeScript + build on the laptop (Node.js, esbuild) | | |
+| e3 | Nothing runs when idle: socket-activated `web.py`, exits 60 s after the last viewer | | |
+| e4 | Pi firewall `8090` on `tailscale0` (Ansible), open `http://raspberrypi:8090` directly | | |
+| e5 | Access from the Tailscale policy (app capability, `tailscale whois`) | | |
+| e6 | Runbook, ADR 0009 → Accepted | | |
 
 jtop field names, checked 2026-11-22 (jetson-stats 4.3.2): `GPU` (%),
 `Temp gpu` (°C), `Power TOT` (mW). Re-check after a jetson-stats upgrade:

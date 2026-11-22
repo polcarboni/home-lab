@@ -92,13 +92,22 @@
           {{ dict(lab_live_ts_ips.results | map(attribute='item')
                   | zip(lab_live_ts_ips.results | map(attribute='stdout'))) }}
 
-    - name: Folders for the viewer and its config
+    - name: aiohttp is installed (web page)
+      ansible.builtin.apt:
+        name: python3-aiohttp
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Folders for the viewer, the page and the config
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
         mode: "0755"
       loop:
         - /opt/lab-live/app
+        - /opt/lab-live/web
         - /etc/lab-live
 
     - name: Viewer program
@@ -109,6 +118,15 @@
       loop:
         - agents.py
         - cli.py
+        - web.py
+
+    # web.py finds it at ../web/index.html (same layout as in the repo).
+    # Started by hand for now: python3 /opt/lab-live/app/web.py
+    - name: Web page
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/web/index.html"
+        dest: /opt/lab-live/web/index.html
+        mode: "0644"
 
     - name: List of agents (generated from [live_view], checked as JSON)
       ansible.builtin.template:
