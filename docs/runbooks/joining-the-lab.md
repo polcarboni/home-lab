@@ -92,12 +92,17 @@ addresses._ They'll open in your normal browser, as long as Tailscale is on.
 This lets the lab owner see that everything works for you, without you typing
 any commands.
 
-1. Open the link the lab owner sends you. The browser shows a page of text:
-   press **Ctrl+S** and save it on the Desktop as **`lab-check.cmd`**
-   (if there's a *Save as type* box, choose **All files**).
+1. Open the link the lab owner sends you. It downloads a **ZIP** file.
    If the browser warns "isn't commonly downloaded": **⋯** → **Keep**.
-2. Make sure Tailscale is **on**, then **double-click** `lab-check.cmd`.
-   If Windows says "Windows protected your PC": **More info** → **Run anyway**.
+   Right-click the ZIP → **Extract All** → **Extract**.
+2. Make sure Tailscale is **on**, then **double-click** `lab-check.cmd` in the
+   extracted folder. If Windows stops it:
+   - "Windows protected your PC" (*Windows ha protetto il PC*):
+     **More info** → **Run anyway** (*Ulteriori informazioni* → *Esegui comunque*).
+   - "Smart App Control blocked…" (*Controllo intelligente delle app*):
+     **right-click** `lab-check.cmd` → **Run as administrator**
+     (*Esegui come amministratore*) → **Yes**.
+     Don't turn Smart App Control off: it can't be turned back on.
 3. A black window shows the checks (about one minute). It doesn't change
    anything on your computer.
 4. At the end a folder opens with the report selected: a file on your Desktop

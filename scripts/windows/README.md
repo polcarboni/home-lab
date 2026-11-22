@@ -2,8 +2,9 @@
 
 [`lab-check.cmd`](lab-check.cmd): a check for **invited people on Windows**.
 They double-click it; it tests their access to the lab and saves a report on
-their Desktop, which they send back to the owner. No typing, no admin rights,
-nothing is changed on their computer.
+their Desktop, which they send back to the owner. No typing, nothing is changed
+on their computer. Admin rights are only needed if Smart App Control blocks it
+(see below).
 
 The person's steps are in [joining the lab](../../docs/runbooks/joining-the-lab.md),
 section 1.5.
@@ -36,13 +37,23 @@ At the top of the PowerShell part of the file:
 
 ## How the person gets it
 
-Send them this link (public gist, always the latest version):
+Send them the **ZIP link** (public gist, always the latest version). The
+browser downloads it directly: no save dialog, nothing to rename.
+
+<https://gist.github.com/polcarboni/0d1a79fb03cd0c62b3dce2ac8bddc447/archive/HEAD.zip>
+
+They right-click the ZIP → **Extract All**, then open `lab-check.cmd` in the
+extracted folder.
+
+The plain-text link also works, but saving it is error-prone:
 
 <https://gist.githubusercontent.com/polcarboni/0d1a79fb03cd0c62b3dce2ac8bddc447/raw/lab-check.cmd>
 
-The browser shows the text: they save it with **right-click on the link → Save
-link as…**, or **Ctrl+S** on the page, keeping the name `lab-check.cmd`
-(Edge: *Save as type* → **All files**, so it doesn't become `.txt`).
+GitHub serves it as plain text, so Windows may save it as `lab-check.cmd.txt`
+**even with "All files" selected** (seen 2026-11-22, Edge). Windows hides the
+extension, so the file *looks* right but opens in Notepad. Fixes: type the
+name **with quotes**, `"lab-check.cmd"`, in the save dialog, or show extensions
+(Explorer: **View → Show → File name extensions**) and rename it.
 Don't attach the file: email services block `.cmd`, even inside a `.zip`.
 
 After changing the script, update the gist (same link):
@@ -51,12 +62,22 @@ After changing the script, update the gist (same link):
 gh gist edit 0d1a79fb03cd0c62b3dce2ac8bddc447 scripts/windows/lab-check.cmd --filename lab-check.cmd
 ```
 
-On first run, Windows may warn:
+On first run, Windows may warn or block (Italian labels in brackets):
 
 | Warning | What to click |
 |---|---|
 | Browser: "isn't commonly downloaded" | **⋯** → **Keep** |
-| "Windows protected your PC" (SmartScreen) | **More info** → **Run anyway** |
+| "Windows protected your PC" (SmartScreen) [*Windows ha protetto il PC*] | **More info** → **Run anyway** [*Ulteriori informazioni* → *Esegui comunque*] |
+| "Open File - Security Warning" [*Apri file - Avviso di sicurezza*] | **Run** [*Esegui*] |
+| **Smart App Control** blocked it [*Controllo intelligente delle app*] (Windows 11) | No "Run anyway" button. **Right-click** `lab-check.cmd` → **Run as administrator** [*Esegui come amministratore*] → **Yes** |
+
+Smart App Control: tested 2026-11-22 on a visitor's Windows 11 PC,
+where *Run as administrator* worked. The person must click **Yes** on the
+admin prompt, so this needs an account with admin rights. If the prompt asks
+for another account's password instead, the report is saved on *that*
+account's Desktop.
+**Never tell people to turn Smart App Control off:** on Windows 11 it can't
+be turned back on without reinstalling Windows.
 
 ## Privacy
 
