@@ -1,6 +1,6 @@
 # Plan: live view (ADR 0009)
 
-_Status: in progress since 2026-11-22. Terminal view installed with Ansible (steps a–d ✅); web page with raw values on `http://raspberrypi:8090`, on demand (e1, e3, e4 ✅); next: e2, the layout. Branch `feat/live-view`._
+_Status: in progress since 2026-11-22. Terminal view installed with Ansible (steps a–d ✅); web page on `http://raspberrypi:8090`, on demand, with cards per server (e1–e4, e2a–e2b ✅); next: e2c, per-user data. Branch `feat/live-view`._
 
 Design and reasons: [ADR 0009](../adr/0009-live-view.md). In short: a page on
 the Pi that shows live usage (about every second) of the lab machines the
@@ -170,8 +170,8 @@ GitHub push before every test, plus git and a timer on every server.
 | e | **Web part**, in small pieces (order agreed 2026-11-22: raw numbers first, layout later). Packages and files are installed with Ansible from e1 on; only *starting* `web.py` is by hand until e3 | | |
 | e1 ✅ | `app/web.py` (aiohttp: `/` = page, `/events` = Server-Sent Events, 1 s) + `web/index.html` showing the **raw** values per server. Playbook part 2: `python3-aiohttp`, `web.py`, `/opt/lab-live/web/index.html` | Pi: `python3 /opt/lab-live/app/web.py` (listens on `127.0.0.1:8090`); laptop: `ssh -L 8090:127.0.0.1:8090 raspberrypi` → `http://localhost:8090` | Both servers' raw values every second; Jetson stopped → `offline` |
 | e2 | **Layout** (design agreed 2026-11-22, see "Page design" below), in pieces: | | |
-| e2a | TypeScript tools on the laptop (Ubuntu `nodejs` + `npm`; TypeScript + esbuild as project dev dependencies, pinned in `package-lock.json`); the playbook builds the page on the laptop and copies the result. Built files not committed | Laptop | Page unchanged, but built from TypeScript |
-| e2b | Modular cards: name, online/offline, one column per value the server sends (numbers), an open/close **Users** menu (empty) | Page | Pi and Jetson cards with their own columns |
+| e2a ✅ | TypeScript tools on the laptop (Ubuntu `nodejs` + `npm`; TypeScript + esbuild as project dev dependencies, pinned in `package-lock.json`); the playbook builds the page on the laptop and copies the result. Built files not committed | Laptop | Page unchanged, but built from TypeScript |
+| e2b ✅ | Modular cards: `src/metrics.ts` (the value list: label, unit, percent/absolute), `src/card.ts` (name, online/offline, table with one column per value sent, Users open/close), made once and updated in place; basic styles (dark mode, phone width) | Page | ✅ 2026-11-22 on laptop and phone. Styling to improve later |
 | e2c | Agent collector `users` (CPU %, memory %, processes per Linux user, every 5 s); message format v2 | Agents | `users` list in the stream |
 | e2d | User table in the menu | Page | Menu shows the users |
 | later | Circles 0–100 for percentage values | Page | |
