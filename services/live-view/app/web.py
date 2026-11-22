@@ -61,6 +61,15 @@ async def page(request: web.Request) -> web.FileResponse:
     return web.FileResponse(request.app["page"])   # read on every request: edit + F5 is enough
 
 
+async def script(request: web.Request) -> web.FileResponse:
+    """The built page logic: next to index.html (installed) or in dist/ (repo, npm run build)."""
+    folder = os.path.dirname(request.app["page"])
+    for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
+        if os.path.isfile(f):
+            return web.FileResponse(f)
+    raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
+
+
 async def events(request: web.Request) -> web.StreamResponse:
     """Server-Sent Events: one "data: <json>" message per second until the page is closed."""
     app, state = request.app, request.app["state"]
@@ -133,6 +142,7 @@ def main() -> None:
     app["state"] = State()
     app["idle_exit"] = args.idle_exit if args.idle_exit is not None else (60 if sock else 0)
     app.router.add_get("/", page)
+    app.router.add_get("/app.js", script)
     app.router.add_get("/events", events)
     app.on_startup.append(start_background)
     app.on_cleanup.append(stop_background)

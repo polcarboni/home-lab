@@ -121,13 +121,33 @@
         - web.py
       notify: Restart web page if running
 
-    # web.py finds it at ../web/index.html (same layout as in the repo) and
-    # reads it on every page load: no restart needed after a change.
-    - name: Web page
+    # The page is TypeScript: built here on the laptop (control node), the Pi
+    # only gets the result. Also in a dry run, so --diff shows the real app.js.
+    # npm ci installs the exact tool versions from package-lock.json.
+    - name: Build the page on the laptop (npm ci, npm run build)
+      ansible.builtin.command: "{{ item }}"
+      args:
+        chdir: "{{ playbook_dir }}/../services/live-view/web"
+      loop:
+        - npm ci --no-audit --no-fund
+        - npm run build
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+
+    # web.py finds them in ../web/ (same layout as in the repo) and reads
+    # them on every page load: no restart needed after a change.
+    - name: Web page (skeleton + built logic)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/live-view/web/index.html"
-        dest: /opt/lab-live/web/index.html
+        src: "{{ playbook_dir }}/../services/live-view/web/{{ item.src }}"
+        dest: "/opt/lab-live/web/{{ item.dest }}"
         mode: "0644"
+      loop:
+        - { src: index.html, dest: index.html }
+        - { src: dist/app.js, dest: app.js }
+      loop_control: { label: "{{ item.dest }}" }
 
     - name: List of agents (generated from [live_view], checked as JSON)
       ansible.builtin.template:

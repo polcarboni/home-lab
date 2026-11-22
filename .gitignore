@@ -30,3 +30,7 @@ CLAUDE.local.md
 
 # Python cache
 __pycache__/
+
+# Live view page: npm tools and build output (built on the laptop, not committed)
+node_modules/
+services/live-view/web/dist/
