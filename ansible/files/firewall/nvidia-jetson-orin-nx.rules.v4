@@ -29,6 +29,7 @@
 #    decided by the Tailscale policy (only tag:gateway = the Pi).
 -A LAB-INPUT -i tailscale0 -p tcp --dport 8000 -m comment --comment "translation API" -j ACCEPT
 -A LAB-INPUT -i tailscale0 -p tcp --dport 9100 -m comment --comment "node_exporter" -j ACCEPT
+-A LAB-INPUT -i tailscale0 -p tcp --dport 9101 -m comment --comment "lab-live agent" -j ACCEPT
 # Everything else: drop. LAN chatter silently, the rest logged (max 5/min).
 -A LAB-INPUT -m addrtype --dst-type BROADCAST -m comment --comment "lan chatter" -j DROP
 -A LAB-INPUT -m addrtype --dst-type MULTICAST -m comment --comment "lan chatter" -j DROP
