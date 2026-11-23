@@ -4,7 +4,7 @@ Goal: the Pi collects stats from every lab machine and keeps them for 30
 days; dashboards for the owner, a read-only status page for VPN users
 ([ADR 0008](../adr/0008-monitoring-prometheus-grafana.md)).
 
-Status: phase 1 applied and checked 2026-11-21 (results in section 3). Next: phase 2 (Grafana).
+Status: phase 1 applied and checked 2026-11-21 (results in section 3). Phase 2 (Grafana, section 4) applied 2026-11-21, all checks in 4.4 passed 2026-11-23.
 
 ## 1. How it works
 
@@ -13,6 +13,7 @@ Status: phase 1 applied and checked 2026-11-21 (results in section 3). Next: pha
 | node_exporter | Pi | `9100`, localhost only | Prometheus on the Pi |
 | node_exporter | Jetson | `9100` on `tailscale0` | Pi only (Tailscale policy) and admin |
 | Prometheus | Pi | `9090` on `tailscale0` | Admin only (Tailscale policy) |
+| Grafana | Pi | `3000` on `tailscale0` | Admin only (Tailscale policy); login required |
 
 | File in the repo | Becomes on the node |
 |---|---|
@@ -21,7 +22,10 @@ Status: phase 1 applied and checked 2026-11-21 (results in section 3). Next: pha
 | `ansible/templates/prometheus.default.j2` | `/etc/default/prometheus` (keep 30 days, max 2 GB) |
 | `ansible/templates/prometheus-node-exporter.default.j2` | `/etc/default/prometheus-node-exporter` (listen address) |
 | `[monitored]`, `[monitoring_server]` in `ansible/inventory.ini` | Which nodes are watched, which one runs Prometheus |
-| `ansible/files/firewall/raspberrypi.nft` rule 7 | `9090` open on `tailscale0` |
+| `ansible/files/firewall/raspberrypi.nft` rules 7, 8 | `9090`, `3000` open on `tailscale0` |
+| `ansible/templates/grafana.ini.j2` | `/etc/grafana/grafana.ini` (only changed settings: no sign-up, no anonymous, no reports to Grafana Labs) |
+| `ansible/templates/grafana-datasources.yaml.j2` | Data source "Prometheus" (`localhost:9090`) |
+| `ansible/templates/grafana-dashboards.yaml.j2` + `ansible/files/grafana/dashboards/*.json` | Dashboards in the Grafana folder **Lab** (read-only in the UI) |
 
 The Jetson's address in the Prometheus config is looked up on the Pi while the
 playbook runs (`tailscale ip -4`), so it's never stored in the repo.
@@ -134,7 +138,68 @@ Shows how full each machine's main disk is (%).
 
 ---
 
-## 4. Rollback
+## 4. Phase 2: Grafana
+
+### 4.1 Open 3000 on the Pi (firewall)
+
+Keep an SSH session to the Pi open, then:
+
+```bash
+ansible-playbook firewall.yml --check --diff -K --limit raspberrypi
+ansible-playbook firewall.yml --diff -K --limit raspberrypi
+```
+
+**Expected:** the diff shows only rule 8 (`tcp dport 3000`); `failed=0`;
+`ssh raspberrypi true` still works from a new terminal.
+
+### 4.2 Install Grafana
+
+```bash
+ansible-playbook monitoring.yml --check --diff -K
+```
+
+**Expected:** `failed=0`; phases 1 unchanged (`ok`); in the Grafana play, the
+first time, several tasks show an error that's **ignored** (repository, package
+and `grafana` group don't exist yet in a dry run).
+
+```bash
+ansible-playbook monitoring.yml --diff -K
+```
+
+**Expected:** `failed=0`, no `...ignoring`. A second dry run reports `changed=0`.
+
+### 4.3 First login: change the admin password
+
+```bash
+xdg-open http://$(tailscale ip -4 raspberrypi):3000
+```
+
+1. Log in with `admin` / `admin`.
+2. Grafana asks for a new password: **set one, don't click Skip.** Save it in
+   your password manager.
+   Optional: change the username (profile → **Username**). Keep the new name
+   out of the repo. The email can stay `admin@localhost`: Grafana sends no mail.
+3. **Dashboards** → folder **Lab** → **Node Exporter Full**. At the top, pick
+   **Host**: `raspberrypi` or `nvidia-jetson-orin-nx`.
+4. **Connections** → **Data sources** → **Prometheus** → **Test** at the bottom:
+   "Successfully queried the Prometheus API".
+
+Login is local (users are stored on the Pi in `/var/lib/grafana/grafana.db`),
+not through Grafana Cloud. If the browser won't open `http://raspberrypi:3000`
+(its "secure DNS" can't resolve MagicDNS names), use the Tailscale IP as above.
+
+### 4.4 Check
+
+| # | Command | Expected |
+|---|---|---|
+| ✅ 9 | `ssh raspberrypi 'systemctl is-active grafana-server'` | `active` |
+| ✅ 10 | `curl -s -m 5 http://$(tailscale ip -4 raspberrypi):3000/api/health` | `"database": "ok"` and the version |
+| ❌ 11 | `curl -s -m 5 http://raspberrypi.home:3000/api/health \|\| echo "blocked (timed out)"` | `blocked (timed out)` (not from the home Wi-Fi) |
+| ❌ 11b | `curl -4 -s -m 5 http://192.168.0.x:3000/api/health \|\| echo "blocked (timed out)"` (the Pi's home IPv4, from `ssh raspberrypi "hostname -I"`) | `blocked (timed out)`. Needed because `raspberrypi.home` may resolve to IPv6 only, so check 11 alone doesn't test IPv4 |
+| ❌ 12 | `curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"user":"admin","password":"admin"}' http://$(tailscale ip -4 raspberrypi):3000/login` | `401` (Grafana's default login no longer works) |
+| ❌ 13 | `curl -s -o /dev/null -w '%{http_code}\n' http://$(tailscale ip -4 raspberrypi):3000/api/search` | `401` (nothing visible without login) |
+
+## 5. Rollback
 
 | What | Command |
 |---|---|
@@ -142,8 +207,11 @@ Shows how full each machine's main disk is (%).
 | Stop node_exporter on a node | `ssh <node> 'sudo systemctl disable --now prometheus-node-exporter'` |
 | Remove completely | `ssh <node> 'sudo apt purge prometheus prometheus-node-exporter'` (data in `/var/lib/prometheus` on the Pi: remove by hand if wanted) |
 | Close 9090 on the Pi | Remove rule 7 from `files/firewall/raspberrypi.nft`, re-run `firewall.yml --limit raspberrypi` |
+| Stop Grafana | `ssh raspberrypi 'sudo systemctl disable --now grafana-server'` |
+| Remove Grafana | `ssh raspberrypi 'sudo apt purge grafana'`, then `sudo rm /etc/apt/sources.list.d/grafana.sources` (data in `/var/lib/grafana`: remove by hand if wanted); close 3000 like 9090 (rule 8) |
+| Forgot the Grafana password | On the Pi (leading space keeps it out of shell history): ` sudo grafana cli --homepath /usr/share/grafana --config /etc/grafana/grafana.ini admin reset-admin-password '<new>'`. Resets user ID 1, even if renamed. "Forgot password" on the login page doesn't work (no mail set up) |
 
-## 5. Next phases
+## 6. Next phases
 
 Grafana (phase 2), status page for VPN users (phase 3), checks and alerts
 (phase 4), Jetson GPU (phase 5): see

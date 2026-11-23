@@ -1,0 +1,10 @@
+# Managed by Ansible (home-lab, monitoring.yml, ADR 0008). Local changes are overwritten.
+apiVersion: 1
+providers:
+  - name: lab
+    folder: Lab
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: {{ grafana_dashboards_dir }}

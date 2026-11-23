@@ -1,6 +1,6 @@
 # ADR 0008: Monitoring with Prometheus and Grafana on the Pi
 
-- **Status:** Accepted (phase 1 applied 2026-11-21)
+- **Status:** Accepted (phases 1 and 2 applied 2026-11-21)
 - **Date:** 2026-11-21
 
 ## Context
@@ -110,4 +110,13 @@ Debian and is installed explicitly.
 First data: root disk used Pi 27 % (SD card), Jetson 45 % (NVMe); Pi
 temperature ~55 °C. The Jetson has no `hwmon` temperatures; its sensors are in
 `node_thermal_zone_temp` (used in phase 2 / 5).
+
+**Phase 2 (2026-11-21, checked 2026-11-23):** Grafana 13.3.1 on the Pi with the
+Prometheus data source and the "Node Exporter Full" dashboard (folder "Lab"),
+both read-only (set up by Ansible). All checks of the
+[runbook](../runbooks/monitoring.md) passed (section 4.4): both hosts show data;
+the default `admin` / `admin` login and anonymous API access are refused
+(`401`); port 3000 answers only through the VPN, not on the home LAN over
+IPv4 or IPv6. Login is local (no Grafana Cloud account). The Jetson's GPU and
+power are not in Grafana yet (phase 5).
 
