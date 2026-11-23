@@ -111,6 +111,6 @@ Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.m
 Early setup. SSH hardened on all nodes (key-only); users and groups managed with
 Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
 reach only the Pi's web port and SSH); monitoring with Prometheus (both machines,
-30 days of data). Next: Grafana dashboards, then DNS and HTTPS once the domain
-is bought.
-No services deployed yet.
+30 days of data) and Grafana dashboards; live view of the lab machines' usage
+(see [Services](#services)). Next: automatic package and security updates,
+then the video translation service, DNS and HTTPS once the domain is bought.
