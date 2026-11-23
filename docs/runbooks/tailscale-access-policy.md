@@ -6,7 +6,7 @@ ports ([ADR 0007](../adr/0007-tailscale-access-policy.md)):
 | Who | Can reach |
 |---|---|
 | Owner (`group:admins`, only your logins) | Everything |
-| Every tailnet user | Pi `:443` (web) and `:22` on the Pi and the Jetson |
+| Every tailnet user | Pi `:443` (web), Pi `:8090` (live view, until it moves to `:443`) and `:22` on the Pi and the Jetson |
 | Everything else | Blocked, and hidden from other users' device lists |
 
 Policy file (redacted): [`tailscale/policy.hujson`](../../tailscale/policy.hujson).

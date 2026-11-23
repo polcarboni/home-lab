@@ -15,6 +15,7 @@ Requirements (owner, 2026-11-21):
 - A viewer sees **only the machines they have access to**, mirroring the
   current access rules: owner = all, VPN users = the Pi and the Jetson.
 - **Owner only for now.** Later VPN users open it on the Pi's `https://` `443`.
+  (Changed 2026-11-23: VPN users open it on `8090` already; see "Ports".)
   **Never reachable from outside the VPN** (ADR 0006).
 
 Facts: the Jetson has the `jtop` Python library (4.3.2) and the `jtop` service;
@@ -59,9 +60,12 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
   ```
 
   A viewer without the capability sees nothing.
-- **Ports:** web app on the Pi `8090`, `tailscale0` only, admin only by
-  policy (until phase 3 of ADR 0008: then behind HTTPS on `443` for VPN
-  users). Agent `9101`: on the Pi localhost only; on the other servers
+- **Ports:** web app on the Pi `8090`, `tailscale0` only. Since 2026-11-23
+  **every VPN user** may reach it (policy grant `autogroup:member` →
+  `tag:gateway:8090`; was admin only). Traffic inside the tailnet is already
+  encrypted (WireGuard), so HTTPS isn't needed for privacy; later the page
+  moves behind HTTPS on `443` with the other web services, and `8090` is
+  removed from the grant. Agent `9101`: on the Pi localhost only; on the other servers
   (the Jetson, later more) `tailscale0` only, and the policy lets only the
   Pi (and the admin, who reaches every port on tagged servers) reach it
   (`tag:gateway` → `autogroup:tagged`, so new tagged servers need no policy
@@ -99,4 +103,6 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
 - New code to maintain (agent + web app + page), and a build step for the
   TypeScript page (Node.js on the laptop only).
 - One more port (`9101`) in the policy and on the Jetson's firewall.
-- Until HTTPS on `443` exists, only the owner can use it (port `8090`).
+- Until e5 (access from the policy) is done, every viewer sees every card
+  (today the Pi and the Jetson, which VPN users may see anyway). A machine
+  only the owner should see must wait for e5.
