@@ -34,6 +34,7 @@ SSH is key-only (ADR 0002).
 2. **Procedure → runbook.** How to apply, verify, roll back, and recover.
 3. **Result → portfolio write-up.** Before/after with real command output.
 4. **Automate with Ansible** where possible, so a host can be rebuilt from the repo.
+5. **Service added or removed → Services table** in `README.md`, in the same commit.
 
 ## Safety rules (changes to remote hosts)
 
