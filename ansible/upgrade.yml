@@ -1,0 +1,137 @@
+# Updates by hand (ADR 0010): everything pending on a host, one host at a time.
+# Shows what will change and asks before installing anything.
+#
+#   ansible-playbook upgrade.yml --limit raspberrypi -K
+#   ansible-playbook upgrade.yml --limit raspberrypi -K -e reboot=true
+#   ansible-playbook upgrade.yml --limit nvidia-jetson-orin-nx -K                         (NVIDIA held)
+#   ansible-playbook upgrade.yml --limit nvidia-jetson-orin-nx -K -e include_nvidia=true  (NVIDIA too)
+#
+#   reboot=true          reboot afterwards if the host needs it, wait, check again
+#   include_nvidia=true  also update packages from the NVIDIA source (Jetson);
+#                        read NVIDIA's release notes first
+#
+# To stop at the question, type "no" (not Ctrl+C: that can leave NVIDIA packages
+# held; see docs/runbooks/updates.md).
+- name: Updates by hand
+  hosts: lab
+  become: true
+  serial: 1
+  vars:
+    reboot: false
+    include_nvidia: false
+    lab_services_to_check: [ssh, tailscaled, lab-firewall]
+
+  tasks:
+    - name: Refresh the package lists
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
+
+    - name: Find NVIDIA packages with an update (held for this run)
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import apt, apt_pkg
+            for p in apt.Cache():
+                if (p.is_upgradable
+                        and p._pkg.selected_state != apt_pkg.SELSTATE_HOLD
+                        and any(o.origin == "Nvidia" for o in p.candidate.origins)):
+                    print(p.name)
+      register: _nvidia
+      changed_when: false
+      check_mode: false
+      when: not (include_nvidia | bool)
+
+    - name: Update, with NVIDIA held (released at the end, even after an error)
+      block:
+        - name: Hold the NVIDIA packages
+          ansible.builtin.dpkg_selections:
+            name: "{{ item }}"
+            selection: hold
+          loop: "{{ _nvidia.stdout_lines | default([]) }}"
+
+        - name: What would change (simulated, nothing installed yet)
+          ansible.builtin.command: apt-get -s -o Debug::NoLocking=1 full-upgrade
+          register: _sim
+          changed_when: false
+          check_mode: false
+
+        - name: Collect the list
+          ansible.builtin.set_fact:
+            _install: "{{ _sim.stdout_lines | select('match', '^Inst ') | map('regex_replace', '^Inst (\\S+) (\\[(\\S+)\\] )?\\((\\S+).*$', '\\1  \\3 -> \\4') | list }}"
+            _remove: "{{ _sim.stdout_lines | select('match', '^Remv ') | map('regex_replace', '^Remv (\\S+).*$', '\\1') | list }}"
+
+        - name: Show the list
+          ansible.builtin.debug:
+            msg:
+              - "Host: {{ inventory_hostname }}"
+              - "To install or upgrade ({{ _install | length }}): (old version -> new version; no old version = new package)"
+              - "{{ _install }}"
+              - "To REMOVE ({{ _remove | length }}): {{ _remove }}"
+              - "NVIDIA held, not updated ({{ _nvidia.stdout_lines | default([]) | length }}): {{ _nvidia.stdout_lines | default([]) }}"
+
+        - name: Ask before installing
+          ansible.builtin.pause:
+            prompt: "Install these on {{ inventory_hostname }}? Type yes to continue, anything else stops"
+          register: _answer
+          when: (_install | length > 0 or _remove | length > 0) and not ansible_check_mode
+
+        - name: Stop unless the answer was yes
+          ansible.builtin.fail:
+            msg: "Stopped on {{ inventory_hostname }}: nothing was installed."
+          when: _answer.user_input is defined and _answer.user_input | trim | lower != 'yes'
+
+        - name: Back up /etc
+          ansible.builtin.command: tar czf /root/etc-before-{{ ansible_facts['date_time']['date'] }}.tgz -C / etc
+          args:
+            creates: /root/etc-before-{{ ansible_facts['date_time']['date'] }}.tgz
+          when: _answer.user_input is defined
+
+        - name: Install the updates
+          ansible.builtin.apt:
+            upgrade: dist
+          when: _answer.user_input is defined
+
+      always:
+        - name: Release the NVIDIA holds
+          ansible.builtin.dpkg_selections:
+            name: "{{ item }}"
+            selection: install
+          loop: "{{ _nvidia.stdout_lines | default([]) }}"
+
+    - name: Check that no package is half-installed
+      ansible.builtin.command: dpkg --audit
+      register: _audit
+      changed_when: false
+      failed_when: _audit.stdout | length > 0 or _audit.rc != 0
+      check_mode: false
+
+    - name: Check that SSH, Tailscale and the firewall are running
+      ansible.builtin.command: systemctl is-active {{ lab_services_to_check | join(' ') }}
+      changed_when: false
+      check_mode: false
+
+    - name: Does the host need a reboot?
+      ansible.builtin.stat:
+        path: /run/reboot-required
+      register: _reboot_flag
+
+    - name: Reboot status
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: reboot required: {{ 'YES' if _reboot_flag.stat.exists else 'no' }}.
+          {{ 'Rebooting now (reboot=true).' if (_reboot_flag.stat.exists and reboot | bool)
+             else ('Reboot by hand, or run again with -e reboot=true.' if _reboot_flag.stat.exists else '') }}
+
+    - name: Reboot and wait until the host is back
+      ansible.builtin.reboot:
+        msg: "Reboot after updates (ansible upgrade.yml)"
+        reboot_timeout: 900
+      when: _reboot_flag.stat.exists and (reboot | bool)
+
+    - name: Check again after the reboot
+      ansible.builtin.command: systemctl is-active {{ lab_services_to_check | join(' ') }}
+      changed_when: false
+      when: _reboot_flag.stat.exists and (reboot | bool)
