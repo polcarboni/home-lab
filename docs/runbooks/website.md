@@ -104,3 +104,43 @@ The site is offline from the internet at once (nginx stays, loopback only).
 To remove the tunnel itself: dashboard → Tunnels → `raspberrypi` → Delete.
 If the token may have leaked: delete the tunnel (the old token stops working)
 and create a new one (step 2).
+
+## 4. Redirects (Cloudflare dashboard only)
+
+Everything goes to `https://polcarboni.dev`, keeping the path
+(`polcarboni.com/cv` → `polcarboni.dev/cv`). Nothing changes on the Pi.
+
+**4.1 DNS records** (the redirect needs a proxied name; `192.0.2.1` is a
+documentation address that goes nowhere: Cloudflare answers first):
+
+| Zone | Type | Name | Content | Proxy |
+|---|---|---|---|---|
+| `polcarboni.com` | `A` | `@` | `192.0.2.1` | Proxied (orange) |
+| `polcarboni.com` | `A` | `www` | `192.0.2.1` | Proxied (orange) |
+| `polcarboni.dev` | `A` | `www` | `192.0.2.1` | Proxied (orange) |
+
+**4.2 Redirect rules** (zone → **Rules** → **Redirect Rules** → Create →
+**Wildcard pattern**, `301`, preserve query string on). Cloudflare wants the
+protocol first and no `*` glued to a domain name, so: one rule per name, the
+only `*` is the path (`${1}`). Plain `http` is handled by 4.3 first.
+
+| Zone | Rule | Request URL | Target URL |
+|---|---|---|---|
+| `polcarboni.com` | `com to dev` | `https://polcarboni.com/*` | `https://polcarboni.dev/${1}` |
+| `polcarboni.com` | `www com to dev` | `https://www.polcarboni.com/*` | `https://polcarboni.dev/${1}` |
+| `polcarboni.dev` | `www to root` | `https://www.polcarboni.dev/*` | `https://polcarboni.dev/${1}` |
+
+**4.3 HTTPS only** (both zones): **SSL/TLS** → **Edge Certificates** →
+**Always Use HTTPS** → on.
+
+| Test | Command (laptop) | Expected |
+|---|---|---|
+| ✅ `.com` | `curl -sI https://polcarboni.com/cv \| grep -iE '^HTTP\|^location'` | `301`, `location: https://polcarboni.dev/cv` |
+| ✅ `www.com` | same with `https://www.polcarboni.com/` | `301` → `https://polcarboni.dev/` |
+| ✅ `www.dev` | same with `https://www.polcarboni.dev/` | `301` → `https://polcarboni.dev/` |
+| ✅ `http` | `curl -sI http://polcarboni.dev/ \| grep -iE '^HTTP\|^location'` | `301` → `https://polcarboni.dev/` |
+| ✅ `http` + `.com` | `curl -sIL http://polcarboni.com/cv \| grep -iE '^HTTP\|^location'` | `301` → `https://polcarboni.com/cv`, then `301` → `https://polcarboni.dev/cv`, then `404` (`/cv` doesn't exist yet: the redirect itself worked) |
+| ✅ The site itself | `curl -sI https://polcarboni.dev/ \| head -1` | `200` (no redirect loop) |
+
+**Rollback:** delete the three redirect rules and the three `192.0.2.1`
+records; turn Always Use HTTPS off. `polcarboni.dev` itself is not affected.
