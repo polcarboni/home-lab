@@ -3,6 +3,9 @@
 For anyone who has been invited to the lab (friends, family, guests).
 You don't need to be technical. Windows and Linux are both covered.
 
+> **On a phone?** Use [joining the lab from a phone](joining-the-lab-phone.md)
+> (check the connection and open the web pages; no SSH).
+
 ## What you can get
 
 | Level | What you get | What you need |

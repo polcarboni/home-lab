@@ -22,7 +22,7 @@ this repository and applied with Ansible
 ([ADR 0006](docs/adr/0006-access-levels.md)).
 
 - **Want to join?** [Joining the lab](docs/runbooks/joining-the-lab.md)
-  (Windows and Linux).
+  (Windows and Linux) or [from a phone](docs/runbooks/joining-the-lab-phone.md).
 - **Owner:** [give, check and remove access](docs/runbooks/access-levels.md).
 
 _Status: being built. Level 3 (SSH) works today; level 2's web pages come
@@ -75,6 +75,8 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
   remove users with Ansible.
   [Joining the lab](docs/runbooks/joining-the-lab.md): for new users (Windows
   and Linux), join the VPN and, if offered, set up SSH.
+  [Joining from a phone](docs/runbooks/joining-the-lab-phone.md): Android and
+  iPhone, join the VPN and open the web pages.
   [Access levels runbook](docs/runbooks/access-levels.md): give, check and
   remove each level of access.
   [Tailscale policy runbook](docs/runbooks/tailscale-access-policy.md): apply,
