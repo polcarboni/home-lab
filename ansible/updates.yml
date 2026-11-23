@@ -1,12 +1,13 @@
 # Updates (ADR 0010):
-#   automatic: security updates every night (unattended-upgrades), from the
-#              Debian / Ubuntu security source only; never a reboot.
+#   automatic: Debian / Ubuntu updates (security + normal) every night
+#              (unattended-upgrades); never a reboot. Everything else
+#              (Raspberry Pi kernel/firmware, NVIDIA, Grafana, ...): upgrade.yml.
 #   notice:    node_exporter reports pending updates and "reboot required"
 #              (prometheus-node-exporter-collectors, apt timer every 15 min).
 #   Dry run:  ansible-playbook updates.yml --check --diff -K
 #   Apply:    ansible-playbook updates.yml --diff -K
 # See docs/runbooks/updates.md
-- name: Automatic security updates
+- name: Automatic Debian / Ubuntu updates
   hosts: lab
   become: true
 
@@ -26,7 +27,7 @@
         mode: "0644"
         validate: apt-config -c %s dump
 
-    - name: Security source only, no reboot
+    - name: Debian / Ubuntu sources only, no reboot
       ansible.builtin.template:
         src: templates/52lab-unattended-upgrades.j2
         dest: /etc/apt/apt.conf.d/52lab-unattended-upgrades
