@@ -1,0 +1,12 @@
+{# Managed by Ansible (home-lab, live-view.yml, ADR 0009). JSON has no comments,
+   so this note is only in the template. One entry per server in [live_view]:
+   the viewer's own agent on its local address, the others by Tailscale address. #}
+{"agents": [
+{% for host in groups['live_view'] %}
+{%   if host == inventory_hostname %}
+  {"name": "{{ host }}", "address": "{{ hostvars[host].lab_live_listen }}"}{{ "," if not loop.last }}
+{%   else %}
+  {"name": "{{ host }}", "address": "{{ lab_live_remote_ips[host] }}:{{ lab_live_port }}"}{{ "," if not loop.last }}
+{%   endif %}
+{% endfor %}
+]}

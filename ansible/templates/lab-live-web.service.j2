@@ -1,0 +1,24 @@
+# Managed by Ansible (home-lab, live-view.yml, ADR 0009). Local changes are overwritten.
+# The lab-live web page, started by lab-live-web.socket on the first visit.
+# Log (viewers connecting/leaving, idle exit): journalctl -u lab-live-web
+[Unit]
+Description=lab-live web page (ADR 0009)
+Requires=lab-live-web.socket
+After=lab-live-web.socket
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/lab-live/app/web.py
+# Exits by itself (code 0) after 60 s without viewers; no restart: the socket
+# starts it again on the next visit.
+Restart=no
+
+# Throw-away system user, created only while the page runs.
+DynamicUser=yes
+
+# Read-only view of the system; it only reads /opt/lab-live and
+# /etc/lab-live/agents.json and connects to the agents (TCP).
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=256M

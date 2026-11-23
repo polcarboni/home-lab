@@ -1,0 +1,27 @@
+# Managed by Ansible (home-lab, live-view.yml, ADR 0009). Local changes are overwritten.
+# One agent for one connection, started by lab-live-agent.socket (ADR 0009).
+# It writes JSON lines to the connection and exits when the viewer disconnects.
+[Unit]
+Description=lab-live agent for one viewer (ADR 0009)
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/lab-live/agent.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Throw-away system user, created only while the agent runs.
+DynamicUser=yes
+{% if lab_live_jtop | bool %}
+# Read jtop's socket for GPU and power values (lab_live_jtop=true).
+SupplementaryGroups=jtop
+{% endif %}
+
+# Read-only view of the system: the agent only reads /proc, /sys and (Jetson)
+# jtop's socket. The viewer's connection is handed over by systemd.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=128M
+# Safety net: no agent lives longer than an hour (the viewer reconnects).
+RuntimeMaxSec=1h

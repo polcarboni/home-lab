@@ -1,0 +1,208 @@
+# Live view (ADR 0009): an agent on every server in [live_view], the viewer
+# (`lab-live`) on [live_view_viewer] (the Pi).
+# Code from services/live-view/, settings from the inventory (lab_live_*).
+#   Dry run:  ansible-playbook live-view.yml --check --diff -K
+#   Apply:    ansible-playbook live-view.yml --diff -K
+#   After a code change: the same command. Nothing to restart: the next
+#   connection starts the new agent.py; a running web page is restarted.
+# See docs/runbooks/live-view.md
+- name: Live view agent on every server
+  hosts: live_view
+  become: true
+
+  tasks:
+    - name: The jtop group exists where lab_live_jtop is set
+      ansible.builtin.getent:
+        database: group
+        key: jtop
+      when: lab_live_jtop | bool
+
+    - name: psutil is installed
+      ansible.builtin.apt:
+        name: python3-psutil
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Folder for the agent
+      ansible.builtin.file:
+        path: /opt/lab-live
+        state: directory
+        mode: "0755"
+
+    - name: Agent program (same file on every server)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/agent/agent.py"
+        dest: /opt/lab-live/agent.py
+        mode: "0644"
+
+    - name: Agent service (one agent per connection)
+      ansible.builtin.template:
+        src: templates/lab-live-agent@.service.j2
+        dest: /etc/systemd/system/lab-live-agent@.service
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Agent socket (listens on lab_live_listen)
+      ansible.builtin.template:
+        src: templates/lab-live-agent.socket.j2
+        dest: /etc/systemd/system/lab-live-agent.socket
+        mode: "0644"
+      notify: Restart agent socket
+
+    - name: Agent socket enabled at boot and listening
+      ansible.builtin.systemd:
+        name: lab-live-agent.socket
+        enabled: true
+        state: started
+        daemon_reload: true
+      # In a dry run before the first install the unit doesn't exist yet
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    # Only the listening socket restarts; agents already running keep going.
+    - name: Restart agent socket
+      ansible.builtin.systemd:
+        name: lab-live-agent.socket
+        state: restarted
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Live view viewer
+  hosts: live_view_viewer
+  become: true
+
+  tasks:
+    # Read-only, also in a dry run. Keeps Tailscale addresses out of the repo.
+    - name: Tailscale address of each other server
+      ansible.builtin.command: tailscale ip -4 {{ item }}
+      loop: "{{ groups['live_view'] | difference([inventory_hostname]) }}"
+      register: lab_live_ts_ips
+      changed_when: false
+      check_mode: false
+
+    - name: Agent addresses (name -> Tailscale address)
+      ansible.builtin.set_fact:
+        lab_live_remote_ips: >-
+          {{ dict(lab_live_ts_ips.results | map(attribute='item')
+                  | zip(lab_live_ts_ips.results | map(attribute='stdout'))) }}
+
+    - name: aiohttp is installed (web page)
+      ansible.builtin.apt:
+        name: python3-aiohttp
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Folders for the viewer, the page and the config
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /opt/lab-live/app
+        - /opt/lab-live/web
+        - /etc/lab-live
+
+    - name: Viewer program
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/app/{{ item }}"
+        dest: "/opt/lab-live/app/{{ item }}"
+        mode: "0644"
+      loop:
+        - agents.py
+        - cli.py
+        - web.py
+      notify: Restart web page if running
+
+    # The page is TypeScript: built here on the laptop (control node), the Pi
+    # only gets the result. Also in a dry run, so --diff shows the real app.js.
+    # npm ci installs the exact tool versions from package-lock.json.
+    - name: Build the page on the laptop (npm ci, npm run build)
+      ansible.builtin.command: "{{ item }}"
+      args:
+        chdir: "{{ playbook_dir }}/../services/live-view/web"
+      loop:
+        - npm ci --no-audit --no-fund
+        - npm run build
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+
+    # web.py finds them in ../web/ (same layout as in the repo) and reads
+    # them on every page load: no restart needed after a change.
+    - name: Web page (skeleton + built logic)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/web/{{ item.src }}"
+        dest: "/opt/lab-live/web/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: index.html, dest: index.html }
+        - { src: dist/app.js, dest: app.js }
+      loop_control: { label: "{{ item.dest }}" }
+
+    - name: List of agents (generated from [live_view], checked as JSON)
+      ansible.builtin.template:
+        src: templates/lab-live-agents.json.j2
+        dest: /etc/lab-live/agents.json
+        mode: "0644"
+        validate: /usr/bin/python3 -m json.tool %s
+      notify: Restart web page if running
+
+    - name: The lab-live command
+      ansible.builtin.copy:
+        dest: /usr/local/bin/lab-live
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Managed by Ansible (home-lab, live-view.yml, ADR 0009).
+          exec /usr/bin/python3 /opt/lab-live/app/cli.py "$@"
+
+    - name: Web page service (one web.py for all visitors)
+      ansible.builtin.template:
+        src: templates/lab-live-web.service.j2
+        dest: /etc/systemd/system/lab-live-web.service
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Web page socket (listens on lab_live_web_listen)
+      ansible.builtin.template:
+        src: templates/lab-live-web.socket.j2
+        dest: /etc/systemd/system/lab-live-web.socket
+        mode: "0644"
+      notify: Restart web page socket
+
+    - name: Web page socket enabled at boot and listening
+      ansible.builtin.systemd:
+        name: lab-live-web.socket
+        enabled: true
+        state: started
+        daemon_reload: true
+      # In a dry run before the first install the unit doesn't exist yet
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Restart web page socket
+      ansible.builtin.systemd:
+        name: lab-live-web.socket
+        state: restarted
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    # Only if it is running right now (a viewer is watching): load the new code.
+    # Not running = nothing to do, the next visit starts the new version.
+    - name: Restart web page if running
+      ansible.builtin.command: systemctl try-restart lab-live-web.service
+      changed_when: true

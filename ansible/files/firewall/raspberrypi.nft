@@ -42,6 +42,14 @@ table inet lab {
         #    Tailscale policy lets only the admin reach it.
         iifname "tailscale0" tcp dport 9090 accept comment "prometheus"
 
+        # 8. Grafana dashboards (ADR 0008). Only through the VPN; admin only
+        #    (Tailscale policy).
+        iifname "tailscale0" tcp dport 3000 accept comment "grafana"
+
+        # 9. lab-live web page (ADR 0009). Only through the VPN; the
+        #    Tailscale policy lets only the admin reach it (members: 22, 443 only).
+        iifname "tailscale0" tcp dport 8090 accept comment "lab-live web"
+
         # Everything else: dropped by the policy.
         # Broadcast/multicast chatter from other LAN devices: drop without logging.
         meta pkttype { broadcast, multicast } counter drop comment "lan chatter"

@@ -1,0 +1,15 @@
+# Managed by Ansible (home-lab, live-view.yml, ADR 0009). Local changes are overwritten.
+# lab-live agent: systemd listens; each connection starts one agent.
+# Remote servers: reachable only over Tailscale (host firewall: tailscale0 only;
+# policy: only the Pi and the admin). The Pi: localhost only.
+[Unit]
+Description=lab-live agent socket (ADR 0009)
+
+[Socket]
+ListenStream={{ lab_live_listen }}
+# One agent process per connection (lab-live-agent@<n>.service).
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

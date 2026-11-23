@@ -65,6 +65,8 @@ next; level 1 waits for the domain._
   test and roll back the tailnet access policy.
   [Monitoring runbook](docs/runbooks/monitoring.md): install and check
   Prometheus and Grafana.
+  [Live view runbook](docs/runbooks/live-view.md): install, update and add
+  servers to the live usage view (`lab-live`).
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
@@ -84,6 +86,7 @@ next; level 1 waits for the domain._
 | [0006](docs/adr/0006-access-levels.md) | Three access levels: public, VPN, SSH (Proposed) |
 | [0007](docs/adr/0007-tailscale-access-policy.md) | Tailscale access policy: ports by level, SSH open to the tailnet |
 | [0008](docs/adr/0008-monitoring-prometheus-grafana.md) | Monitoring with Prometheus and Grafana on the Pi |
+| [0009](docs/adr/0009-live-view.md) | Live view: on-demand live usage of the lab machines (Proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
