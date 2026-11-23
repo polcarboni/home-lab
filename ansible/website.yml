@@ -1,0 +1,70 @@
+# Public website (ADR 0011): nginx on [website] (the Pi), loopback only.
+# The site's files come from services/website/site/, settings from the
+# inventory (website_domain, website_listen).
+#   Dry run:  ansible-playbook website.yml --check --diff -K
+#   Apply:    ansible-playbook website.yml --diff -K
+# See services/website/README.md
+- name: Website web server
+  hosts: website
+  become: true
+
+  tasks:
+    - name: nginx is installed
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    # Debian's default site listens on port 80 on every interface: remove it.
+    - name: No default site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload nginx
+
+    - name: Site files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/website/site/"
+        dest: "/var/www/{{ website_domain }}/"
+        owner: root
+        group: root
+        mode: "u=rwX,go=rX"
+
+    - name: Site configuration
+      ansible.builtin.template:
+        src: templates/nginx-website.conf.j2
+        dest: "/etc/nginx/sites-available/{{ website_domain }}"
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Site enabled
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ website_domain }}"
+        dest: "/etc/nginx/sites-enabled/{{ website_domain }}"
+        state: link
+      notify: Reload nginx
+      # In a dry run before the first install the target doesn't exist yet
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: nginx enabled at boot and running
+      ansible.builtin.systemd:
+        name: nginx
+        enabled: true
+        state: started
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    # Both listen to "Reload nginx" and run in this order: check the whole
+    # configuration first; if it fails, the play stops and nothing is reloaded.
+    - name: Check nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      listen: Reload nginx
+
+    - name: Reload nginx service
+      ansible.builtin.systemd:
+        name: nginx
+        state: reloaded
+      listen: Reload nginx
