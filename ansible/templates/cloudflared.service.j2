@@ -1,0 +1,28 @@
+# Managed by Ansible (home-lab, website.yml, ADR 0011). Local changes are overwritten.
+# Cloudflare Tunnel: an OUTGOING connection to Cloudflare; nothing listens for the
+# internet. Which hostnames go where is set in the Cloudflare dashboard (the token's tunnel).
+[Unit]
+Description=Cloudflare Tunnel for the public website (ADR 0011)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# TUNNEL_TOKEN comes from this file (root only); never on the command line,
+# so it doesn't show in `ps`.
+EnvironmentFile=/etc/cloudflared/tunnel.env
+# Updates come from apt, not from cloudflared itself. Metrics on loopback only.
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --metrics {{ cloudflared_metrics }} run
+Restart=on-failure
+RestartSec=5s
+
+# Throw-away system user; read-only system; network only.
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

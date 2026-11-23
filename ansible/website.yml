@@ -1,6 +1,8 @@
-# Public website (ADR 0011): nginx on [website] (the Pi), loopback only.
-# The site's files come from services/website/site/, settings from the
-# inventory (website_domain, website_listen).
+# Public website (ADR 0011) on [website] (the Pi):
+#   1. nginx, loopback only. Files from services/website/site/, settings from
+#      the inventory (website_domain, website_listen).
+#   2. cloudflared: the Cloudflare Tunnel (outgoing only). Its token is read from
+#      ansible/secrets/cloudflared-token (gitignored, no Ansible Vault yet).
 #   Dry run:  ansible-playbook website.yml --check --diff -K
 #   Apply:    ansible-playbook website.yml --diff -K
 # See services/website/README.md
@@ -68,3 +70,86 @@
         name: nginx
         state: reloaded
       listen: Reload nginx
+
+- name: Cloudflare Tunnel
+  hosts: website
+  become: true
+  vars:
+    cloudflared_token_file: "{{ playbook_dir }}/secrets/cloudflared-token"
+
+  tasks:
+    - name: The tunnel token exists on the laptop
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.file', cloudflared_token_file, errors='ignore') | default('', true) | trim | length > 0
+        fail_msg: "Missing {{ cloudflared_token_file }} (see docs/runbooks/website.md, step 2)"
+        quiet: true
+      delegate_to: localhost
+      become: false
+
+    - name: Helper library for the repository task below
+      ansible.builtin.apt:
+        name: python3-debian
+        state: present
+        install_recommends: false
+
+    - name: Cloudflare's apt repository (key downloaded to /etc/apt/keyrings)
+      ansible.builtin.deb822_repository:
+        name: cloudflared
+        types: deb
+        uris: https://pkg.cloudflare.com/cloudflared
+        suites: any
+        components: main
+        signed_by: https://pkg.cloudflare.com/cloudflare-main.gpg
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: cloudflared is installed
+      ansible.builtin.apt:
+        name: cloudflared
+        state: present
+        install_recommends: false
+        update_cache: true
+      # In a dry run the repository isn't added yet, so the package is unknown
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Folder for the token
+      ansible.builtin.file:
+        path: /etc/cloudflared
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Tunnel token (root only, never shown in the output)
+      ansible.builtin.copy:
+        content: "TUNNEL_TOKEN={{ lookup('ansible.builtin.file', cloudflared_token_file) | trim }}\n"
+        dest: /etc/cloudflared/tunnel.env
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      diff: false
+      notify: Restart cloudflared
+
+    - name: Tunnel service
+      ansible.builtin.template:
+        src: templates/cloudflared.service.j2
+        dest: /etc/systemd/system/cloudflared.service
+        mode: "0644"
+      notify: Restart cloudflared
+
+    - name: Tunnel enabled at boot and running
+      ansible.builtin.systemd:
+        name: cloudflared
+        enabled: true
+        state: started
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    - name: Restart cloudflared
+      ansible.builtin.systemd:
+        name: cloudflared
+        state: restarted
+        daemon_reload: true
+      # In a dry run before the first install the service doesn't exist yet
+      ignore_errors: "{{ ansible_check_mode }}"

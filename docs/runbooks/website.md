@@ -4,7 +4,7 @@ Goal: a public static site served by the Pi through a Cloudflare Tunnel, with
 no open port ([ADR 0011](../adr/0011-public-website-cloudflare-tunnel.md)).
 `polcarboni.com` redirects to `polcarboni.dev`.
 
-Status: in progress. Step 1 (nginx) done and tested 2026-11-23; next: the tunnel.
+Status: in progress. Steps 1–3 done and tested 2026-11-23: `https://polcarboni.dev` is live. Next: redirects.
 
 ## 1. Web server (nginx, loopback only)
 
@@ -45,3 +45,62 @@ sudo rm -rf /var/www/polcarboni.dev
 
 Then remove `[website]` from the inventory (or revert the commit). Nothing
 else depends on nginx yet.
+
+## 2. Create the tunnel (Cloudflare dashboard)
+
+1. **Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel** →
+   **Cloudflared**, name `raspberrypi`. The OS shown on the next page doesn't
+   matter: the token is the same in every install command.
+2. Copy the whole install box into `ansible/secrets/paste.tmp` (gitignored), then:
+
+   ```bash
+   cd ~/home-lab/ansible/secrets
+   grep -o 'eyJ[A-Za-z0-9_=+/-]*' paste.tmp | head -1 > cloudflared-token
+   rm paste.tmp && chmod 600 cloudflared-token
+   ```
+
+3. Check it without showing it:
+
+   ```bash
+   wc -l -c cloudflared-token          # 1 line, ~185 characters
+   base64 -d cloudflared-token 2>/dev/null | python3 -c 'import json,sys; print(sorted(json.load(sys.stdin)))'
+   # ['a', 's', 't']
+   ```
+
+4. **Public hostname:** `polcarboni.dev` (no subdomain, no path) → `HTTP` →
+   `localhost:8080`.
+
+The token is the tunnel's password: never in the chat, never committed. No
+Ansible Vault yet (accepted risk, [current development](../current-development.md)).
+
+## 3. cloudflared on the Pi
+
+Second play of `website.yml`: Cloudflare's apt repository, `cloudflared`, the
+token in `/etc/cloudflared/tunnel.env` (root only, `no_log`), and a systemd
+service with a throw-away user. Metrics on `127.0.0.1:20241` only
+(`cloudflared_metrics` in the inventory).
+
+| Test | On | Command | Expected |
+|---|---|---|---|
+| ✅ Tunnel connected | Dashboard | Networks → Tunnels | `raspberrypi`: **Healthy** |
+| ✅ Service running | Pi | `systemctl status cloudflared --no-pager` | `active (running)`, log lines `Registered tunnel connection` |
+| ✅ No token in the output | Laptop | the playbook output | `Tunnel token` task shows `censored` / no diff |
+| ✅ Token not on the command line | Pi | `ps -o args= -C cloudflared` | No `eyJ…` |
+| ❌ Nothing new listening for the network | Pi | `sudo ss -ltnup \| grep cloudflared` | TCP: only `127.0.0.1:20241`. Plus a few `udp UNCONN *:<random port>`: the tunnel's own outgoing QUIC connections; the firewall only lets in replies to them (rule 1) |
+
+✅ 2026-11-23: tunnel **Healthy**; page opens on a phone on mobile data (Wi-Fi and
+Tailscale off); `curl -I https://polcarboni.dev` → `200`, `server: cloudflare`, nginx's
+headers present; `grafana.` / `live.` / `www.polcarboni.dev` have no DNS record.
+
+**Rollback:** on the Pi,
+
+```bash
+sudo systemctl disable --now cloudflared
+sudo rm /etc/systemd/system/cloudflared.service && sudo systemctl daemon-reload
+sudo rm -rf /etc/cloudflared
+```
+
+The site is offline from the internet at once (nginx stays, loopback only).
+To remove the tunnel itself: dashboard → Tunnels → `raspberrypi` → Delete.
+If the token may have leaked: delete the tunnel (the old token stops working)
+and create a new one (step 2).
