@@ -83,6 +83,8 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
   Prometheus and Grafana.
   [Live view runbook](docs/runbooks/live-view.md): install, update and add
   servers to the live usage view (`lab-live`).
+  [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
+  updates, updates by hand with `upgrade.yml`, reboots.
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
