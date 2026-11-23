@@ -4,7 +4,7 @@ Goal: the Pi collects stats from every lab machine and keeps them for 30
 days; dashboards for the owner, a read-only status page for VPN users
 ([ADR 0008](../adr/0008-monitoring-prometheus-grafana.md)).
 
-Status: phase 1 applied and checked 2026-11-21 (results in section 3). Phase 2 (Grafana, section 4) written, not applied yet.
+Status: phase 1 applied and checked 2026-11-21 (results in section 3). Phase 2 (Grafana, section 4) applied 2026-11-21, all checks in 4.4 passed 2026-11-23.
 
 ## 1. How it works
 
@@ -177,10 +177,16 @@ xdg-open http://$(tailscale ip -4 raspberrypi):3000
 1. Log in with `admin` / `admin`.
 2. Grafana asks for a new password: **set one, don't click Skip.** Save it in
    your password manager.
+   Optional: change the username (profile → **Username**). Keep the new name
+   out of the repo. The email can stay `admin@localhost`: Grafana sends no mail.
 3. **Dashboards** → folder **Lab** → **Node Exporter Full**. At the top, pick
    **Host**: `raspberrypi` or `nvidia-jetson-orin-nx`.
 4. **Connections** → **Data sources** → **Prometheus** → **Test** at the bottom:
    "Successfully queried the Prometheus API".
+
+Login is local (users are stored on the Pi in `/var/lib/grafana/grafana.db`),
+not through Grafana Cloud. If the browser won't open `http://raspberrypi:3000`
+(its "secure DNS" can't resolve MagicDNS names), use the Tailscale IP as above.
 
 ### 4.4 Check
 
@@ -189,6 +195,7 @@ xdg-open http://$(tailscale ip -4 raspberrypi):3000
 | ✅ 9 | `ssh raspberrypi 'systemctl is-active grafana-server'` | `active` |
 | ✅ 10 | `curl -s -m 5 http://$(tailscale ip -4 raspberrypi):3000/api/health` | `"database": "ok"` and the version |
 | ❌ 11 | `curl -s -m 5 http://raspberrypi.home:3000/api/health \|\| echo "blocked (timed out)"` | `blocked (timed out)` (not from the home Wi-Fi) |
+| ❌ 11b | `curl -4 -s -m 5 http://192.168.0.x:3000/api/health \|\| echo "blocked (timed out)"` (the Pi's home IPv4, from `ssh raspberrypi "hostname -I"`) | `blocked (timed out)`. Needed because `raspberrypi.home` may resolve to IPv6 only, so check 11 alone doesn't test IPv4 |
 | ❌ 12 | `curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"user":"admin","password":"admin"}' http://$(tailscale ip -4 raspberrypi):3000/login` | `401` (Grafana's default login no longer works) |
 | ❌ 13 | `curl -s -o /dev/null -w '%{http_code}\n' http://$(tailscale ip -4 raspberrypi):3000/api/search` | `401` (nothing visible without login) |
 
@@ -202,7 +209,7 @@ xdg-open http://$(tailscale ip -4 raspberrypi):3000
 | Close 9090 on the Pi | Remove rule 7 from `files/firewall/raspberrypi.nft`, re-run `firewall.yml --limit raspberrypi` |
 | Stop Grafana | `ssh raspberrypi 'sudo systemctl disable --now grafana-server'` |
 | Remove Grafana | `ssh raspberrypi 'sudo apt purge grafana'`, then `sudo rm /etc/apt/sources.list.d/grafana.sources` (data in `/var/lib/grafana`: remove by hand if wanted); close 3000 like 9090 (rule 8) |
-| Forgot the Grafana password | `ssh raspberrypi 'sudo grafana cli admin reset-admin-password <new>'` |
+| Forgot the Grafana password | On the Pi (leading space keeps it out of shell history): ` sudo grafana cli --homepath /usr/share/grafana --config /etc/grafana/grafana.ini admin reset-admin-password '<new>'`. Resets user ID 1, even if renamed. "Forgot password" on the login page doesn't work (no mail set up) |
 
 ## 6. Next phases
 
