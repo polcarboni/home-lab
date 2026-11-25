@@ -1,6 +1,6 @@
 # ADR 0011: Public website on the Pi through a Cloudflare Tunnel
 
-- **Status:** Proposed
+- **Status:** Accepted (site live 2026-11-23, redirects 2026-11-25)
 - **Date:** 2026-11-23
 
 ## Context
