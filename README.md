@@ -41,6 +41,7 @@ next; level 1 waits for the domain._
 | Grafana: dashboards | Pi | `http://raspberrypi:3000` | Owner (login required) | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Prometheus: stats, 30 days | Pi | `http://raspberrypi:9090` | Owner | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Live view page | Pi | `http://raspberrypi:8090` (starts on demand) | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md) |
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Live view agents | Pi, Jetson | `9101` | The Pi's live view only | [Live view runbook](docs/runbooks/live-view.md) |
 | SSH | Pi, Jetson | `ssh raspberrypi`, `ssh nvidia-jetson-orin-nx` | Users with an account (level 3) | [SSH runbook](docs/runbooks/ssh-access.md) |
@@ -105,6 +106,7 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
 | [0007](docs/adr/0007-tailscale-access-policy.md) | Tailscale access policy: ports by level, SSH open to the tailnet |
 | [0008](docs/adr/0008-monitoring-prometheus-grafana.md) | Monitoring with Prometheus and Grafana on the Pi |
 | [0009](docs/adr/0009-live-view.md) | Live view: on-demand live usage of the lab machines (Proposed) |
+| [0011](docs/adr/0011-public-website-cloudflare-tunnel.md) | Public website on the Pi through a Cloudflare Tunnel |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).

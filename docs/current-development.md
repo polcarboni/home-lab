@@ -3,12 +3,13 @@
 What is temporary or under review right now, and how to undo it.
 Remove an entry once it's settled.
 
-_Last updated: 2026-11-21_
+_Last updated: 2026-11-23_
 
 ## Open for now (accepted risks)
 
 | Since | What | Why it's OK for now | Revisit when |
 |---|---|---|---|
+| 2026-11-23 | **No Ansible Vault**: secrets the playbooks need (first: the Cloudflare Tunnel token, ADR 0011) live in gitignored files on the laptop, unencrypted | Only on the owner's laptop, never committed (gitignore + gitleaks); one secret so far | Before adding a second secret, or before anyone else runs the playbooks: move them to Ansible Vault (encrypted, can be committed) |
 | 2026-11-21 | **Port 22 open to every tailnet user** (ADR 0007): Linux alone decides who gets a shell | Ease of use: SSH is given or removed in one place. Only trusted people and short-term visitors, removed after their test | Before inviting anyone not trusted who stays: limit `:22` to a `group:ssh-users`. |
 | 2026-11-19 | A test guest account (role `guest`) is active on both nodes | Used to try guest access; it expires on 2026-11-26 | After 2026-11-26: remove it ([runbook section 7](runbooks/user-management.md#7-remove-a-user)) |
 
