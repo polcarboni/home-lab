@@ -14,6 +14,10 @@ server {
     real_ip_header CF-Connecting-IP;
 
     server_tokens off;
+
+    # Redirects send only the path ("/music/"), not "http://<name>:8080/...":
+    # nginx only knows its local address, visitors come in through the tunnel.
+    absolute_redirect off;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
 
