@@ -17,7 +17,15 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
 
+    # Missing pages: our own page (site/404.html), still with status 404
+    error_page 404 /404.html;
+
     location / {
         try_files $uri $uri/ =404;
+    }
+
+    # "Projects" is a menu, not a page: send its folder to the home page section
+    location = /projects/ {
+        return 302 /#projects;
     }
 }
