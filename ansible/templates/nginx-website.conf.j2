@@ -25,6 +25,8 @@ server {
     add_header Content-Security-Policy "default-src 'self'; img-src 'self' https://i.ytimg.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" always;
     # Browser features the site never uses: blocked, no permission prompts.
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    # HTTPS only, remembered by the browser for a year (.dev is HTTPS-only anyway).
+    add_header Strict-Transport-Security "max-age=31536000" always;
 
     # Missing pages: our own page (site/404.html), still with status 404
     error_page 404 /404.html;
