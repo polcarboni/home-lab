@@ -1,10 +1,50 @@
 # Plan: focused YouTube feed on the Raspberry Pi
 
-_Status: idea / planning (2026-11-19). Nothing here is implemented yet._
+_Status: idea / planning (2026-11-19, updated 2026-11-25). A prototype script
+exists outside the repo; nothing is deployed. Section 0 overrides the older
+sections where they disagree._
 
 A small web page, hosted on the Pi, that shows **only new videos from channels I
 chose**. No home feed, no recommendations, no Shorts, no endless scroll. I still
 watch the content I like, without the parts of YouTube designed to keep me there.
+
+---
+
+## 0. Update 2026-11-25: current direction
+
+| Topic | Now | Was |
+|---|---|---|
+| Where it lives | **First a page** `polcarboni.dev/tube/`, **later** the subdomain `tube.polcarboni.dev` | Subdomain from the start |
+| Web server | **nginx** (same as the website, [ADR 0011](../adr/0011-public-website-cloudflare-tunnel.md)), same Cloudflare Tunnel | Caddy |
+| Video source | **No API key:** `yt-dlp` *lists* a channel's uploads playlist (flat mode: id, title, duration; nothing downloaded) + RSS feed for the dates | RSS only (section 3, option A) |
+| Shorts | Dropped by duration (e.g. under 5 min) | `/shorts/` redirect check |
+| List | **Fixed number of videos, no endless scroll** (the prototype still loads more on scroll: to remove) | Same goal |
+
+**Rules so the later move to the subdomain is only a config change:**
+1. Generated files live **outside** the website's `site/` folder (e.g.
+   `/srv/tube/public`), served at `/tube/` by an nginx `location`: Ansible
+   manages `site/` and would overwrite them.
+2. **Relative links only** inside the tube page (`style.css`, not `/tube/style.css`).
+3. Back link as a full address: `https://polcarboni.dev/`.
+4. On the move: `polcarboni.dev/tube/…` → `301` to `https://tube.polcarboni.dev/…`.
+
+**Known risks:**
+- `yt-dlp` is still automated access to YouTube (against its terms; YouTube
+  may block the home IP with "confirm you're not a bot"). Refresh rarely (3–6 h,
+  few channels); fall back to RSS only if blocked.
+- `yt-dlp` comes from `pip`: **not** covered by the nightly updates
+  ([ADR 0010](../adr/0010-automatic-updates.md)), needs its own update step.
+- The prototype sandboxes the player to disable "Watch on YouTube": YouTube's
+  embed rules discourage changing the player, and some videos may not play.
+  Test with several channels.
+- As a page it's **public as soon as it's deployed**: develop and preview on
+  the laptop first. Browser data (e.g. "watched" marks) is tied to the
+  address and would be lost in the move: add such marks after it.
+
+**Next:** move the script to `services/tube/` (with `channels.example.yml`),
+fixed list, laptop preview; then an ADR (public or not, page first then
+subdomain) before the first deploy; then the Pi setup with Ansible (user,
+timer, nginx `location`).
 
 ---
 
@@ -399,9 +439,9 @@ MagicDNS name. Move behind Caddy once it exists.
 
 | Decision | Options | Notes |
 |---|---|---|
-| Video source | RSS (start) / API / downloads | Section 3 |
+| Video source | ~~RSS (start) / API / downloads~~ **yt-dlp listing + RSS dates** (2026-11-25) | Sections 0, 3 |
 | Page type | Static (start) / small app | Section 4 |
-| Access control | Caddy `remote_ip` / Tailscale identity / own port | Section 5 |
+| Public or only for me | Public page / Cloudflare Access login / tailnet only | Open (2026-11-25); decide in the ADR |
 | Channel list public? | Commit `channels.yml` / keep only an example | It reveals personal interests |
 | Refresh interval | e.g. every 3 h | Less often = less temptation to check |
 | Public access | Own domain + Cloudflare Tunnel (chosen) / free EU.org domain + tunnel | Section 6; Funnel rejected (exposes the tailnet name) |
