@@ -4,7 +4,8 @@ Goal: a public static site served by the Pi through a Cloudflare Tunnel, with
 no open port ([ADR 0011](../adr/0011-public-website-cloudflare-tunnel.md)).
 `polcarboni.com` redirects to `polcarboni.dev`.
 
-Status: in progress. Steps 1–3 done and tested 2026-11-23: `https://polcarboni.dev` is live. Next: redirects.
+Status: done. Steps 1–3 tested 2026-11-23 (`https://polcarboni.dev` live),
+step 4 (redirects) tested 2026-11-25.
 
 ## 1. Web server (nginx, loopback only)
 
@@ -123,6 +124,8 @@ documentation address that goes nowhere: Cloudflare answers first):
 **Wildcard pattern**, `301`, preserve query string on). Cloudflare wants the
 protocol first and no `*` glued to a domain name, so: one rule per name, the
 only `*` is the path (`${1}`). Plain `http` is handled by 4.3 first.
+No space before `https` in either box: Cloudflare then says the protocol
+is missing and does not save the rule (the name answers `522`).
 
 | Zone | Rule | Request URL | Target URL |
 |---|---|---|---|
@@ -141,6 +144,8 @@ only `*` is the path (`${1}`). Plain `http` is handled by 4.3 first.
 | ✅ `http` | `curl -sI http://polcarboni.dev/ \| grep -iE '^HTTP\|^location'` | `301` → `https://polcarboni.dev/` |
 | ✅ `http` + `.com` | `curl -sIL http://polcarboni.com/cv \| grep -iE '^HTTP\|^location'` | `301` → `https://polcarboni.com/cv`, then `301` → `https://polcarboni.dev/cv`, then `404` (`/cv` doesn't exist yet: the redirect itself worked) |
 | ✅ The site itself | `curl -sI https://polcarboni.dev/ \| head -1` | `200` (no redirect loop) |
+
+✅ 2026-11-25: all six tests pass.
 
 **Rollback:** delete the three redirect rules and the three `192.0.2.1`
 records; turn Always Use HTTPS off. `polcarboni.dev` itself is not affected.
