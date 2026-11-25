@@ -8,7 +8,16 @@ Status: automatic updates applied on the Pi and the Jetson 2026-11-23
 (first as security only, then with normal Debian / Ubuntu updates);
 notice in Grafana applied 2026-11-23. `upgrade.yml` tested 2026-11-23: Pi
 35 packages installed (0 removed, checks OK, no reboot required), Jetson
-`--check` (nothing pending). Still to check: the first nightly run (section 3, check 5).
+`--check` (nothing pending). First automatic runs checked 2026-11-25 (section 3,
+check 5): Pi 06:00 on 2026-11-24 and 2026-11-25, nothing to install; Jetson
+(off since 2026-11-23 night) caught up 15 minutes after start-up, installed
+`tzdata`, "All upgrades installed", no errors.
+
+Reading the log: a run that stops after `Initial whitelist` with no end line
+is normal. It's started by `apt-daily.service` (package list refresh, random
+time of day), not the 06:00 install job. The install job's runs end with
+`No packages found …` or `All upgrades installed`. A host that was off at
+06:00 catches up soon after it starts (the timer is persistent).
 
 ## 1. How it works
 

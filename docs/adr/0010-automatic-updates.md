@@ -1,6 +1,6 @@
 # ADR 0010: Automatic Debian / Ubuntu updates, other sources by hand
 
-- **Status:** Proposed
+- **Status:** Accepted (first automatic runs checked on both hosts 2026-11-25)
 - **Date:** 2026-11-23
 
 ## Context
@@ -69,3 +69,6 @@ this middle option, so that normal Debian / Ubuntu bug fixes don't pile up.
 - Kernel fixes on the Pi and all NVIDIA updates wait for the by-hand run.
 - If `upgrade.yml` is stopped hard (Ctrl+C), the NVIDIA holds can stay in
   place: safe (NVIDIA stays as it is), undone as in the runbook.
+- `cloudflared` on the Pi ([ADR 0011](0011-public-website-cloudflare-tunnel.md))
+  comes from Cloudflare's own apt source: not automatic, updated by the
+  by-hand run like the other outside sources.
