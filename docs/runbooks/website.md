@@ -149,3 +149,32 @@ is missing and does not save the rule (the name answers `522`).
 
 **Rollback:** delete the three redirect rules and the three `192.0.2.1`
 records; turn Always Use HTTPS off. `polcarboni.dev` itself is not affected.
+
+## 5. Security headers (nginx, `ansible/templates/nginx-website.conf.j2`)
+
+Applied and checked 2026-11-25. Deploy with `website.yml` (step 1).
+
+| Header | Value | Protects against |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'; img-src 'self' https://i.ytimg.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'` | Injected scripts (only this site may load code); clickjacking (no framing) |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | Pages or embeds asking for features the site never uses |
+| `Strict-Transport-Security` | `max-age=31536000` (no `includeSubDomains`) | Plain-HTTP first requests (`.dev` is HTTPS-only in browsers anyway) |
+| `X-Content-Type-Options` | `nosniff` | Browsers guessing file types |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Full page addresses leaking to other sites |
+
+A new page that needs an outside source (a script, a font, an embedded
+player) must be allowed in the CSP first, or the browser blocks it: the
+console (F12) names what was blocked.
+
+| Test | Command / action | Expected |
+|---|---|---|
+| ✅ All five headers | `curl -sI https://polcarboni.dev/ \| grep -iE 'content-security\|permissions-policy\|strict-transport\|x-content-type\|referrer-policy'` | 5 lines |
+| ✅ Site works | Browser, Ctrl+F5, F12 → Console | Covers and music window work; no CSP errors |
+| ✅ No hidden files, no listings | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/.git/config` (and `/.env`, `/img/`) | `404` / `404` / `403` |
+| ✅ Redirects keep the public address | `curl -sI https://polcarboni.dev/music \| grep -i '^location'` | `location: /music/` (no `http://`, no `:8080`) |
+| ❌ Framing refused | On another site, console: `document.body.innerHTML='<iframe src="https://polcarboni.dev"></iframe>'` | Empty frame, "refused … frame-ancestors" in the console |
+
+✅ 2026-11-25: all pass.
+
+**Rollback:** remove the header line(s) from the template and deploy again.
+HSTS stays in visitors' browsers for up to a year (harmless: HTTPS only).
