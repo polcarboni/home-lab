@@ -135,6 +135,27 @@
         mode: "0440"
         validate: /usr/sbin/visudo -cf %s
 
+    # No passwordless login on the local screen (Raspberry Pi OS sets one up
+    # for the first user at install time).
+    - name: No console autologin (getty on tty1)
+      ansible.builtin.file:
+        path: /etc/systemd/system/getty@tty1.service.d/autologin.conf
+        state: absent
+      notify: Reload systemd
+
+    - name: Check for the desktop login manager (lightdm)
+      ansible.builtin.stat:
+        path: /etc/lightdm/lightdm.conf
+      register: _lightdm_conf
+
+    - name: No desktop autologin (lightdm; applies at the next boot)
+      ansible.builtin.lineinfile:
+        path: /etc/lightdm/lightdm.conf
+        regexp: '^autologin-user=.*$'
+        line: '#autologin-user='
+        backrefs: true
+      when: _lightdm_conf.stat.exists
+
     # --- SSH policy: only after the admin is guaranteed to be in ssh-users ---
     - name: Lockout guard - every admin must be in ssh-users before sshd changes
       ansible.builtin.command: id -nG {{ item.name }}
