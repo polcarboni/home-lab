@@ -23,6 +23,8 @@ server {
     # Where pages may load from: only this site (+ YouTube thumbnails for music
     # entries without their own cover); nobody may show the site in a frame.
     add_header Content-Security-Policy "default-src 'self'; img-src 'self' https://i.ytimg.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" always;
+    # Browser features the site never uses: blocked, no permission prompts.
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
 
     # Missing pages: our own page (site/404.html), still with status 404
     error_page 404 /404.html;
