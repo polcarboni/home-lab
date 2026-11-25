@@ -86,6 +86,8 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
   Prometheus and Grafana.
   [Live view runbook](docs/runbooks/live-view.md): install, update and add
   servers to the live usage view (`lab-live`).
+  [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
+  updates, updates by hand with `upgrade.yml`, reboots.
 
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
@@ -106,6 +108,7 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
 | [0007](docs/adr/0007-tailscale-access-policy.md) | Tailscale access policy: ports by level, SSH open to the tailnet |
 | [0008](docs/adr/0008-monitoring-prometheus-grafana.md) | Monitoring with Prometheus and Grafana on the Pi |
 | [0009](docs/adr/0009-live-view.md) | Live view: on-demand live usage of the lab machines (Proposed) |
+| [0010](docs/adr/0010-automatic-updates.md) | Automatic Debian / Ubuntu updates, other sources by hand |
 | [0011](docs/adr/0011-public-website-cloudflare-tunnel.md) | Public website on the Pi through a Cloudflare Tunnel |
 
 ## Portfolio
@@ -116,5 +119,6 @@ Early setup. SSH hardened on all nodes (key-only); users and groups managed with
 Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
 reach only the Pi's web port and SSH); monitoring with Prometheus (both machines,
 30 days of data) and Grafana dashboards; live view of the lab machines' usage
-(see [Services](#services)). Next: automatic package and security updates,
-then the video translation service, DNS and HTTPS once the domain is bought.
+(see [Services](#services)); automatic Debian / Ubuntu updates every night;
+public website `polcarboni.dev` through a Cloudflare Tunnel. Next: the video
+translation service.

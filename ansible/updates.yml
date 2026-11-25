@@ -1,0 +1,63 @@
+# Updates (ADR 0010):
+#   automatic: Debian / Ubuntu updates (security + normal) every night
+#              (unattended-upgrades); never a reboot. Everything else
+#              (Raspberry Pi kernel/firmware, NVIDIA, Grafana, ...): upgrade.yml.
+#   notice:    node_exporter reports pending updates and "reboot required"
+#              (prometheus-node-exporter-collectors, apt timer every 15 min).
+#   Dry run:  ansible-playbook updates.yml --check --diff -K
+#   Apply:    ansible-playbook updates.yml --diff -K
+# See docs/runbooks/updates.md
+- name: Automatic Debian / Ubuntu updates
+  hosts: lab
+  become: true
+
+  tasks:
+    - name: unattended-upgrades is installed
+      ansible.builtin.apt:
+        name: unattended-upgrades
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Turn on the nightly run (apt-daily timers)
+      ansible.builtin.template:
+        src: templates/20auto-upgrades.j2
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        mode: "0644"
+        validate: apt-config -c %s dump
+
+    - name: Debian / Ubuntu sources only, no reboot
+      ansible.builtin.template:
+        src: templates/52lab-unattended-upgrades.j2
+        dest: /etc/apt/apt.conf.d/52lab-unattended-upgrades
+        mode: "0644"
+        validate: apt-config -c %s dump
+
+- name: Update notice for Grafana (pending updates, reboot required)
+  hosts: monitored
+  become: true
+
+  tasks:
+    - name: node_exporter's extra collectors are installed
+      ansible.builtin.apt:
+        name: prometheus-node-exporter-collectors
+        state: present
+        # Without the "recommended" tools (smartmontools, ipmitool, nvme-cli, ...),
+        # as for node_exporter itself (monitoring.yml).
+        install_recommends: false
+
+    - name: The apt collector runs every 15 minutes
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter-apt.timer
+        enabled: true
+        state: started
+      ignore_errors: "{{ ansible_check_mode }}"   # the timer doesn't exist yet in a dry run
+
+    - name: No NVMe collector (nvme-cli not installed; idea for later, ADR 0008)
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter-nvme.timer
+        enabled: false
+        state: stopped
+      when: ansible_facts['devices'].keys() | select('match', '^nvme') | list | length > 0
+      ignore_errors: "{{ ansible_check_mode }}"   # the timer doesn't exist yet in a dry run

@@ -1,0 +1,6 @@
+// Managed by Ansible (home-lab, updates.yml, ADR 0010). Local changes are overwritten.
+// Every day: refresh the package lists, run unattended-upgrades, clean the
+// download cache weekly.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
