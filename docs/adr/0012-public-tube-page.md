@@ -1,6 +1,6 @@
 # ADR 0012: Public pol-tube page at polcarboni.dev/tube/
 
-- **Status:** Proposed
+- **Status:** Accepted (live 2026-11-26, checked 2026-11-27)
 - **Date:** 2026-11-26
 
 ## Context
