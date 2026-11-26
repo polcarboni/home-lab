@@ -102,8 +102,16 @@ def fetch_feed_dates(channel: dict) -> dict[str, str]:
     return dates
 
 
-def build_channel(channel: dict, scan: int, min_seconds: int) -> dict:
+def build_channel(channel: dict, scan: int, min_seconds: int,
+                  previous: dict[str, list]) -> dict:
     videos = fetch_uploads(channel, scan)
+    if not videos:
+        # Listing failed (old yt-dlp, YouTube block, network): keep the videos
+        # from the last good run instead of showing an empty channel.
+        old = previous.get(channel["id"], [])
+        print(f"{channel['name']}: listing failed, kept {len(old)} from the last run",
+              file=sys.stderr)
+        return {**channel, "videos": old, "failed": True}
     dates = fetch_feed_dates(channel) if videos else {}
     kept = []
     for v in videos:
@@ -115,6 +123,15 @@ def build_channel(channel: dict, scan: int, min_seconds: int) -> dict:
         kept.append(v)
     print(f"{channel['name']}: scanned {len(videos)}, kept {len(kept)}")
     return {**channel, "videos": kept}
+
+
+def load_previous(path: Path) -> dict[str, list]:
+    """Videos per channel id from the last written file ({} if none or unreadable)."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {c["id"]: c.get("videos", []) for c in data.get("channels", [])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
 
 
 def main() -> None:
@@ -134,17 +151,32 @@ def main() -> None:
         sys.exit("No valid channels found.")
 
     min_seconds = int(args.min_minutes * 60)
+    previous = load_previous(args.output)
     with ThreadPoolExecutor(max_workers=4) as pool:
         channels = list(pool.map(
-            lambda c: build_channel(c, args.scan, min_seconds), channels))
+            lambda c: build_channel(c, args.scan, min_seconds, previous), channels))
+
+    failed = [c["name"] for c in channels if c.pop("failed", False)]
+    if len(failed) == len(channels):
+        # Nothing new at all: leave the file exactly as it is (also its
+        # "generated" time, so the page doesn't claim a fresh update).
+        sys.exit(f"All channels failed: {args.output} left unchanged.")
 
     data = {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "channels": channels,
     }
-    args.output.write_text(json.dumps(data, ensure_ascii=False, indent=1),
-                           encoding="utf-8")
+    # Write to a temporary file, then rename: the web server never sees a
+    # half-written file.
+    tmp = args.output.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(args.output)
     print(f"Wrote {args.output}")
+    if failed:
+        # Exit code 1: the timer's run shows as failed (systemctl, journal),
+        # although the page was updated for the other channels.
+        sys.exit("Kept the last good list for: " + ", ".join(failed))
+
 
 if __name__ == "__main__":
     main()
