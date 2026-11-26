@@ -19,6 +19,7 @@ watch the content I like, without the parts of YouTube designed to keep me there
 | Video source | **No API key:** `yt-dlp` *lists* a channel's uploads playlist (flat mode: id, title, duration; nothing downloaded) + RSS feed for the dates | RSS only (section 3, option A) |
 | Shorts | Dropped by duration (e.g. under 5 min) | `/shorts/` redirect check |
 | List | **Fixed number of videos, no endless scroll** (the prototype still loads more on scroll: to remove) | Same goal |
+| Refresh (decided 2026-11-26) | **Twice a day, automatic, at 07:00 and 18:00** (systemd timer, `Persistent=true` so a missed run catches up, small random delay): update `yt-dlp` in its venv (`pip install --upgrade`), then rebuild `videos.json`. Exception to [ADR 0010](../adr/0010-automatic-updates.md) "outside sources by hand": an old `yt-dlp` stops working when YouTube changes. A failed channel keeps its last good videos; if all fail, the file stays unchanged (exit 1, visible in the timer's status) | Every 3 h, yt-dlp not covered |
 
 **Rules so the later move to the subdomain is only a config change:**
 1. Generated files live **outside** the website's `site/` folder (e.g.
@@ -400,7 +401,7 @@ MagicDNS name. Move behind Caddy once it exists.
 
 ### Step 2: Run it on the Pi
 - [ ] Dedicated system user (`tube`), no login shell; output in `/srv/tube/public`.
-- [ ] systemd service + timer (every 3 h); logs in `journalctl -u tube-build`.
+- [ ] systemd service + timer (every 3 h); logs in `sudo journalctl -u tube-build`.
 - [ ] Ansible role to install it all.
 - [ ] Verify: timer listed in `systemctl list-timers`, page rebuilds, a new upload appears.
 

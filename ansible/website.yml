@@ -3,9 +3,11 @@
 #      the inventory (website_domain, website_listen).
 #   2. cloudflared: the Cloudflare Tunnel (outgoing only). Its token is read from
 #      ansible/secrets/cloudflared-token (gitignored, no Ansible Vault yet).
+#   3. pol-tube (ADR 0012): page at /tube/, video list rebuilt by a timer.
 #   Dry run:  ansible-playbook website.yml --check --diff -K
 #   Apply:    ansible-playbook website.yml --diff -K
-# See services/website/README.md
+#   Only pol-tube (and the nginx config):  add --tags tube
+# See services/website/README.md, services/tube/README.md
 - name: Website web server
   hosts: website
   become: true
@@ -26,7 +28,20 @@
         state: absent
       notify: Reload nginx
 
-    - name: Site files
+    # Two steps: styles, scripts and images first, pages last. Otherwise a new
+    # page can point to a new ?v=N before that file is on the Pi, and if
+    # someone loads it in that moment, Cloudflare caches the old file (or a
+    # 404) under the new address for hours.
+    - name: Site files, step 1 (styles, scripts, images)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/website/site/{{ item }}"
+        dest: "/var/www/{{ website_domain }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "u=rwX,go=rX"
+      loop: [css/, js/, img/, music/covers/]
+
+    - name: Site files, step 2 (everything, so the pages last)
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../services/website/site/"
         dest: "/var/www/{{ website_domain }}/"
@@ -40,6 +55,7 @@
         dest: "/etc/nginx/sites-available/{{ website_domain }}"
         mode: "0644"
       notify: Reload nginx
+      tags: tube                 # holds the /tube/ locations too
 
     - name: Site enabled
       ansible.builtin.file:
@@ -153,3 +169,95 @@
         daemon_reload: true
       # In a dry run before the first install the service doesn't exist yet
       ignore_errors: "{{ ansible_check_mode }}"
+
+- name: pol-tube page (ADR 0012)
+  hosts: website
+  become: true
+  tags: tube
+  vars:
+    tube_src: "{{ playbook_dir }}/../services/tube"
+
+  tasks:
+    # System user without login, home or sudo: it only runs the timer's job.
+    - name: User tube
+      ansible.builtin.user:
+        name: tube
+        system: true
+        shell: /usr/sbin/nologin
+        home: /nonexistent
+        create_home: false
+
+    - name: Python venv support
+      ansible.builtin.apt:
+        name: python3-venv
+        state: present
+        install_recommends: false
+
+    # Owner root: tube can't change the page or the script. tube owns only
+    # data/ (the list) and venv/ (so the job can update yt-dlp).
+    - name: Folders under /srv/tube
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "0755"
+      loop:
+        - { path: /srv/tube, owner: root }
+        - { path: /srv/tube/public, owner: root }
+        - { path: /srv/tube/data, owner: tube }
+        - { path: /srv/tube/venv, owner: tube }
+      ignore_errors: "{{ ansible_check_mode }}"   # user tube doesn't exist yet in a first dry run
+
+    # Named one by one: web/ on the laptop also holds a local videos.json.
+    # The page last, for the same reason as the site files above.
+    - name: Page files
+      ansible.builtin.copy:
+        src: "{{ tube_src }}/web/{{ item }}"
+        dest: "/srv/tube/public/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [tube.css, tube.js, index.html]
+
+    - name: Script and channel list
+      ansible.builtin.copy:
+        src: "{{ tube_src }}/{{ item }}"
+        dest: "/srv/tube/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [build_feed.py, channels.yml]
+
+    # Installs them only if missing (no version pin here): the timer's job
+    # upgrades yt-dlp, and a playbook run mustn't put an old one back.
+    - name: yt-dlp and PyYAML in the venv
+      ansible.builtin.pip:
+        name: [yt-dlp, pyyaml]
+        state: present
+        virtualenv: /srv/tube/venv
+        virtualenv_command: python3 -m venv
+      become_user: tube
+      ignore_errors: "{{ ansible_check_mode }}"   # user tube doesn't exist yet in a first dry run
+
+    - name: Service and timer
+      ansible.builtin.template:
+        src: "templates/{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [tube-build.service, tube-build.timer]
+
+    - name: Timer enabled and running
+      ansible.builtin.systemd:
+        name: tube-build.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    # First install: build the list now instead of waiting for 07:00 / 18:00.
+    # --no-block: it takes a minute or two; check with sudo journalctl -u tube-build
+    - name: First video list (only if there is none yet)
+      ansible.builtin.command:
+        cmd: systemctl start --no-block tube-build.service
+        creates: /srv/tube/data/videos.json

@@ -34,3 +34,7 @@ __pycache__/
 # Live view page: npm tools and build output (built on the laptop, not committed)
 node_modules/
 services/live-view/web/dist/
+
+# pol-tube: local Python env and the generated video list (built by build_feed.py)
+services/tube/.venv/
+services/tube/web/videos.json

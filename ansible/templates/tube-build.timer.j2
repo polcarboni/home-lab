@@ -1,0 +1,15 @@
+# Managed by Ansible (home-lab, website.yml, ADR 0012). Local changes are overwritten.
+# pol-tube list twice a day. Next runs: systemctl list-timers tube-build
+[Unit]
+Description=pol-tube: rebuild the video list at 07:00 and 18:00 (ADR 0012)
+
+[Timer]
+OnCalendar=*-*-* 07:00:00
+OnCalendar=*-*-* 18:00:00
+# Up to 10 min late at random: not exactly on the hour at YouTube
+RandomizedDelaySec=10min
+# Pi was off at that time: run soon after it starts again
+Persistent=true
+
+[Install]
+WantedBy=timers.target
