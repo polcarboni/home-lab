@@ -401,7 +401,7 @@ MagicDNS name. Move behind Caddy once it exists.
 
 ### Step 2: Run it on the Pi
 - [ ] Dedicated system user (`tube`), no login shell; output in `/srv/tube/public`.
-- [ ] systemd service + timer (every 3 h); logs in `journalctl -u tube-build`.
+- [ ] systemd service + timer (every 3 h); logs in `sudo journalctl -u tube-build`.
 - [ ] Ansible role to install it all.
 - [ ] Verify: timer listed in `systemctl list-timers`, page rebuilds, a new upload appears.
 

@@ -181,7 +181,7 @@ HSTS stays in visitors' browsers for up to a year (harmless: HTTPS only).
 
 ## 6. pol-tube page (`/tube/`, ADR 0012)
 
-Status: written 2026-11-26, **not applied yet**. Third play of `website.yml`
+Status: applied 2026-11-26, checks 2026-11-27 (see below). Third play of `website.yml`
 (tag `tube`); details in [services/tube](../../services/tube/README.md).
 
 **Before:** keep an SSH session to the Pi open. Nothing changes in the
@@ -199,7 +199,7 @@ The first list is built right after the install (about 1–2 min, in the backgro
 | Test | Command / action | Expected |
 |---|---|---|
 | ✅ Timer | `systemctl list-timers tube-build` | Next run at 07:00 or 18:00 |
-| ✅ First list built | `journalctl -u tube-build -n 15` | One line per channel (`scanned …, kept …`), `Wrote /srv/tube/data/videos.json` |
+| ✅ First list built | `sudo journalctl -u tube-build -n 15` | One line per channel (`scanned …, kept …`), `Wrote /srv/tube/data/videos.json` |
 | ✅ Page | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/` | `200` |
 | ✅ List | `curl -s https://polcarboni.dev/tube/videos.json \| head -c 80` | `{ "generated": "…` |
 | ✅ No slash | `curl -sI https://polcarboni.dev/tube \| grep -i '^location'` | `location: /tube/` |
@@ -209,6 +209,17 @@ The first list is built right after the install (about 1–2 min, in the backgro
 | ❌ Script, list folder not served | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/build_feed.py` (and `/tube/channels.yml`) | `404` |
 | ❌ tube can't change the page | On the Pi: `sudo -u tube touch /srv/tube/public/x` | `Permission denied` |
 | ❌ tube can't log in | `getent passwd tube` | shell `/usr/sbin/nologin` |
+
+✅ 2026-11-27, all pass (browser check confirmed by the owner):
+- Timer: next run `Fri 2026-11-27 07:03:55 CET` (07:00 + random delay); `LAST` empty because
+  the first list was started by the playbook, not the timer.
+- First list (2026-11-26 23:21, 12 s): 9 channels (e.g. `Easy German: scanned 200, kept 54`),
+  `Wrote /srv/tube/data/videos.json`, `Deactivated successfully`. 1161 videos in the list.
+- `/tube/` 200, `/tube` → `location: /tube/`, 5 headers with `frame-src https://www.youtube-nocookie.com`,
+  site CSP without `frame-src`; `/tube/build_feed.py` and `/tube/channels.yml` 404.
+- `sudo -u tube touch /srv/tube/public/x` → `Permission denied`; `tube` shell `/usr/sbin/nologin`.
+
+Note: reading the job's log needs `sudo` (the admin user isn't in `adm` / `systemd-journal`).
 
 **Rollback** (page offline, rest of the site unchanged):
 

@@ -36,6 +36,6 @@ Installed by the third play of [`ansible/website.yml`](../../ansible/website.yml
 
 ```bash
 systemctl list-timers tube-build        # next run
-journalctl -u tube-build -n 30          # last runs
+sudo journalctl -u tube-build -n 30     # last runs
 sudo systemctl start tube-build         # refresh now
 ```

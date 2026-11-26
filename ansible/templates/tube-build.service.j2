@@ -1,6 +1,6 @@
 # Managed by Ansible (home-lab, website.yml, ADR 0012). Local changes are overwritten.
 # pol-tube: update yt-dlp, then rebuild the video list. Started by tube-build.timer.
-# Log: journalctl -u tube-build     Run now: sudo systemctl start tube-build
+# Log: sudo journalctl -u tube-build     Run now: sudo systemctl start tube-build
 [Unit]
 Description=pol-tube: update yt-dlp and rebuild the video list (ADR 0012)
 Wants=network-online.target

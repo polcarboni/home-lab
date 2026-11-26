@@ -256,7 +256,7 @@
       ignore_errors: "{{ ansible_check_mode }}"
 
     # First install: build the list now instead of waiting for 07:00 / 18:00.
-    # --no-block: it takes a minute or two; check with journalctl -u tube-build
+    # --no-block: it takes a minute or two; check with sudo journalctl -u tube-build
     - name: First video list (only if there is none yet)
       ansible.builtin.command:
         cmd: systemctl start --no-block tube-build.service
