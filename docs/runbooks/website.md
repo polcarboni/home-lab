@@ -178,3 +178,47 @@ console (F12) names what was blocked.
 
 **Rollback:** remove the header line(s) from the template and deploy again.
 HSTS stays in visitors' browsers for up to a year (harmless: HTTPS only).
+
+## 6. pol-tube page (`/tube/`, ADR 0012)
+
+Status: written 2026-11-26, **not applied yet**. Third play of `website.yml`
+(tag `tube`); details in [services/tube](../../services/tube/README.md).
+
+**Before:** keep an SSH session to the Pi open. Nothing changes in the
+firewall or the tunnel; the risk is an nginx config that doesn't load
+(the playbook runs `nginx -t` first and doesn't reload if it fails).
+
+```bash
+cd ~/home-lab/ansible
+ansible-playbook website.yml --check --diff -K      # 1. dry run: read the diff
+ansible-playbook website.yml --diff -K              # 2. apply (whole site: also the "Open pol-tube" button)
+```
+
+The first list is built right after the install (about 1–2 min, in the background).
+
+| Test | Command / action | Expected |
+|---|---|---|
+| ✅ Timer | `systemctl list-timers tube-build` | Next run at 07:00 or 18:00 |
+| ✅ First list built | `journalctl -u tube-build -n 15` | One line per channel (`scanned …, kept …`), `Wrote /srv/tube/data/videos.json` |
+| ✅ Page | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/` | `200` |
+| ✅ List | `curl -s https://polcarboni.dev/tube/videos.json \| head -c 80` | `{ "generated": "…` |
+| ✅ No slash | `curl -sI https://polcarboni.dev/tube \| grep -i '^location'` | `location: /tube/` |
+| ✅ Headers on `/tube/` | `curl -sI https://polcarboni.dev/tube/ \| grep -ciE 'content-security\|permissions-policy\|strict-transport\|x-content-type\|referrer-policy'` | `5`, and the CSP line ends with `frame-src https://www.youtube-nocookie.com` |
+| ✅ Browser | Open the page, Ctrl+F5, F12 → Console | Random channel, video plays, no CSP errors; "Open pol-tube" button on `/projects/pol-tube/` works |
+| ✅ Rest of the site | `curl -sI https://polcarboni.dev/ \| grep -i content-security` | Same CSP as before (no `frame-src`) |
+| ❌ Script, list folder not served | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/build_feed.py` (and `/tube/channels.yml`) | `404` |
+| ❌ tube can't change the page | On the Pi: `sudo -u tube touch /srv/tube/public/x` | `Permission denied` |
+| ❌ tube can't log in | `getent passwd tube` | shell `/usr/sbin/nologin` |
+
+**Rollback** (page offline, rest of the site unchanged):
+
+```bash
+# On the Pi
+sudo systemctl disable --now tube-build.timer
+# On the laptop: git revert the commit(s), or remove the three /tube locations
+# from templates/nginx-website.conf.j2 and the button change, then:
+ansible-playbook website.yml --diff -K
+```
+
+Leftovers that do no harm and can be removed by hand: `/srv/tube`, the
+`tube` user (`sudo userdel tube`), `/etc/systemd/system/tube-build.*`.
