@@ -28,7 +28,20 @@
         state: absent
       notify: Reload nginx
 
-    - name: Site files
+    # Two steps: styles, scripts and images first, pages last. Otherwise a new
+    # page can point to a new ?v=N before that file is on the Pi, and if
+    # someone loads it in that moment, Cloudflare caches the old file (or a
+    # 404) under the new address for hours.
+    - name: Site files, step 1 (styles, scripts, images)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/website/site/{{ item }}"
+        dest: "/var/www/{{ website_domain }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "u=rwX,go=rX"
+      loop: [css/, js/, img/, music/covers/]
+
+    - name: Site files, step 2 (everything, so the pages last)
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../services/website/site/"
         dest: "/var/www/{{ website_domain }}/"
@@ -196,7 +209,8 @@
         - { path: /srv/tube/venv, owner: tube }
       ignore_errors: "{{ ansible_check_mode }}"   # user tube doesn't exist yet in a first dry run
 
-    # Named one by one: web/ on the laptop also holds a local videos.json
+    # Named one by one: web/ on the laptop also holds a local videos.json.
+    # The page last, for the same reason as the site files above.
     - name: Page files
       ansible.builtin.copy:
         src: "{{ tube_src }}/web/{{ item }}"
@@ -204,7 +218,7 @@
         owner: root
         group: root
         mode: "0644"
-      loop: [index.html, tube.css, tube.js]
+      loop: [tube.css, tube.js, index.html]
 
     - name: Script and channel list
       ansible.builtin.copy:
