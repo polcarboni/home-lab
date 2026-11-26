@@ -1,0 +1,33 @@
+# Managed by Ansible (home-lab, website.yml, ADR 0012). Local changes are overwritten.
+# pol-tube: update yt-dlp, then rebuild the video list. Started by tube-build.timer.
+# Log: journalctl -u tube-build     Run now: sudo systemctl start tube-build
+[Unit]
+Description=pol-tube: update yt-dlp and rebuild the video list (ADR 0012)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tube
+Group=tube
+WorkingDirectory=/srv/tube
+# pip and yt-dlp keep their caches here (the user has no home)
+CacheDirectory=tube
+Environment=XDG_CACHE_HOME=/var/cache/tube
+
+# 1. Newest yt-dlp. "-": if PyPI can't be reached, build with the one installed.
+ExecStartPre=-/srv/tube/venv/bin/pip install --quiet --disable-pip-version-check --upgrade yt-dlp
+# 2. The list. Exit code 1 = some or all channels failed (the last good list
+#    is kept for them): the run shows as failed in systemctl status.
+ExecStart=/srv/tube/venv/bin/python /srv/tube/build_feed.py /srv/tube/channels.yml -o /srv/tube/data/videos.json
+TimeoutStartSec=15min
+
+# Sandbox: read-only system; it may write only the list and its own venv.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/tube/data /srv/tube/venv
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
