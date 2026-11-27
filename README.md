@@ -112,6 +112,7 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
 | [0010](docs/adr/0010-automatic-updates.md) | Automatic Debian / Ubuntu updates, other sources by hand |
 | [0011](docs/adr/0011-public-website-cloudflare-tunnel.md) | Public website on the Pi through a Cloudflare Tunnel |
 | [0012](docs/adr/0012-public-tube-page.md) | Public pol-tube page at polcarboni.dev/tube/ |
+| [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson (Proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).

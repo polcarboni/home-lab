@@ -137,6 +137,10 @@ Small steps, each tested before the next; ADR + runbook + portfolio write-up as 
 - [ ] Write the steps in a runbook; Docker `default-runtime` setting into Ansible.
 
 ### Step 2: Jetson translation API (VPN-only)
+> **Replaced by [ADR 0013](../adr/0013-translator-api.md) (2026-11-27):** separate
+> `translator-api` service in home-lab, CLI as a subprocess per job (models load
+> per job), YouTube video ID only. The list below is the earlier idea.
+
 - [ ] Small API on `:8000` (FastAPI) **inside the translator image**, so the models stay loaded between jobs: `submit`, `status`, `result`.
 - [ ] Runs as a long-lived container (`docker compose up -d`, `restart: unless-stopped`), not one container per job.
 - [ ] One job at a time; refuses work when busy.
