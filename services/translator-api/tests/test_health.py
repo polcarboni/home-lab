@@ -8,7 +8,7 @@ KEY = "k" * 32
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(create_app(KEY))
+    return TestClient(create_app(KEY, "de,it"))
 
 
 def test_right_key_is_ok(client):
@@ -35,4 +35,4 @@ def test_no_docs_pages(client):
 
 def test_short_key_refuses_to_start():
     with pytest.raises(RuntimeError):
-        create_app("too-short")
+        create_app("too-short", "de,it")
