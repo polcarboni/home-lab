@@ -64,6 +64,7 @@ def create_app(
     max_waiting: int | None = None,
     timeout: float | None = None,
     keep: float | None = None,
+    workdir: str | Path | None = None,
 ) -> FastAPI:
     """Build the app. Settings come from the environment unless given (tests).
 
@@ -74,6 +75,9 @@ def create_app(
     TRANSLATOR_MAX_WAITING:     jobs that may wait, default 15; more → 429 busy
     TRANSLATOR_TIMEOUT_SECONDS: a job running longer is stopped, default 900 (15 min)
     TRANSLATOR_KEEP_SECONDS:    finished jobs not collected are deleted, default 3600 (1 h)
+    TRANSLATOR_WORKDIR:   folder the translator is started in (optional; in the
+                          container /app, so "python -m app.main" finds the
+                          translator's package, not this API's, which is also "app")
     """
     if api_key is None:
         api_key = os.environ.get("TRANSLATOR_API_KEY", "")
@@ -111,6 +115,11 @@ def create_app(
         timeout = float(os.environ.get("TRANSLATOR_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS))
     if keep is None:
         keep = float(os.environ.get("TRANSLATOR_KEEP_SECONDS", DEFAULT_KEEP_SECONDS))
+    if workdir is None:
+        workdir = os.environ.get("TRANSLATOR_WORKDIR") or None  # unset or empty: our own folder
+    if workdir is not None and not Path(workdir).is_dir():
+        raise RuntimeError(f"TRANSLATOR_WORKDIR is not a folder: {workdir}")
+
     if max_waiting < 1 or timeout <= 0 or keep <= 0:
         raise RuntimeError(
             "TRANSLATOR_MAX_WAITING, TRANSLATOR_TIMEOUT_SECONDS and TRANSLATOR_KEEP_SECONDS must be > 0"
@@ -240,6 +249,7 @@ def create_app(
                 # start_new_session: own process group, so stop() reaches its helpers too
                 proc = subprocess.Popen(
                     args,
+                    cwd=workdir,  # None: same folder as the API
                     env=child_env,
                     stdin=subprocess.DEVNULL,
                     stdout=log,
