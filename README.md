@@ -46,7 +46,7 @@ next; level 1 waits for the domain._
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Live view agents | Pi, Jetson | `9101` | The Pi's live view only | [Live view runbook](docs/runbooks/live-view.md) |
 | SSH | Pi, Jetson | `ssh raspberrypi`, `ssh nvidia-jetson-orin-nx` | Users with an account (level 3) | [SSH runbook](docs/runbooks/ssh-access.md) |
-| Translate page: dub the first 30 s of a YouTube video (testing) | Pi (page + backend `translate-web` on `127.0.0.1:8095`), Jetson (translator) | **Public:** `https://polcarboni.dev/translate/` (same nginx and tunnel; not in the menu) | Everyone (level 1) | [ADR 0014](docs/adr/0014-public-translate-page.md), [services/translate-web](services/translate-web/) |
+| Translate page: dub the first 30 s of a YouTube video (testing) | Pi (page + backend `translate-web` on `127.0.0.1:8095`), Jetson (translator) | **Public:** `https://polcarboni.dev/translate/` (same nginx and tunnel; not in the menu) | Everyone (level 1) | [Translate page runbook](docs/runbooks/translate-page.md), [ADR 0014](docs/adr/0014-public-translate-page.md) |
 
 Everything above is reachable only through Tailscale: the host firewalls accept
 these ports on `tailscale0` only, and the Tailscale policy decides who may

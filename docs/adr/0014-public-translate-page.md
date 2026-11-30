@@ -15,8 +15,9 @@ The owner has chosen (2026-11-30):
 
 - **Public, no login**, to start testing from anywhere. Testing will be limited;
   the page is not advertised.
-- **Off switch:** turn off the Jetson (or stop the backend). The page then
-  shows "not available".
+- **Off switch:** stop the backend (`translate_enabled=false`, runbook): then
+  no code runs for visitors and the page says "not reachable". Turning off the
+  Jetson alone stops translations, but the backend still answers.
 
 ## Decision
 
@@ -36,7 +37,7 @@ Visitor ──▶ Cloudflare ──tunnel──▶ nginx 127.0.0.1:8080 (Pi)
 | **Backend** | `services/translate-web/` as a systemd service on `127.0.0.1:8095`, system user `translate-web` (no login, no sudo) in group `translator-client`: it reads `/etc/translator-api/key`, nobody else does |
 | **Results** | `/var/lib/translate-web/` (`0700`); a video is deleted after 30 min, on the visitor's next request, or when the service restarts (D6) |
 | **Waiting line** | In memory for the first tests (a restart loses waiting jobs); **SQLite** before the page is advertised |
-| **Limits** | One active job per visitor (random cookie), 15 waiting, 30 s per video, 5 min per job on the Jetson; nginx limits new jobs **per visitor IP** (from Cloudflare's `CF-Connecting-IP`) |
+| **Limits** | One active job per visitor (random cookie), 15 waiting, 30 s per video, 5 min per job on the Jetson; nginx limits **per visitor IP** (from Cloudflare's `CF-Connecting-IP`): 6 new jobs and 30 title lookups a minute. The lookup limit protects the Pi's address at YouTube (pol-tube uses it too) |
 | **What visitors see** | Short error messages only; never the Jetson's answers, the key or its address |
 | **Deploy** | Ansible, like the other services; the nginx config gets two `location` blocks |
 
@@ -47,6 +48,7 @@ Visitor ──▶ Cloudflare ──tunnel──▶ nginx 127.0.0.1:8080 (Pi)
 | Other people's videos are downloaded, dubbed and offered for download | Only the first 30 s, only for testing, not advertised, results deleted after 30 min | Rights notice and checkbox, request log, maybe an allowed-channels list |
 | Anyone can keep the GPU busy | Low traffic expected; per-IP limit; one job per visitor; Jetson off = everything off | Turnstile (bot check) or Cloudflare Access (login by email) |
 | Video traffic through Cloudflare and the home upload | Short clips (a few MB) | Watch usage; size limits |
+| Code running for visitors on the Pi | Unprivileged, hardened service; inputs checked; off when not testing | Plan for updating the pinned Python packages |
 
 ## Alternatives considered
 
