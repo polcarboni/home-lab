@@ -1,5 +1,7 @@
 """Step 3e: cancel a job; one active job per visitor (client tag)."""
 
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 from helpers import (
@@ -131,3 +133,30 @@ def test_cancel_needs_the_key(busy):
     job_id = submit(busy, "anna")
     assert busy.delete(f"/v1/jobs/{job_id}").status_code == 401
     assert job(busy, job_id)["status"] == "queued"
+
+
+def test_cancel_then_delete_at_once_keeps_the_worker_alive(tmp_path, monkeypatch):
+    # The Pi used to send DELETE twice in a row: the second removed the job
+    # while the worker was still stopping it, and the worker thread died.
+    # A real translator (CUDA) takes a moment to die: make the wait slow.
+    import subprocess
+    real_wait = subprocess.Popen.wait
+
+    def slow_wait(self, timeout=None):
+        code = real_wait(self, timeout)
+        time.sleep(0.3)
+        return code
+
+    monkeypatch.setattr(subprocess.Popen, "wait", slow_wait)
+    pidfile = tmp_path / "pid"
+    with TestClient(create_app(KEY, "de,it", hang_with_pid(pidfile), tmp_path)) as c:
+        first = submit(c, "pi")
+        wait_until_running(c, first)
+        pid = read_pid(pidfile)
+        assert cancel(c, first).json()["status"] == "cancelled"
+        assert cancel(c, first).json()["status"] == "deleted"  # right away
+        assert is_gone(pid)
+        pidfile.unlink()
+        second = submit(c, "pi")
+        wait_until_running(c, second)  # the worker is still there
+        assert not (tmp_path / "jobs" / first).exists()

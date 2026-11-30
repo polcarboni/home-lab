@@ -146,9 +146,11 @@ def create_app(
         job_id: str, new_status: str, error: str | None = None, files: list[str] | None = None
     ) -> None:
         with lock:
-            job = jobs[job_id]
-            if job["status"] == "cancelled":
-                # Cancelled while running: keep that, not "failed"; drop any files.
+            job = jobs.get(job_id)
+            if job is None or job["status"] == "cancelled":
+                # Cancelled while running (and maybe already deleted by a DELETE
+                # that came while the translator was still stopping): keep that,
+                # not "failed"; drop any files.
                 shutil.rmtree(jobs_dir / job_id, ignore_errors=True)
                 return
             job["status"] = new_status
@@ -228,6 +230,8 @@ def create_app(
 
     def run_job(job_id: str) -> None:
         with lock:
+            if job_id not in jobs:
+                return  # deleted before it started
             video_id = jobs[job_id]["video_id"]
             target = jobs[job_id]["target"]
 
@@ -263,8 +267,8 @@ def create_app(
                 return
             with lock:
                 running["proc"] = proc
-                # Shutdown or cancel came while we were starting it: stop it at once.
-                if stopping.is_set() or jobs[job_id]["status"] == "cancelled":
+                # Shutdown, cancel or delete came while we were starting it: stop it at once.
+                if stopping.is_set() or jobs.get(job_id, {}).get("status", "cancelled") == "cancelled":
                     stop(proc)
             try:
                 code: int | None = proc.wait(timeout=timeout)
@@ -306,8 +310,12 @@ def create_app(
             try:
                 run_job(job_id)
             except Exception:
-                # Unexpected (e.g. disk full): mark the job failed, keep the worker alive
-                finish(job_id, "failed", "internal_error")
+                # Unexpected (e.g. disk full): mark the job failed, keep the worker alive.
+                # Nothing in here may end the worker thread: it is the only one.
+                try:
+                    finish(job_id, "failed", "internal_error")
+                except Exception:
+                    pass
             finally:
                 with lock:
                     running["job"] = None
