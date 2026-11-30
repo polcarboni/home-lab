@@ -1,10 +1,12 @@
 # Each channel: name (button text), id (UC...), and optionally lang: the
 # language YouTube is asked in for the titles (default English). Set it when a
 # channel gives its videos English titles besides the original ones.
+# Optional scan: N keeps only the N newest videos (default: all of them).
 channels:
   - name: tagesschau
     id: UC5NOEUbkLheQcaaRldYW5GA
     lang: de
+    scan: 300            # news: only the newest
   - name: Simon Josef Eckert
     id: UCsjjizOogLCci6pg47FD6hw
     lang: de
@@ -50,5 +52,6 @@ channels:
   - name: SRF News
     id: UCqdXpIZSamBceDmH8uOoTHA
     lang: de
+    scan: 300            # news: only the newest
   - name: Boho Beautiful Yoga
     id: UCWN2FPlvg9r-LnUyepH9IaQ  # @bohobeautiful

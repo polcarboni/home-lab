@@ -5,6 +5,11 @@ channels.yml, written to web/videos.json. The page itself (web/index.html,
 tube.css, tube.js) is fixed and reads that file.
 
 - Videos shorter than --min-minutes (default 5) are dropped, which removes Shorts.
+- All of a channel's videos, without asking YouTube for all of them every run:
+  a channel gets a full scan once (new channel, new `lang:`, or --full), then
+  only its --scan newest uploads are read and merged with the videos already
+  in the output file. A channel with `scan: N` in channels.yml keeps only its
+  N newest instead (news channels: old news isn't worth keeping).
 - No API key: yt-dlp lists each channel's uploads playlist (flat mode, nothing
   is downloaded); the RSS feed adds the publish dates and the original titles
   of the newest videos.
@@ -55,12 +60,14 @@ def load_channels(path: Path) -> list[dict]:
         lang = str(entry.get("lang", "")).strip()
         if lang:
             channel["lang"] = lang       # titles in this language (see top)
+        if entry.get("scan"):
+            channel["scan"] = int(entry["scan"])   # only the N newest (see top)
         channels.append(channel)
     return channels
 
 
-def fetch_uploads(channel: dict, scan: int) -> list[dict]:
-    """List the newest `scan` uploads (id, title, duration) via yt-dlp.
+def fetch_uploads(channel: dict, scan: int | None) -> list[dict]:
+    """List the newest `scan` uploads (all of them if None) via yt-dlp.
 
     Uses the channel's "uploads" playlist (UC... -> UU...) in flat mode, so no
     per-video request is needed. Returns [] on failure.
@@ -117,15 +124,27 @@ def fetch_feed(channel: dict) -> dict[str, dict]:
 
 
 def build_channel(channel: dict, scan: int, min_seconds: int,
-                  previous: dict[str, list]) -> dict:
-    videos = fetch_uploads(channel, scan)
+                  previous: dict[str, dict], full: bool) -> dict:
+    prev = previous.get(channel["id"], {})
+    old = prev.get("videos", [])
+    if channel.get("scan"):
+        mode, limit = "newest", channel["scan"]          # no history kept
+    elif (not full and prev.get("complete")
+          and prev.get("lang") == channel.get("lang")):
+        mode, limit = "update", scan                     # newest + saved list
+    else:
+        # New channel, title language changed, or --full: read every upload
+        mode, limit = "full", None
+
+    videos = fetch_uploads(channel, limit)
     if not videos:
         # Listing failed (old yt-dlp, YouTube block, network): keep the videos
         # from the last good run instead of showing an empty channel.
-        old = previous.get(channel["id"], [])
         print(f"{channel['name']}: listing failed, kept {len(old)} from the last run",
               file=sys.stderr)
-        return {**channel, "videos": old, "failed": True}
+        # Still complete only if the saved list fits this channel's settings
+        return {**channel, "videos": old, "failed": True,
+                "complete": mode == "update"}
     feed = fetch_feed(channel) if videos else {}
     kept = []
     for v in videos:
@@ -137,15 +156,25 @@ def build_channel(channel: dict, scan: int, min_seconds: int,
         v["published"] = f.get("published", "")
         v["title"] = f.get("title") or v["title"]   # original language if known
         kept.append(v)
-    print(f"{channel['name']}: scanned {len(videos)}, kept {len(kept)}")
-    return {**channel, "videos": kept}
+    added = 0
+    if mode == "update":
+        # Older videos come from the saved list. Their ids weren't in this
+        # scan (it read only the newest), so nothing is listed twice.
+        seen = {v["id"] for v in videos}
+        older = [v for v in old if v["id"] not in seen]
+        added = len(kept)
+        kept += older
+    print(f"{channel['name']}: {mode} scan of {len(videos)}, kept {len(kept)}"
+          + (f" (from this scan: {added})" if mode == "update" else ""))
+    # complete: holds all of the channel's videos, so the next run can update
+    return {**channel, "videos": kept, "complete": mode != "newest"}
 
 
-def load_previous(path: Path) -> dict[str, list]:
-    """Videos per channel id from the last written file ({} if none or unreadable)."""
+def load_previous(path: Path) -> dict[str, dict]:
+    """Channels by id from the last written file ({} if none or unreadable)."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return {c["id"]: c.get("videos", []) for c in data.get("channels", [])}
+        return {c["id"]: c for c in data.get("channels", [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
 
@@ -156,8 +185,11 @@ def main() -> None:
     p.add_argument("yaml_file", type=Path)
     p.add_argument("-o", "--output", type=Path, default=Path("web/videos.json"))
     p.add_argument("-n", "--scan", type=int, default=200,
-                   help="newest uploads to scan per channel before filtering "
+                   help="newest uploads to read per channel in an update "
                         "(default: 200)")
+    p.add_argument("--full", action="store_true",
+                   help="read every upload of every channel again (slow; "
+                        "drops videos deleted on YouTube)")
     p.add_argument("-m", "--min-minutes", type=float, default=5,
                    help="drop videos shorter than this (default: 5; 0 = keep all)")
     args = p.parse_args()
@@ -170,7 +202,8 @@ def main() -> None:
     previous = load_previous(args.output)
     with ThreadPoolExecutor(max_workers=4) as pool:
         channels = list(pool.map(
-            lambda c: build_channel(c, args.scan, min_seconds, previous), channels))
+            lambda c: build_channel(c, args.scan, min_seconds, previous, args.full),
+            channels))
 
     failed = [c["name"] for c in channels if c.pop("failed", False)]
     if len(failed) == len(channels):
