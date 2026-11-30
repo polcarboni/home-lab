@@ -6,6 +6,7 @@ The page talks ONLY to this service; it never knows the Jetson.
   DELETE /translate/api/jobs/<id>              cancel it (or delete its result)
   GET    /translate/api/jobs/<id>/files/<name> the video or subtitles (owner only);
                                                ?download=1 → saved as a file
+                                               &subtitles=1 → the video with subtitles inside
   GET    /translate/api/video?url=<link>       title and channel (for the preview card)
 Each browser gets a random visitor cookie; a visitor only ever sees their own jobs.
 Errors are short codes; the page turns them into text.
@@ -27,7 +28,7 @@ from app import youtube
 from app.jetson import Jetson
 from app.line import AlreadyRunning, Busy, Line
 from app.links import video_id_from
-from app.results import Results
+from app.results import PackagingFailed, Results, with_subtitles
 
 COOKIE = "translate_visitor"
 COOKIE_DAYS = 1
@@ -178,6 +179,7 @@ def create_app(
         job_id: str,
         name: str,
         download: bool = False,
+        subtitles: bool = False,
         translate_visitor: str | None = Cookie(default=None),
     ) -> FileResponse:
         # Only the owner, only names of this job's result
@@ -189,10 +191,17 @@ def create_app(
             refuse(status.HTTP_404_NOT_FOUND, "not_found")
         media = "video/mp4" if name.endswith(".mp4") else "text/vtt"
         headers = {"Cache-Control": "private, no-store"}
+        suffix = name.removeprefix("video")  # ".mp4", ".de.vtt"
+        if download and subtitles and name == "video.mp4":
+            try:
+                path = with_subtitles(results, job_id, result["files"], result["target"])
+            except PackagingFailed:
+                refuse(status.HTTP_503_SERVICE_UNAVAILABLE, "packaging_failed")
+            suffix = "-subtitles.mp4"
         if download:
             # ?download=1: "save as" with a readable name, e.g. jNQXAC9IVRw-de.mp4
             # (built from the checked id and language only)
-            saved = f"{result['video_id']}-{result['target']}{name.removeprefix('video')}"
+            saved = f"{result['video_id']}-{result['target']}{suffix}"
             headers["Content-Disposition"] = f'attachment; filename="{saved}"'
         # FileResponse answers Range requests: the player can jump in the video.
         return FileResponse(path, media_type=media, headers=headers)

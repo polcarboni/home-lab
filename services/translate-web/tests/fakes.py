@@ -15,7 +15,8 @@ class FakeJetson:
     """Behaves like the translator API (ADR 0013) for one job at a time."""
 
     def __init__(self, polls=2, outcome="done", error="translator_error", files=NAMES,
-                 busy_first=0, down=False):
+                 busy_first=0, down=False, contents=None):
+        self.contents = contents or {}  # file name → bytes (default: "content of <name>")
         self.polls, self.outcome, self.error, self.files = polls, outcome, error, files
         self.busy_first, self.down = busy_first, down
         self.calls: list[tuple[str, str]] = []
@@ -43,7 +44,8 @@ class FakeJetson:
             self.cancelled.add(remote)
             return httpx.Response(200, json={"id": remote, "status": "deleted"})
         if len(parts) == 5:  # a file
-            return httpx.Response(200, content=f"content of {parts[4]}".encode())
+            name = parts[4]
+            return httpx.Response(200, content=self.contents.get(name, f"content of {name}".encode()))
         self.asked[remote] += 1
         if self.asked[remote] <= self.polls:
             return httpx.Response(200, json={"id": remote, "status": "running"})
