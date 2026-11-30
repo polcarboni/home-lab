@@ -19,6 +19,11 @@
 {% set site_csp = "default-src 'self'; img-src 'self' https://i.ytimg.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" %}
 {# pol-tube (ADR 0012): the same, plus the YouTube player in a frame #}
 {% set tube_csp = site_csp ~ "; frame-src https://www.youtube-nocookie.com" %}
+
+# Translate page (ADR 0014): at most 6 new jobs a minute per visitor address
+# (the real one, see real_ip_header below), a short burst allowed.
+limit_req_zone $binary_remote_addr zone=translate_jobs:1m rate=6r/m;
+
 server {
     # Loopback only: never reachable from the network directly.
     listen {{ website_listen }};
@@ -63,4 +68,32 @@ server {
         # Always ask for the newest list (the page also says no-cache)
         add_header Cache-Control "no-cache" always;
 {{ security_headers(site_csp, "        ") }}    }
+
+    # Translate page (ADR 0014). Page: /srv/translate/public (copied by Ansible);
+    # API: translate-web on 127.0.0.1:8095 on this machine (the only caller of
+    # the Jetson). The default CSP fits: images from i.ytimg.com, the rest 'self'.
+    location = /translate {
+        return 301 /translate/;
+    }
+    location /translate/ {
+        alias /srv/translate/public/;
+    }
+    location /translate/api/ {
+        proxy_pass http://127.0.0.1:8095;   # no path: passes /translate/api/... as is
+        client_max_body_size 4k;           # the only body is a small JSON request
+        proxy_max_temp_file_size 0;        # stream videos through, no copy on disk
+        proxy_read_timeout 60s;
+    }
+    # Adding a job: limited per visitor; the answer stays JSON for the page.
+    location = /translate/api/jobs {
+        limit_req zone=translate_jobs burst=3 nodelay;
+        limit_req_status 429;
+        error_page 429 = @translate_busy;
+        proxy_pass http://127.0.0.1:8095;
+        client_max_body_size 4k;
+    }
+    location @translate_busy {
+        default_type application/json;
+        return 429 '{"detail":"busy"}';
+    }
 }
