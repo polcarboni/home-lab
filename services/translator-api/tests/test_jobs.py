@@ -10,7 +10,7 @@ VIDEO = "dQw4w9WgXcQ"  # any 11-character ID
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(create_app(KEY, "de,it"))
+    return TestClient(create_app(KEY, "de,it", ["true"], "unused"))
 
 
 def test_new_job_is_queued(client):

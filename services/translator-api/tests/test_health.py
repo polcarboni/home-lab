@@ -8,7 +8,7 @@ KEY = "k" * 32
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(create_app(KEY, "de,it"))
+    return TestClient(create_app(KEY, "de,it", ["true"], "unused"))
 
 
 def test_right_key_is_ok(client):
