@@ -28,7 +28,7 @@ def test_job_runs_to_done(client, tmp_path):
     job_id = submit(client)
     assert wait_until_finished(client, job_id) == "done"
     assert "error" not in job(client, job_id)
-    assert (tmp_path / "videos" / VIDEO / "de.mp4").exists()
+    assert (tmp_path / "jobs" / job_id / "video.mp4").exists()
 
 
 def test_failing_translator_marks_failed(client, monkeypatch):
@@ -41,10 +41,12 @@ def test_failing_translator_marks_failed(client, monkeypatch):
 def test_old_files_are_removed_first(client, tmp_path):
     folder = tmp_path / "videos" / VIDEO
     folder.mkdir(parents=True)
+    (folder / "job.json").write_text('{"outputs": ["old.mp4"]}')  # from an earlier job
     (folder / "old.mp4").write_bytes(b"from an earlier job")
-    assert wait_until_finished(client, submit(client)) == "done"
-    assert not (folder / "old.mp4").exists()
-    assert (folder / "de.mp4").exists()
+    job_id = submit(client)
+    assert wait_until_finished(client, job_id) == "done"
+    assert job(client, job_id)["files"] == ["video.mp4", "video.en.vtt", "video.de.vtt"]
+    assert not (tmp_path / "jobs" / job_id / "old.mp4").exists()
 
 
 def test_jobs_run_in_order(client):
@@ -62,11 +64,16 @@ def test_missing_program_marks_failed_and_worker_survives(tmp_path, monkeypatch)
 
 
 def test_translator_does_not_get_the_key(tmp_path, monkeypatch):
-    # A "translator" that fails if the key is in its environment.
+    # A "translator" that writes down whether it can see the key.
     monkeypatch.setenv("TRANSLATOR_API_KEY", KEY)
-    check = [sys.executable, "-c", "import os, sys; sys.exit('TRANSLATOR_API_KEY' in os.environ)"]
+    seen = tmp_path / "seen"
+    check = [
+        sys.executable, "-c",
+        f"import os; open({str(seen)!r}, 'w').write(str('TRANSLATOR_API_KEY' in os.environ))",
+    ]
     with TestClient(create_app(KEY, "de,it", check, tmp_path)) as c:
-        assert wait_until_finished(c, submit(c)) == "done"
+        wait_until_finished(c, submit(c))
+    assert seen.read_text() == "False"
 
 
 def test_empty_command_refuses_to_start(tmp_path):

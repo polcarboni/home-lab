@@ -20,8 +20,17 @@ def test_ok_writes_output_and_job_json(tmp_path):
     r = run(tmp_path, "ok", "--url", URL, "--targets", "de", "--end", "30")
     assert r.returncode == 0
     folder = tmp_path / "videos" / "dQw4w9WgXcQ"
-    assert json.loads((folder / "job.json").read_text()) == {"outputs": ["de.mp4"]}
-    assert (folder / "de.mp4").exists()
+    assert json.loads((folder / "job.json").read_text())["outputs"] == ["output.mkv"]
+    assert (folder / "output.mkv").exists()
+
+
+def test_mp4_with_name_writes_video_and_subtitles(tmp_path):
+    r = run(tmp_path, "ok", "--url", URL, "--targets", "de", "--output-name", "video", "--format", "mp4")
+    assert r.returncode == 0
+    folder = tmp_path / "videos" / "dQw4w9WgXcQ"
+    names = ["video.mp4", "video.en.vtt", "video.de.vtt"]
+    assert json.loads((folder / "job.json").read_text())["outputs"] == names
+    assert all((folder / n).exists() for n in names)
 
 
 def test_fail_exits_1_and_writes_nothing(tmp_path):

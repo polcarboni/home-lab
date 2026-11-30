@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from helpers import (
-    FAKE, KEY, cancel, hang_with_pid, is_gone, job, post_job, read_pid, submit,
+    AUTH, FAKE, KEY, cancel, hang_with_pid, is_gone, job, post_job, read_pid, submit,
     wait_until_finished, wait_until_running,
 )
 
@@ -29,6 +29,14 @@ def test_queued_job_is_replaced(busy):
     new = submit(busy, "anna")
     assert job(busy, old)["status"] == "cancelled"
     assert job(busy, new)["status"] == "queued"
+
+
+def test_replaced_job_keeps_its_place(busy):
+    first = submit(busy, "anna")
+    submit(busy, "bruno")
+    again = submit(busy, "anna")  # anna changes her mind
+    assert job(busy, again)["position"] == 1  # still ahead of bruno
+    assert job(busy, first)["status"] == "cancelled"
 
 
 def test_running_job_blocks_a_new_one(busy):
@@ -95,7 +103,7 @@ def test_cancel_running_job_stops_translator_and_next_starts(tmp_path):
         assert job(c, first)["status"] == "cancelled"  # not "failed"
 
 
-def test_cancel_finished_job_changes_nothing(tmp_path, monkeypatch):
+def test_delete_finished_job_forgets_it(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("FAKE_SECONDS", "0")
     with TestClient(create_app(KEY, "de,it", FAKE, tmp_path)) as c:
@@ -103,7 +111,16 @@ def test_cancel_finished_job_changes_nothing(tmp_path, monkeypatch):
         assert wait_until_finished(c, job_id) == "done"
         r = cancel(c, job_id)
         assert r.status_code == 200
-        assert r.json()["status"] == "done"
+        assert r.json() == {"id": job_id, "status": "deleted"}
+        assert c.get(f"/v1/jobs/{job_id}", headers=AUTH).status_code == 404
+        assert not (tmp_path / "jobs" / job_id).exists()
+
+
+def test_cancelled_job_can_then_be_deleted(busy):
+    job_id = submit(busy, "anna")
+    assert cancel(busy, job_id).json()["status"] == "cancelled"
+    assert cancel(busy, job_id).json()["status"] == "deleted"
+    assert cancel(busy, job_id).status_code == 404
 
 
 def test_cancel_unknown_job_is_404(busy):

@@ -21,7 +21,7 @@ def test_new_job_is_queued(client):
     # and it can be read back
     r = client.get(f"/v1/jobs/{body['id']}", headers=AUTH)
     assert r.status_code == 200
-    assert r.json() == {"id": body["id"], "status": "queued"}
+    assert r.json() == {"id": body["id"], "status": "queued", "position": 1}
 
 
 def test_ids_are_different(client):

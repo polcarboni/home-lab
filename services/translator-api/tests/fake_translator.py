@@ -10,9 +10,13 @@ Behaviour, chosen by environment variables (set by the tests):
     FAKE_MODE     ok (default) | fail | hang
     FAKE_SECONDS  how long "ok" and "fail" take, default 0.1
     FAKE_DATA_DIR where videos/<id>/ is written, default ./data
+    FAKE_OUTPUTS  JSON list written as job.json "outputs" instead of the real
+                  names (to test bad output lists); "none" = write no job.json
 
-Other flags (--end 30 --fast-cut ...) are accepted and ignored: the real
-flags are checked against the translator repo before step 5.
+Like the real translator: --output-name sets the file name (default: here
+"output", the real one uses the video title), --format mkv | mp4. With mp4,
+subtitles are separate <name>.<lang>.vtt files (source "en" first).
+Other flags (--end 30 --fast-cut --single-audio) are accepted and ignored.
 """
 
 import argparse
@@ -28,6 +32,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", required=True)
     parser.add_argument("--targets", required=True)
+    parser.add_argument("--output-name", default="output")
+    parser.add_argument("--format", choices=["mkv", "mp4"], default="mkv")
     args, _ignored = parser.parse_known_args()
 
     video_ids = parse_qs(urlparse(args.url).query).get("v", [])
@@ -52,9 +58,22 @@ def main() -> int:
 
     out = Path(os.environ.get("FAKE_DATA_DIR", "data")) / "videos" / video_id
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{lang}.mp4").write_bytes(b"fake video")
+    name = args.output_name
+    (out / "source.mp4").write_bytes(b"fake source")  # work file, never handed out
+    (out / f"{name}.{args.format}").write_bytes(b"fake video")
+    outputs = [f"{name}.{args.format}"]
+    if args.format == "mp4":
+        for sub_lang in ("en", lang):
+            (out / f"{name}.{sub_lang}.vtt").write_text("WEBVTT\n")
+            outputs.append(f"{name}.{sub_lang}.vtt")
+
+    fake_outputs = os.environ.get("FAKE_OUTPUTS")
+    if fake_outputs == "none":
+        return 0
+    if fake_outputs:
+        outputs = json.loads(fake_outputs)
     # job.json lists the files the API may hand out (ADR 0013 "Output").
-    (out / "job.json").write_text(json.dumps({"outputs": [f"{lang}.mp4"]}))
+    (out / "job.json").write_text(json.dumps({"source_lang": "en", "outputs": outputs}))
     return 0
 
 
