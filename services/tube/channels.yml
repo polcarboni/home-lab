@@ -1,19 +1,57 @@
+# Each channel: name (button text), id (UC...), and optionally lang: the
+# language YouTube is asked in for the titles (default English). Set it when a
+# channel gives its videos English titles besides the original ones.
+# Optional scan: N keeps only the N newest videos (default: all of them).
 channels:
   - name: tagesschau
     id: UC5NOEUbkLheQcaaRldYW5GA
+    lang: de
+    scan: 300            # news: only the newest
   - name: Simon Josef Eckert
     id: UCsjjizOogLCci6pg47FD6hw
+    lang: de
   - name: scobel
     id: UC-P6L5Dn48pc6pjFqC73TZg  # handle @scobel; verify, Scobel also announced @gertscobelyoutube
+    lang: de
   - name: Simplicissimus
     id: UCKGMHVipEvuZudhHD05FOYA
+    lang: de
   - name: Easy German
     id: UCbxb2fqe9oNgglAoYqsYOtQ
   - name: CMU Database Group
     id: UCHnBsf2rH-K7pn09rb3qvkA
   - name: Pilzschaf
     id: UCLj0IBAXGs1hF6ohxERqQEw
+    lang: de
   - name: Chris Greer
     id: UCHN1aYRP473xX6Z13H_mxMQ
   - name: Tom Wechsler
     id: UCTNeHOi-dFeMLPkrYA9VbHw
+    lang: de
+  - name: WesaChannel
+    id: UCaM-zH6ji5kWncFMaBBc7Yg
+    lang: it
+  - name: LiberiOltre
+    id: UCrdEJmK5bgFte04-UF7o29Q
+    lang: it
+  - name: Parabellum
+    id: UCa2C45YKJGkXr9jQV2TYAkA  # @ParabellumStoria
+    lang: it
+  - name: Joe Hudson
+    id: UCK3IN-E6f2bXdNFNOp7esOA  # @ArtofAccomplishment
+  - name: Salvatore Sanfilippo
+    id: UCDDG9vOcmgwlslJJpCWjqOg
+    lang: it
+  - name: HealthyGamerGG
+    id: UClHVl2N3jPEbkNJVx-ItQIQ
+  - name: ExpertlyGerman
+    id: UCGyOkcUw1b3B_hb5G2klsTg
+  - name: Kurzgesagt
+    id: UCwRH985XgMYXQ6NxXDo8npw  # "Dinge Erklärt – Kurzgesagt"
+    lang: de
+  - name: SRF News
+    id: UCqdXpIZSamBceDmH8uOoTHA
+    lang: de
+    scan: 300            # news: only the newest
+  - name: Boho Beautiful Yoga
+    id: UCWN2FPlvg9r-LnUyepH9IaQ  # @bohobeautiful
