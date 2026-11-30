@@ -22,7 +22,7 @@ import threading
 import time
 from collections import deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -242,7 +242,8 @@ def create_app(
         url = f"https://www.youtube.com/watch?v={video_id}"
         args = [*command, "--url", url, "--targets", target, *FIXED_ARGS]
         with open_log() as log:
-            stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            # Local time, like the translator's own log lines (the container gets /etc/localtime)
+            stamp = datetime.now().astimezone().isoformat(timespec="seconds")
             log.write(f"--- {stamp} job {job_id} start: {video_id} {target}\n".encode())
             log.flush()
             try:
