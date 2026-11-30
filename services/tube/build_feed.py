@@ -6,7 +6,11 @@ tube.css, tube.js) is fixed and reads that file.
 
 - Videos shorter than --min-minutes (default 5) are dropped, which removes Shorts.
 - No API key: yt-dlp lists each channel's uploads playlist (flat mode, nothing
-  is downloaded); the RSS feed adds the publish dates.
+  is downloaded); the RSS feed adds the publish dates and the original titles
+  of the newest videos.
+- Titles: yt-dlp asks YouTube in English by default, so a channel that also
+  gives its videos English titles shows those. An optional `lang:` per channel
+  in channels.yml (e.g. `it`, `de`) asks in that language instead.
 
 Usage (from services/tube/):
     python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -47,7 +51,11 @@ def load_channels(path: Path) -> list[dict]:
             continue
         if not (cid.startswith("UC") and len(cid) == 24):
             print(f"Warning: '{name}' has an unusual channel id: {cid}", file=sys.stderr)
-        channels.append({"name": name, "id": cid})
+        channel = {"name": name, "id": cid}
+        lang = str(entry.get("lang", "")).strip()
+        if lang:
+            channel["lang"] = lang       # titles in this language (see top)
+        channels.append(channel)
     return channels
 
 
@@ -65,6 +73,8 @@ def fetch_uploads(channel: dict, scan: int) -> list[dict]:
         "quiet": True,
         "no_warnings": True,
     }
+    if channel.get("lang"):
+        opts["extractor_args"] = {"youtube": {"lang": [channel["lang"]]}}
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -85,8 +95,9 @@ def fetch_uploads(channel: dict, scan: int) -> list[dict]:
     return videos
 
 
-def fetch_feed_dates(channel: dict) -> dict[str, str]:
-    """Publish dates of the 15 newest videos from the RSS feed (best effort)."""
+def fetch_feed(channel: dict) -> dict[str, dict]:
+    """Publish date and original title of the 15 newest videos from the RSS
+    feed (best effort). The feed is not translated, unlike yt-dlp's titles."""
     req = urllib.request.Request(FEED_URL.format(channel["id"]),
                                  headers={"User-Agent": "Mozilla/5.0"})
     try:
@@ -94,12 +105,15 @@ def fetch_feed_dates(channel: dict) -> dict[str, str]:
             root = ET.fromstring(resp.read())
     except Exception:
         return {}
-    dates = {}
+    feed = {}
     for entry in root.findall("a:entry", NS):
         vid = entry.findtext("yt:videoId", namespaces=NS)
         if vid:
-            dates[vid] = entry.findtext("a:published", default="", namespaces=NS)
-    return dates
+            feed[vid] = {
+                "published": entry.findtext("a:published", default="", namespaces=NS),
+                "title": entry.findtext("a:title", default="", namespaces=NS),
+            }
+    return feed
 
 
 def build_channel(channel: dict, scan: int, min_seconds: int,
@@ -112,14 +126,16 @@ def build_channel(channel: dict, scan: int, min_seconds: int,
         print(f"{channel['name']}: listing failed, kept {len(old)} from the last run",
               file=sys.stderr)
         return {**channel, "videos": old, "failed": True}
-    dates = fetch_feed_dates(channel) if videos else {}
+    feed = fetch_feed(channel) if videos else {}
     kept = []
     for v in videos:
         # Drop Shorts / short clips. Live and upcoming streams have no
         # duration yet, so they are skipped as well.
         if v["duration"] is None or v["duration"] < min_seconds:
             continue
-        v["published"] = dates.get(v["id"], "")
+        f = feed.get(v["id"], {})
+        v["published"] = f.get("published", "")
+        v["title"] = f.get("title") or v["title"]   # original language if known
         kept.append(v)
     print(f"{channel['name']}: scanned {len(videos)}, kept {len(kept)}")
     return {**channel, "videos": kept}

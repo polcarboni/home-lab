@@ -6,7 +6,7 @@ no recommendations, no Shorts, no search. Live at `https://polcarboni.dev/tube/`
 
 | File | What |
 |---|---|
-| `channels.yml` | The channel list (public). Add a channel: name + its `UC…` id |
+| `channels.yml` | The channel list (public). Add a channel: name + its `UC…` id, optionally `lang:` (e.g. `it`) so titles come in that language instead of English |
 | `build_feed.py` | Lists each channel's uploads with `yt-dlp` (nothing downloaded), drops videos under 5 min, writes `videos.json`. A failed channel keeps its last good videos |
 | `web/` | The page: `index.html`, `tube.css`, `tube.js` (reads `videos.json`). Uses the website's stylesheet and theme scripts |
 | `requirements.txt` | Python packages for the laptop (pinned `yt-dlp`) |
