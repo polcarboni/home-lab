@@ -356,7 +356,8 @@
       notify: Restart translate-web
       ignore_errors: "{{ ansible_check_mode }}"   # requirements.txt not copied yet in a first dry run
 
-    # The page last: it may need the newest script.
+    # The page last: it may need the newest style and script. Bump their ?v=N in
+    # index.html when they change (Cloudflare caches .css and .js).
     - name: Page files
       ansible.builtin.copy:
         src: "{{ translate_src }}/web/{{ item }}"
@@ -364,7 +365,7 @@
         owner: root
         group: root
         mode: "0644"
-      loop: [translate.js, index.html]
+      loop: [translate.css, translate.js, index.html]
 
     - name: Service
       ansible.builtin.template:
