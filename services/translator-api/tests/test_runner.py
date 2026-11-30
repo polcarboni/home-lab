@@ -1,20 +1,17 @@
 """The runner (steps 3c, 3d): jobs run one at a time with the fake translator."""
 
-import os
 import stat
 import sys
 import time
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers import (
+    AUTH, FAKE, KEY, VIDEO, fakes_alive, hang_with_pid, is_gone, job, post_job,
+    read_pid, submit, wait_until_finished, wait_until_running,
+)
 
 from app.main import create_app
-
-KEY = "k" * 32
-AUTH = {"Authorization": f"Bearer {KEY}"}
-VIDEO = "dQw4w9WgXcQ"
-FAKE = [sys.executable, str(Path(__file__).parent / "fake_translator.py")]
 
 
 @pytest.fixture
@@ -25,34 +22,6 @@ def client(tmp_path, monkeypatch):
     # `with`: starts the app's lifespan, which starts the worker thread
     with TestClient(create_app(KEY, "de,it", FAKE, tmp_path)) as c:
         yield c
-
-
-def submit(client) -> str:
-    r = client.post("/v1/jobs", json={"video_id": VIDEO, "target": "de"}, headers=AUTH)
-    assert r.status_code == 202
-    return r.json()["id"]
-
-
-def job(client, job_id) -> dict:
-    return client.get(f"/v1/jobs/{job_id}", headers=AUTH).json()
-
-
-def wait_until_running(client, job_id, seconds=10) -> None:
-    end = time.monotonic() + seconds
-    while job(client, job_id)["status"] != "running":
-        assert time.monotonic() < end, "job never started"
-        time.sleep(0.05)
-
-
-def wait_until_finished(client, job_id, seconds=10) -> str:
-    # The job runs in the background: ask until it's done or failed.
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        current = client.get(f"/v1/jobs/{job_id}", headers=AUTH).json()["status"]
-        if current in ("done", "failed"):
-            return current
-        time.sleep(0.05)
-    raise AssertionError(f"job still {current} after {seconds} s")
 
 
 def test_job_runs_to_done(client, tmp_path):
@@ -115,25 +84,13 @@ def test_full_queue_is_busy(tmp_path, monkeypatch):
         wait_until_running(c, submit(c))
         submit(c)  # waiting 1
         submit(c)  # waiting 2
-        r = c.post("/v1/jobs", json={"video_id": VIDEO, "target": "de"}, headers=AUTH)
+        r = post_job(c)
         assert r.status_code == 429
         assert r.json() == {"detail": "busy"}
     # leaving `with` stops the server: the hanging translator is stopped and
     # the 2 waiting jobs must not start afterwards
     time.sleep(0.5)
     assert fakes_alive(tmp_path) == 0
-
-
-def fakes_alive(tmp_path) -> int:
-    # fake translators still running for this test (their FAKE_DATA_DIR is tmp_path)
-    count = 0
-    for env_file in Path("/proc").glob("[0-9]*/environ"):
-        try:
-            if f"FAKE_DATA_DIR={tmp_path}\0".encode() in env_file.read_bytes():
-                count += 1
-        except OSError:
-            pass  # process ended or not ours
-    return count
 
 
 def test_slow_job_times_out(tmp_path, monkeypatch):
@@ -160,24 +117,11 @@ def test_translator_output_goes_to_private_log(client, tmp_path, monkeypatch):
 
 def test_shutdown_stops_the_translator(tmp_path):
     pidfile = tmp_path / "pid"
-    # A "translator" that writes its process id, then hangs.
-    hang = ["sh", "-c", f"echo $$ > {pidfile}; exec sleep 60"]
-    with TestClient(create_app(KEY, "de,it", hang, tmp_path)) as c:
+    with TestClient(create_app(KEY, "de,it", hang_with_pid(pidfile), tmp_path)) as c:
         wait_until_running(c, submit(c))
-        end = time.monotonic() + 5
-        while not pidfile.exists() or not pidfile.read_text().strip():
-            assert time.monotonic() < end
-            time.sleep(0.05)
-        pid = int(pidfile.read_text())
+        pid = read_pid(pidfile)
     # server stopped: the process must be gone
-    end = time.monotonic() + 5
-    while True:
-        try:
-            os.kill(pid, 0)  # signal 0: only checks that the process exists
-        except ProcessLookupError:
-            break
-        assert time.monotonic() < end, "translator still running after shutdown"
-        time.sleep(0.05)
+    assert is_gone(pid), "translator still running after shutdown"
 
 
 def test_bad_limits_refuse_to_start(tmp_path):

@@ -1,20 +1,21 @@
 """Translator API on the Jetson (ADR 0013).
 
-Step 3d: health check + job requests + a runner that executes one job at a time,
+Step 3e: health check + job requests + a runner that executes one job at a time,
 with a waiting limit (429 busy), a timeout, short error codes and a private log.
+Jobs can be cancelled; each visitor (client tag) has at most one active job.
 Everything is protected by the API key.
 Start: uvicorn app.main:create_app --factory --host <tailscale-ip> --port 8000
 """
 
 import hmac
 import os
-import queue
 import secrets
 import shlex
 import shutil
 import signal
 import subprocess
 import threading
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,6 +37,9 @@ class JobRequest(BaseModel):
     # A YouTube video ID: exactly 11 letters, digits, - or _
     video_id: str = Field(pattern=r"^[A-Za-z0-9_-]{11}$")
     target: str
+    # Random tag for the visitor, made by the Pi (e.g. a hash of the session).
+    # Never a name or an IP: the Jetson keeps no visitor data.
+    client: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def create_app(
@@ -94,16 +98,23 @@ def create_app(
     jobs: dict[str, dict] = {}
     # The worker thread writes `jobs` while request threads read it: always hold the lock.
     lock = threading.Lock()
-    # Job ids waiting to run, oldest first. Queue does its own locking.
-    # maxsize counts waiting jobs only: the running one has already been taken out.
-    pending: queue.Queue[str] = queue.Queue(maxsize=max_waiting)
-    # The translator process of the running job (None when idle), for shutdown.
-    running: dict[str, subprocess.Popen | None] = {"proc": None}
+    # Job ids waiting to run, oldest first. A deque, not queue.Queue: a cancelled
+    # job is taken out of the middle and frees its place at once.
+    # Only touched while holding the lock. The running job is not in it.
+    waiting: deque[str] = deque()
+    # Wakes the worker when a job is added or on shutdown. Uses the same lock.
+    wake = threading.Condition(lock)
+    # The running job and its translator process (None when idle).
+    running: dict = {"job": None, "proc": None}
+    # client tag → that visitor's latest job id: one active job per visitor.
+    by_client: dict[str, str] = {}
     # Set on shutdown: the worker starts nothing new after that.
     stopping = threading.Event()
 
     def finish(job_id: str, new_status: str, error: str | None = None) -> None:
         with lock:
+            if jobs[job_id]["status"] == "cancelled":
+                return  # cancelled while running: keep that, not "failed"
             jobs[job_id]["status"] = new_status
             if error:
                 jobs[job_id]["error"] = error
@@ -121,11 +132,24 @@ def create_app(
         except ProcessLookupError:
             pass  # already gone
 
+    def cancel_locked(job_id: str) -> None:
+        """Cancel a queued or running job; finished jobs stay as they are.
+        The caller holds the lock."""
+        job = jobs[job_id]
+        if job["status"] == "queued":
+            waiting.remove(job_id)  # its place is free at once
+        elif job["status"] == "running":
+            # No process yet (just being started): run_job sees "cancelled" and stops it.
+            if running["proc"] is not None:
+                stop(running["proc"])
+        else:
+            return
+        job["status"] = "cancelled"
+
     def run_job(job_id: str) -> None:
         with lock:
             video_id = jobs[job_id]["video_id"]
             target = jobs[job_id]["target"]
-            jobs[job_id]["status"] = "running"
 
         # The folder is per video, not per job: remove what an earlier job left,
         # so this job's result can't be mixed with old files.
@@ -156,8 +180,8 @@ def create_app(
                 return
             with lock:
                 running["proc"] = proc
-                # Shutdown began while we were starting it: stop it at once.
-                if stopping.is_set():
+                # Shutdown or cancel came while we were starting it: stop it at once.
+                if stopping.is_set() or jobs[job_id]["status"] == "cancelled":
                     stop(proc)
             try:
                 code: int | None = proc.wait(timeout=timeout)
@@ -180,14 +204,23 @@ def create_app(
     def worker() -> None:
         # Runs forever, one job at a time: the Jetson has one GPU.
         while True:
-            job_id = pending.get()  # waits here until a job arrives
-            if stopping.is_set():
-                return  # server is stopping: leave the rest (in memory, lost anyway)
+            with wake:
+                # Sleep (no CPU) until a job is added or the server stops.
+                while not waiting and not stopping.is_set():
+                    wake.wait()
+                if stopping.is_set():
+                    return  # server is stopping: leave the rest (in memory, lost anyway)
+                job_id = waiting.popleft()
+                jobs[job_id]["status"] = "running"
+                running["job"] = job_id
             try:
                 run_job(job_id)
             except Exception:
                 # Unexpected (e.g. disk full): mark the job failed, keep the worker alive
                 finish(job_id, "failed", "internal_error")
+            finally:
+                with lock:
+                    running["job"] = None
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -198,9 +231,10 @@ def create_app(
         # Server stopping: don't leave a translator running on the GPU.
         # Flag and process are read together under the lock, so a translator
         # started at the same moment is stopped either here or by the worker.
-        with lock:
+        with wake:
             stopping.set()
             proc = running["proc"]
+            wake.notify_all()  # wake the worker if it is waiting for jobs
         if proc is not None:
             stop(proc)
 
@@ -239,14 +273,23 @@ def create_app(
             )
         # Random, unguessable id (not a counter): one visitor can't read another's job.
         job_id = secrets.token_urlsafe(16)
-        with lock:
+        # All checks and changes in one locked step: no other request can slip in between.
+        with wake:
+            prev_id = by_client.get(req.client)
+            prev = jobs[prev_id]["status"] if prev_id else None
+            if prev == "running":
+                # The visitor's translation is already running: keep it, refuse the new one.
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="already running")
+            # A queued job of the same visitor is replaced, so its place counts as free.
+            replacing = prev == "queued"
+            if len(waiting) - replacing >= max_waiting:
+                raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="busy")
+            if replacing:
+                cancel_locked(prev_id)
             jobs[job_id] = {"video_id": req.video_id, "target": req.target, "status": "queued"}
-        try:
-            pending.put_nowait(job_id)  # never waits: full → refuse at once
-        except queue.Full:
-            with lock:
-                del jobs[job_id]
-            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="busy")
+            waiting.append(job_id)
+            by_client[req.client] = job_id
+            wake.notify()  # wake the worker
         return {"id": job_id, "status": "queued"}
 
     @app.get("/v1/jobs/{job_id}")
@@ -259,5 +302,16 @@ def create_app(
         if "error" in job:
             answer["error"] = job["error"]  # a short code only, never the log
         return answer
+
+    @app.delete("/v1/jobs/{job_id}")
+    def cancel_job(job_id: str) -> dict:
+        # Queued → taken out of the line; running → translator stopped.
+        # Already finished → nothing to do, the answer shows its status.
+        with lock:
+            if job_id not in jobs:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no such job")
+            cancel_locked(job_id)
+            current = jobs[job_id]["status"]
+        return {"id": job_id, "status": current}
 
     return app
