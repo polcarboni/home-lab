@@ -46,7 +46,8 @@ next; level 1 waits for the domain._
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Live view agents | Pi, Jetson | `9101` | The Pi's live view only | [Live view runbook](docs/runbooks/live-view.md) |
 | SSH | Pi, Jetson | `ssh raspberrypi`, `ssh nvidia-jetson-orin-nx` | Users with an account (level 3) | [SSH runbook](docs/runbooks/ssh-access.md) |
-| _Planned:_ video translation | Pi (web), Jetson (API, `8000`) | `https://` on the Pi | VPN users (level 2) | [Plan](docs/plans/pi-gateway-and-translation-service.md) |
+| Translator API: runs the video translator, one job at a time | Jetson | Tailscale address `:8000` (container, key required) | The Pi; owner's devices with the key | [Translator API runbook](docs/runbooks/translator-api.md) |
+| _Planned:_ video translation page | Pi (web) | `https://` on the Pi | VPN users (level 2) | [Plan](docs/plans/pi-gateway-and-translation-service.md) |
 
 Everything above is reachable only through Tailscale: the host firewalls accept
 these ports on `tailscale0` only, and the Tailscale policy decides who may
@@ -112,7 +113,7 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
 | [0010](docs/adr/0010-automatic-updates.md) | Automatic Debian / Ubuntu updates, other sources by hand |
 | [0011](docs/adr/0011-public-website-cloudflare-tunnel.md) | Public website on the Pi through a Cloudflare Tunnel |
 | [0012](docs/adr/0012-public-tube-page.md) | Public pol-tube page at polcarboni.dev/tube/ |
-| [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson (Proposed) |
+| [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).

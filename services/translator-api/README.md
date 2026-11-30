@@ -3,8 +3,9 @@
 Small HTTP service on the Jetson that lets the Pi's website use the video
 translator (a separate project). Design: [ADR 0013](../../docs/adr/0013-translator-api.md).
 
-**Status:** step 4 of the build: jobs run (one at a time), results can be
-downloaded. Tested with a fake translator; not yet on the Jetson.
+**Status:** running on the Jetson since 2026-11-30, deployed with Ansible
+(`ansible/translator-api.yml`). Deploy, checks, key changes, translator
+updates and rollback: [runbook](../../docs/runbooks/translator-api.md).
 
 All calls need `Authorization: Bearer <key>`, otherwise `401 not allowed`.
 
@@ -19,7 +20,7 @@ All calls need `Authorization: Bearer <key>`, otherwise `401 not allowed`.
 | `DELETE /v1/jobs/<id>` | queued or running → `cancelled`; finished → files and job `deleted` |
 
 Same visitor (`client`) asks again: a **queued** job is replaced, a **running**
-one is kept and the new request gets `409`. Error codes: `timeout` (15 min),
+one is kept and the new request gets `409`. Error codes: `timeout`,
 `translator_error`, `start_error`, `no_output`, `internal_error`.
 
 Every job runs with `--end 30 --fast-cut --single-audio --format mp4 --output-name video`:
@@ -35,7 +36,7 @@ the files are `video.mp4` and `video.<lang>.vtt`. Finished jobs not collected
 | `TRANSLATOR_CMD` | the translator program, e.g. `python -m app.main` |
 | `TRANSLATOR_DATA_DIR` | data folder: `videos/` (translator), `jobs/` (results), `logs/` (private log) |
 | `TRANSLATOR_MAX_WAITING` | jobs that may wait, default 15 |
-| `TRANSLATOR_TIMEOUT_SECONDS` | default 900 (15 min) |
+| `TRANSLATOR_TIMEOUT_SECONDS` | default 900 (15 min); 300 on the Jetson (Ansible) |
 | `TRANSLATOR_KEEP_SECONDS` | default 3600 (1 h) |
 
 The service refuses to start if a required setting is missing.
