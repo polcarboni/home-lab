@@ -8,6 +8,7 @@ The page talks ONLY to this service; it never knows the Jetson.
                                                ?download=1 → saved as a file
                                                &subtitles=1 → the video with subtitles inside
   GET    /translate/api/video?url=<link>       title and channel (for the preview card)
+  GET    /translate/api/languages              the target languages offered now
 Each browser gets a random visitor cookie; a visitor only ever sees their own jobs.
 Errors are short codes; the page turns them into text.
 
@@ -118,6 +119,10 @@ def create_app(
                 {"lang": n.split(".")[-2], "url": f"{base}/{n}"} for n in files if n.endswith(".vtt")
             ]
         return answer
+
+    @app.get(f"{API}/languages")
+    def offered_languages() -> dict:
+        return {"languages": sorted(allowed)}
 
     @app.get(f"{API}/video")
     def video(url: str = Query(max_length=300)) -> dict:

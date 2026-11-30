@@ -114,3 +114,7 @@ def test_missing_jetson_settings_refuse_to_start(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         create_app("de", results_dir=tmp_path)
 
+
+
+def test_languages_offered(app):
+    assert browser(app).get("/translate/api/languages").json() == {"languages": ["de", "it"]}
