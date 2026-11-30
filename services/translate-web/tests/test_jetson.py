@@ -149,3 +149,18 @@ def test_key_goes_only_to_the_jetson(tmp_path):
     with start(tmp_path, fake) as anna:
         answer = wait_for(anna, add(anna))
         assert KEY not in str(answer)
+
+
+def test_download_saves_with_a_readable_name(tmp_path):
+    with start(tmp_path, FakeJetson()) as anna:
+        answer = wait_for(anna, add(anna))
+        r = anna.get(answer["video"], params={"download": 1})
+        assert r.status_code == 200 and r.content == b"content of video.mp4"
+        assert r.headers["content-disposition"] == 'attachment; filename="jNQXAC9IVRw-de.mp4"'
+        sub = anna.get(answer["subtitles"][1]["url"], params={"download": 1})
+        assert sub.headers["content-disposition"] == 'attachment; filename="jNQXAC9IVRw-de.de.vtt"'
+        # playing (no ?download) stays inline
+        assert "content-disposition" not in anna.get(answer["video"]).headers
+        # and only for the owner
+        bruno = TestClient(anna.app, base_url="https://testserver")
+        assert bruno.get(answer["video"], params={"download": 1}).status_code == 404

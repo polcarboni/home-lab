@@ -4,7 +4,8 @@ The page talks ONLY to this service; it never knows the Jetson.
   POST   /translate/api/jobs                   {"url": "<YouTube link>", "target": "de"} → a job
   GET    /translate/api/jobs/<id>              status: position / seconds / error / the result
   DELETE /translate/api/jobs/<id>              cancel it (or delete its result)
-  GET    /translate/api/jobs/<id>/files/<name> the video or subtitles (owner only)
+  GET    /translate/api/jobs/<id>/files/<name> the video or subtitles (owner only);
+                                               ?download=1 → saved as a file
   GET    /translate/api/video?url=<link>       title and channel (for the preview card)
 Each browser gets a random visitor cookie; a visitor only ever sees their own jobs.
 Errors are short codes; the page turns them into text.
@@ -174,16 +175,26 @@ def create_app(
 
     @app.get(f"{API}/jobs/{{job_id}}/files/{{name}}")
     def get_file(
-        job_id: str, name: str, translate_visitor: str | None = Cookie(default=None)
+        job_id: str,
+        name: str,
+        download: bool = False,
+        translate_visitor: str | None = Cookie(default=None),
     ) -> FileResponse:
         # Only the owner, only names of this job's result
-        if name not in line.files_of(job_id, translate_visitor or ""):
+        result = line.result(job_id, translate_visitor or "")
+        if result is None or name not in result["files"]:
             refuse(status.HTTP_404_NOT_FOUND, "not_found")
         path = results.path(job_id, name)
         if path is None:
             refuse(status.HTTP_404_NOT_FOUND, "not_found")
         media = "video/mp4" if name.endswith(".mp4") else "text/vtt"
+        headers = {"Cache-Control": "private, no-store"}
+        if download:
+            # ?download=1: "save as" with a readable name, e.g. jNQXAC9IVRw-de.mp4
+            # (built from the checked id and language only)
+            saved = f"{result['video_id']}-{result['target']}{name.removeprefix('video')}"
+            headers["Content-Disposition"] = f'attachment; filename="{saved}"'
         # FileResponse answers Range requests: the player can jump in the video.
-        return FileResponse(path, media_type=media, headers={"Cache-Control": "private, no-store"})
+        return FileResponse(path, media_type=media, headers=headers)
 
     return app

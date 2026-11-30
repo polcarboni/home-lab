@@ -106,13 +106,13 @@ class Line:
                 answer["expires_in"] = max(0, int(job.finished_at + self.keep - time.monotonic()))
             return answer
 
-    def files_of(self, job_id: str, visitor: str) -> list[str]:
-        """The visitor's finished files of this job ([] if none or not theirs)."""
+    def result(self, job_id: str, visitor: str) -> dict | None:
+        """The visitor's finished result: {files, video_id, target}; None if none or not theirs."""
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None or job.visitor != visitor or job.status != "done":
-                return []
-            return list(job.files)
+                return None
+            return {"files": list(job.files), "video_id": job.video_id, "target": job.target}
 
     def cancel(self, job_id: str, visitor: str) -> str | None:
         """Queued/running → "cancelled"; finished → "deleted" (files too).
