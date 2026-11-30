@@ -1,9 +1,9 @@
-# translator-api on the Jetson (ADR 0013). Start by hand (step 5):
-#   docker compose up --build
+# translator-api on the Jetson (ADR 0013). Deployed by ansible/translator-api.yml
+# to /opt/translator-api. By hand (testing): docker compose up --build
 # Needs: the image youtube-translator:stable (translator repo: scripts/release.sh),
-# and two files next to this one, made from the examples (never in git):
-#   .env     paths on this host          (from .env.example)
-#   api.env  key, languages, address     (from api.env.example, chmod 600)
+# and two files next to this one (never in git; Ansible writes them):
+#   .env     paths on this host          (example: .env.example)
+#   api.env  key, languages, address     (example: api.env.example, mode 600)
 services:
   translator-api:
     build:
@@ -32,4 +32,4 @@ services:
       - ${TRANSLATOR_REPO}/data/models:/data/models:ro
       - ${TRANSLATOR_REPO}/config:/config:ro
       - /etc/localtime:/etc/localtime:ro
-    restart: "no"                      # step 5: started by hand; step 6 (Ansible) changes this
+    restart: unless-stopped            # back after a reboot or a crash; `docker compose stop` keeps it stopped
