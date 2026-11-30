@@ -5,6 +5,7 @@ For each job (decision D7):
   2. GET its status every few seconds            (cancelled here? cancel there too)
   3. done → download the listed files into the Pi's results folder
   4. DELETE it on the Jetson                     (the Jetson keeps nothing, D6)
+     (cancelled here → one DELETE there, which stops the translator)
   5. finish the job in the line: done / failed + a short error code
 Only this module knows the Jetson. Making it "pull" later would only change this file.
 """
@@ -68,12 +69,16 @@ class Jetson:
             line.finish(job.id, "failed", "not_available")
             return
         if remote is None:  # cancelled or stopping while waiting for the Jetson
+            logger.info("job %s: cancelled before the Jetson took it", job.id)
             return
+        logger.info("job %s: sent to the Jetson (its job %s)", job.id, remote)
 
         last_answer = time.monotonic()
         while True:
             if job.cancel_requested or stop.is_set():
-                self._forget(remote)  # cancel there (running → cancelled), then delete
+                logger.info("job %s: cancelled, cancelling it on the Jetson", job.id)
+                # One DELETE: the Jetson stops the translator; it forgets the cancelled
+                # job by itself later. (A second DELETE right away raced its worker.)
                 self._forget(remote)
                 return
             try:
@@ -85,15 +90,18 @@ class Jetson:
                     return
                 state = None
             if state and state["status"] == "done":
+                logger.info("job %s: done on the Jetson, downloading %s", job.id, state.get("files"))
                 files = self._download(remote, state.get("files", []), job.id, results)
                 self._forget(remote)
                 if files is None:
                     results.delete(job.id)
                     line.finish(job.id, "failed", "failed")
                 else:
+                    logger.info("job %s: ready on the Pi", job.id)
                     line.finish(job.id, "done", files=files)
                 return
             if state and state["status"] in ("failed", "cancelled"):
+                logger.warning("job %s: Jetson says %s (%s)", job.id, state["status"], state.get("error"))
                 self._forget(remote)
                 line.finish(job.id, "failed", ERRORS.get(state.get("error"), "failed"))
                 return
@@ -117,6 +125,8 @@ class Jetson:
             if r.status_code == 202:
                 return r.json()["id"]
             if r.status_code in (409, 429):  # still busy with an older job: wait
+                logger.info("job %s: Jetson busy (%s %s), trying again in %g s",
+                            job.id, r.status_code, r.json().get("detail"), self.retry)
                 stop.wait(self.retry)
                 continue
             logger.warning("Jetson refused the job: %s %s", r.status_code, r.text[:200])

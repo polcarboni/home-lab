@@ -106,6 +106,9 @@ def test_cancel_while_running_cancels_on_the_jetson(tmp_path):
         while "remote1" not in fake.cancelled:
             assert time.monotonic() < end, "not cancelled on the Jetson"
             time.sleep(0.02)
+        time.sleep(0.1)
+        # exactly one DELETE: a second one right away raced the Jetson's worker
+        assert fake.calls.count(("DELETE", "/v1/jobs/remote1")) == 1
 
 
 def test_odd_file_names_from_the_jetson_fail_the_job(tmp_path):
