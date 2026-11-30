@@ -1,0 +1,35 @@
+# translator-api on the Jetson (ADR 0013). Start by hand (step 5):
+#   docker compose up --build
+# Needs: the image youtube-translator:stable (translator repo: scripts/release.sh),
+# and two files next to this one, made from the examples (never in git):
+#   .env     paths on this host          (from .env.example)
+#   api.env  key, languages, address     (from api.env.example, chmod 600)
+services:
+  translator-api:
+    build:
+      context: .
+      args:
+        TRANSLATOR_IMAGE: youtube-translator:stable
+    image: translator-api:local
+    runtime: nvidia                    # GPU, like the translator
+    network_mode: host                 # listens on the Tailscale address in api.env
+    env_file:
+      - ${TRANSLATOR_REPO:?set in .env}/config/default.env   # translator's own settings (models, TTS)
+      - api.env                                              # our settings
+    environment:
+      # How to start the released translator: its ENTRYPOINT, from its WORKDIR.
+      TRANSLATOR_CMD: "/opt/venv/bin/python -m app.main"
+      TRANSLATOR_WORKDIR: /app
+      TRANSLATOR_DATA_DIR: /data
+      # Models are mounted read-only: use only what is already downloaded,
+      # no calls to Hugging Face, no lock files written.
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      # The API's own data: videos/ (translator work), jobs/ (results), logs/.
+      # NOT the translator's data folder: the API deletes videos/<id>/ after each job.
+      - ${API_DATA:?set in .env}:/data
+      # Models already downloaded by the translator, shared read-only (several GB).
+      - ${TRANSLATOR_REPO}/data/models:/data/models:ro
+      - ${TRANSLATOR_REPO}/config:/config:ro
+      - /etc/localtime:/etc/localtime:ro
+    restart: "no"                      # step 5: started by hand; step 6 (Ansible) changes this
