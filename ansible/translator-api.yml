@@ -75,6 +75,17 @@
       with_fileglob: "{{ playbook_dir }}/../services/translator-api/app/*.py"
       notify: Rebuild and restart
 
+    # The ID of the released translator image the API image is built on. A new
+    # release (scripts/release.sh moves :stable) changes it → rebuild.
+    - name: Translator release the image is built on
+      ansible.builtin.copy:
+        dest: "{{ translator_api_dir }}/base-image-id"
+        owner: root
+        group: root
+        mode: "0644"
+        content: "{{ translator_api_base_image }} {{ translator_api_base.stdout | trim }}\n"
+      notify: Rebuild and restart
+
     - name: Paths for docker compose (.env)
       ansible.builtin.copy:
         dest: "{{ translator_api_dir }}/.env"
