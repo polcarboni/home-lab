@@ -9,6 +9,7 @@
 #   Only pol-tube (and the nginx config):  add --tags tube
 #   4. Translate page (ADR 0014): page at /translate/, its backend translate-web.
 #   Only the translate page (and the nginx config):  add --tags translate
+#   Translate backend off (no code runs for visitors):  add -e translate_enabled=false
 # See services/website/README.md, services/tube/README.md
 - name: Website web server
   hosts: website
@@ -271,6 +272,9 @@
   vars:
     translate_src: "{{ playbook_dir }}/../services/translate-web"
     translate_languages: de,it   # as allowed on the Jetson API (translator-api.yml)
+    # Off switch: false stops and disables the backend; the page stays and says
+    # "not reachable". Run with -e translate_enabled=false (or true to turn it back on).
+    translate_enabled: true
 
   pre_tasks:
     # Written by translator-api.yml: the key (group translator-client) and the
@@ -374,19 +378,21 @@
         mode: "0644"
       notify: Restart translate-web
 
-    - name: Service enabled at boot and running
+    - name: Service on (enabled at boot, running) or off (translate_enabled)
       ansible.builtin.systemd:
         name: translate-web
-        enabled: true
-        state: started
+        enabled: "{{ translate_enabled | bool }}"
+        state: "{{ 'started' if translate_enabled | bool else 'stopped' }}"
         daemon_reload: true
       ignore_errors: "{{ ansible_check_mode }}"
 
   handlers:
+    # Only while it's meant to run: a code change must not switch it back on.
     - name: Restart translate-web
       ansible.builtin.systemd:
         name: translate-web
         state: restarted
         daemon_reload: true
+      when: translate_enabled | bool
       ignore_errors: "{{ ansible_check_mode }}"
 
