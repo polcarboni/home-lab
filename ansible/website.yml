@@ -1,7 +1,9 @@
 # Public website (ADR 0011) on [website] (the Pi):
-#   1. nginx, loopback only. Files: services/website/site/ built by Eleventy
-#      on the laptop into _site/ (needs Node + npm here), settings from the
-#      inventory (website_domain, website_listen).
+#   1. nginx, loopback only. Files: the last pushed version of the private
+#      website repo (ADR 0015, group_vars/website.yml), fetched with a
+#      read-only deploy key and built by Eleventy on the laptop (needs Node +
+#      npm here); settings from the inventory (website_domain, website_listen).
+#   Other version:  add -e website_version=<branch, tag or commit>
 #   2. cloudflared: the Cloudflare Tunnel (outgoing only). Its token is read from
 #      ansible/secrets/cloudflared-token (gitignored, no Ansible Vault yet).
 #   3. pol-tube (ADR 0012): page at /tube/, video list rebuilt by a timer.
@@ -11,7 +13,7 @@
 #   4. Translate page (ADR 0014): page at /translate/, its backend translate-web.
 #   Only the translate page (and the nginx config):  add --tags translate
 #   Translate backend off (no code runs for visitors):  add -e translate_enabled=false
-# See services/website/README.md, services/tube/README.md
+# See the website repo's README.md, services/tube/README.md
 - name: Website web server
   hosts: website
   become: true
@@ -32,24 +34,141 @@
         state: absent
       notify: Reload nginx
 
-    # Build the site on the laptop (Eleventy: services/website/site/ ->
-    # _site/), fresh each time so deleted pages don't linger. Runs in --check
-    # too (it only writes _site/ on the laptop), so the dry run compares the
-    # real result with the Pi. The Pi gets only the built files, no Node.
+    # --- Website source: the last pushed version (ADR 0015) ---------------
+    # Fetched with a read-only deploy key into a clean deploy folder on the
+    # laptop and built there; never the working copy (website_src). These run
+    # in --check too (they only touch the deploy folder on the laptop), so the
+    # dry run compares the real result with the Pi. Tagged "always": the tube
+    # and translate plays below copy their pages from the same folder.
+    - name: The deploy key is on the laptop
+      ansible.builtin.stat:
+        path: "{{ website_deploy_key }}"
+      register: website_key
+      delegate_to: localhost
+      become: false
+      run_once: true
+      tags: always
+
+    - name: Stop if the deploy key is missing
+      ansible.builtin.assert:
+        that: website_key.stat.exists
+        fail_msg: "No deploy key at {{ website_deploy_key }}: see docs/runbooks/website.md, 'Deploy from the website repo'"
+        quiet: true
+      run_once: true
+      tags: always
+
+    # GitHub's host key must already be in ~/.ssh/known_hosts (checked by
+    # hand once, runbook): an unknown key stops the fetch instead of trusting it.
+    - name: Fetch the website, last pushed {{ website_version }}
+      ansible.builtin.git:
+        repo: "{{ website_repo }}"
+        dest: "{{ website_build_dir }}"
+        version: "{{ website_version }}"
+        key_file: "{{ website_deploy_key }}"
+        ssh_opts: "-o IdentitiesOnly=yes"   # only the deploy key, not your own
+        accept_hostkey: false
+        force: true                         # throw away anything left in the deploy folder
+      register: website_git
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      tags: always
+
+    - name: Version that is live now (recorded by the last deploy)
+      ansible.builtin.slurp:
+        src: /var/lib/website/deployed
+      register: website_live
+      failed_when: false
+      run_once: true
+      tags: always
+
+    - name: Commits between the live version and this one
+      ansible.builtin.shell: |
+        live="{{ (website_live.content | default('') | b64decode | trim) if website_live.content is defined else '' }}"
+        new="{{ website_git.after }}"
+        if [ -z "$live" ]; then
+          echo "(no version recorded on the Pi yet; last 10 commits)"; git log --oneline --no-decorate -10 "$new"
+        elif [ "$live" = "$new" ]; then
+          echo "(same version as live: ${new:0:7})"
+        elif git cat-file -e "$live^{commit}" 2>/dev/null; then
+          git log --oneline --no-decorate "$live..$new"
+        else
+          echo "(live version ${live:0:7} is not in this history; last 10 commits)"; git log --oneline --no-decorate -10 "$new"
+        fi
+      args:
+        chdir: "{{ website_build_dir }}"
+        executable: /bin/bash
+      register: website_commits
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      changed_when: false
+      tags: always
+
+    - name: Show what will go live
+      ansible.builtin.debug:
+        msg: "{{ ['Deploying website ' ~ website_git.after[:7] ~ ' (' ~ website_version ~ '). Commits:'] + website_commits.stdout_lines }}"
+      run_once: true
+      tags: always
+
+    # Your working copy: anything not pushed won't be in this deploy.
+    - name: Working copy has unpushed work?
+      ansible.builtin.shell: |
+        cd "{{ website_src }}" 2>/dev/null || exit 0
+        git status --porcelain | grep -q . && echo "uncommitted changes in {{ website_src }}"
+        ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || echo 0)
+        [ "$ahead" != 0 ] && echo "$ahead commit(s) in {{ website_src }} not pushed"
+        true
+      register: website_wc
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      changed_when: false
+      tags: always
+
+    - name: Warn about unpushed work
+      ansible.builtin.debug:
+        msg: "{{ ['WARNING: NOT in this deploy (push first):'] + website_wc.stdout_lines }}"
+      when: website_wc.stdout | length > 0
+      run_once: true
+      tags: always
+
+    # Fresh _site/ each time (no leftovers of deleted pages). No package
+    # install scripts (--ignore-scripts); versions pinned in package-lock.json.
+    # The Pi gets only the built files, no Node.
     - name: Build the site on the laptop (Eleventy, pinned in package.json)
       ansible.builtin.shell: |
         set -euo pipefail
-        npm ci --no-audit --no-fund --loglevel=error
+        npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
         rm -rf _site
         node_modules/.bin/eleventy --quiet
       args:
-        chdir: "{{ playbook_dir }}/../services/website"
+        chdir: "{{ website_build_dir }}"
         executable: /bin/bash
       delegate_to: localhost
       become: false
       run_once: true
       check_mode: false
       changed_when: false
+      tags: always
+
+    # The copy follows symbolic links on the laptop: a link in the site could
+    # publish any local file (e.g. a key). Refuse them all.
+    - name: No symbolic links in what gets published
+      ansible.builtin.command:
+        cmd: find _site tools -type l
+        chdir: "{{ website_build_dir }}"
+      register: website_links
+      failed_when: website_links.stdout | length > 0 or website_links.rc != 0
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      changed_when: false
+      tags: always
 
     # Two steps: styles, scripts and images first, pages last. Otherwise a new
     # page can point to a new ?v=N before that file is on the Pi, and if
@@ -57,7 +176,7 @@
     # 404) under the new address for hours.
     - name: Site files, step 1 (styles, scripts, images)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/website/_site/{{ item }}"
+        src: "{{ website_build_dir }}/_site/{{ item }}"
         dest: "/var/www/{{ website_domain }}/{{ item }}"
         owner: root
         group: root
@@ -66,11 +185,29 @@
 
     - name: Site files, step 2 (everything, so the pages last)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/website/_site/"
+        src: "{{ website_build_dir }}/_site/"
         dest: "/var/www/{{ website_domain }}/"
         owner: root
         group: root
         mode: "u=rwX,go=rX"
+
+    # Which version is live: read by the next deploy for its commit list.
+    # Outside the web folder (not public).
+    - name: Folder for the live version
+      ansible.builtin.file:
+        path: /var/lib/website
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Remember the live version
+      ansible.builtin.copy:
+        content: "{{ website_git.after }}\n"
+        dest: /var/lib/website/deployed
+        owner: root
+        group: root
+        mode: "0644"
 
     - name: Site configuration
       ansible.builtin.template:
@@ -232,11 +369,11 @@
         - { path: /srv/tube/venv, owner: tube }
       ignore_errors: "{{ ansible_check_mode }}"   # user tube doesn't exist yet in a first dry run
 
-    # Named one by one: web/ on the laptop also holds a local videos.json.
-    # The page last, for the same reason as the site files above.
+    # From the website repo (tools/tube/). Named one by one: the folder on the
+    # laptop may hold a local videos.json. The page last, as for the site files.
     - name: Page files
       ansible.builtin.copy:
-        src: "{{ tube_src }}/web/{{ item }}"
+        src: "{{ website_build_dir }}/tools/tube/{{ item }}"
         dest: "/srv/tube/public/{{ item }}"
         owner: root
         group: root
@@ -384,7 +521,7 @@
     # index.html when they change (Cloudflare caches .css and .js).
     - name: Page files
       ansible.builtin.copy:
-        src: "{{ translate_src }}/web/{{ item }}"
+        src: "{{ website_build_dir }}/tools/translate/{{ item }}"
         dest: "/srv/translate/public/{{ item }}"
         owner: root
         group: root

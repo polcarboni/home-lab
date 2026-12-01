@@ -1,0 +1,14 @@
+# Website content comes from its own private repo (ADR 0015). website.yml
+# fetches the last pushed version with a read-only deploy key into a deploy
+# folder on the laptop (the Ansible control node), builds it there and copies
+# the result: _site/ (the site), tools/tube/ and tools/translate/ (tool pages).
+# Runbook: docs/runbooks/website.md, "Deploy from the website repo".
+
+website_repo: git@github.com:polcarboni/website.git
+website_version: main            # branch, tag or commit; -e website_version=...
+website_deploy_key: "{{ lookup('ansible.builtin.env', 'HOME') }}/.ssh/website-deploy"   # private key: never committed
+website_build_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/home-lab/website-deploy"
+
+# Your working copy: only used to warn about uncommitted / unpushed changes
+# (they don't go live). Deploys never read it.
+website_src: "{{ lookup('ansible.builtin.env', 'HOME') }}/website"

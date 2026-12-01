@@ -11,9 +11,10 @@ step 4 (redirects) tested 2026-11-25.
 
 Playbook `ansible/website.yml`, inventory group `[website]`
 (`website_domain`, `website_listen=127.0.0.1:8080`). Site files:
-`services/website/site/`, built on the laptop by Eleventy into `_site/`
-(first task of the playbook; needs Node + npm on the laptop), and `_site/`
-is what gets copied.
+the **last pushed version** of the private website repo, fetched and built on
+the laptop by the playbook (section 7, [ADR 0015](../adr/0015-website-from-private-repo.md));
+needs Node + npm on the laptop. `_site/` is what gets copied; the `/tube/` and
+`/translate/` pages come from its `tools/` folder.
 
 From `ansible/` on the laptop:
 
@@ -235,3 +236,82 @@ ansible-playbook website.yml --diff -K
 
 Leftovers that do no harm and can be removed by hand: `/srv/tube`, the
 `tube` user (`sudo userdel tube`), `/etc/systemd/system/tube-build.*`.
+
+## 7. Deploy from the website repo (ADR 0015)
+
+The website lives in its own private repo (`polcarboni/website`, working copy
+`~/website`). `website.yml` never deploys the working copy: it fetches the
+**last pushed** `main` (or `-e website_version=<tag or commit>`) with a
+**read-only deploy key** into `~/.cache/home-lab/website-deploy`, builds it
+there, checks it, and copies it. Settings: `ansible/group_vars/website.yml`.
+
+### 7.1 One-time setup on the laptop
+
+```bash
+# 1. GitHub's host key: compare the printed fingerprint with the one GitHub
+#    publishes (docs.github.com, "GitHub's SSH key fingerprints", ED25519:
+#    SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU). Only if equal:
+ssh-keyscan -t ed25519 github.com 2>/dev/null | tee /tmp/gh.key | ssh-keygen -lf -
+cat /tmp/gh.key >> ~/.ssh/known_hosts && rm /tmp/gh.key
+
+# 2. Deploy key: its own key pair, no passphrase (the playbook uses it unattended)
+ssh-keygen -t ed25519 -f ~/.ssh/website-deploy -N "" -C "home-lab website deploy (read-only)"
+
+# 3. Register it on the repo, read-only (gh's default: no --allow-write)
+gh repo deploy-key add ~/.ssh/website-deploy.pub --repo polcarboni/website --title "home-lab deploy (read-only)"
+```
+
+The private key (`~/.ssh/website-deploy`) is never committed and never copied
+to another machine; on a new laptop, make a new one and delete the old one on
+GitHub (`gh repo deploy-key list` / `delete`).
+
+| Test | Command | Expected |
+|---|---|---|
+| ✅ Key can read | `GIT_SSH_COMMAND="ssh -i ~/.ssh/website-deploy -o IdentitiesOnly=yes" git ls-remote git@github.com:polcarboni/website.git main` | one line: `<commit>  refs/heads/main` |
+| ❌ Key can't write | in a throwaway clone made with the key: `git push origin HEAD:refs/heads/deploy-key-test` | refused: `ERROR: The key you are authenticating with has been marked as read only.` |
+| ❌ Key can't read other repos | same `ls-remote` with `git@github.com:polcarboni/home-lab.git` | refused: `Repository not found` |
+| ✅ 2FA on | GitHub → Settings → Password and authentication | "Two-factor authentication: Enabled" |
+
+### 7.2 Publishing
+
+1. In `~/website`: edit, preview (`scripts/website-preview.sh`), commit, **push**.
+2. In `~/home-lab/ansible`:
+   ```bash
+   ansible-playbook website.yml --check --diff -K   # read "Show what will go live" + any WARNING
+   ansible-playbook website.yml --diff -K
+   ```
+
+What the dry run shows first:
+
+| Task | Means |
+|---|---|
+| `Show what will go live` | the commit being deployed and the commits since the live one (stored on the Pi in `/var/lib/website/deployed`) |
+| `Warn about unpushed work` (only if any) | uncommitted or unpushed changes in `~/website`: **not** in this deploy |
+| `No symbolic links …` failed | a link in `_site/` or `tools/` (it could publish a laptop file): remove it in the repo, push, run again |
+| `Stop if the deploy key is missing` | do 7.1 |
+
+| Test | Command | Expected |
+|---|---|---|
+| ✅ Live version recorded | `ssh raspberrypi cat /var/lib/website/deployed` | the commit id shown by "Show what will go live" |
+| ✅ Same as GitHub | `git -C ~/website rev-parse origin/main` | the same id (after `git fetch`) |
+| ✅ Second run | run the playbook again | "same version as live", site tasks `ok` |
+| ❌ Unpushed work stays local | commit something in `~/website` without pushing, dry run | WARNING "1 commit(s) … not pushed"; the change is not in the diff |
+| ❌ Version file not public | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/deployed` | `404` |
+
+✅ 2026-12-01: key tests pass (read ok; other repo and push refused); dry run
+with an unpushed commit warned and deployed `main` only; apply: `6bdd842`
+recorded on the Pi, same as `origin/main`, `/deployed` gives `404`, second dry
+run "same version as live". Not run yet: the symbolic link test.
+
+> **Note:** in a dry run, "Backend Python packages (pinned versions)" in the
+> translate play shows `changed` and a simulated restart; the real run shows
+> `ok`. Ansible's `pip` task can't tell in check mode; nothing changes.
+
+### 7.3 Rollback
+
+- **Content:** in `~/website`, `git revert <commit>` and push, then deploy;
+  or deploy an earlier commit directly: `-e website_version=<commit>`.
+- **This change (deploy from the repo):** `git revert` the ADR 0015 commits in
+  home-lab; the playbook then deploys `services/website/` from this repo again
+  (kept for now). The deploy key: `gh repo deploy-key delete <id> --repo polcarboni/website`.
+
