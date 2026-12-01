@@ -204,7 +204,7 @@ The first list is built right after the install (about 1–2 min, in the backgro
 | ✅ List | `curl -s https://polcarboni.dev/tube/videos.json \| head -c 80` | `{ "generated": "…` |
 | ✅ No slash | `curl -sI https://polcarboni.dev/tube \| grep -i '^location'` | `location: /tube/` |
 | ✅ Headers on `/tube/` | `curl -sI https://polcarboni.dev/tube/ \| grep -ciE 'content-security\|permissions-policy\|strict-transport\|x-content-type\|referrer-policy'` | `5`, and the CSP line ends with `frame-src https://www.youtube-nocookie.com` |
-| ✅ Browser | Open the page, Ctrl+F5, F12 → Console | Random channel, video plays, no CSP errors; "Open pol-tube" button on `/projects/pol-tube/` works |
+| ✅ Browser | Open the page, Ctrl+F5, F12 → Console | Random channel, video plays, no CSP errors; "Open pol-tube" button on `/projects/youtube-tools/` works |
 | ✅ Rest of the site | `curl -sI https://polcarboni.dev/ \| grep -i content-security` | Same CSP as before (no `frame-src`) |
 | ❌ Script, list folder not served | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/build_feed.py` (and `/tube/channels.yml`) | `404` |
 | ❌ tube can't change the page | On the Pi: `sudo -u tube touch /srv/tube/public/x` | `Permission denied` |
