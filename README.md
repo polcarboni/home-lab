@@ -114,6 +114,7 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
 | [0012](docs/adr/0012-public-tube-page.md) | Public pol-tube page at polcarboni.dev/tube/ |
 | [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson (Proposed) |
 | [0014](docs/adr/0014-public-translate-page.md) | Public translate page at polcarboni.dev/translate/ (testing) |
+| [0015](docs/adr/0015-website-from-private-repo.md) | Website deployed from its private repository (Proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
