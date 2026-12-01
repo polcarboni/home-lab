@@ -41,3 +41,7 @@ services/tube/web/videos.json
 
 # Private working notes (base for public docs later)
 private/
+
+# Website build: dependencies and output (rebuilt from services/website/site/)
+services/website/node_modules/
+services/website/_site/
