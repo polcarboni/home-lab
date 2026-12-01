@@ -20,7 +20,7 @@ Visitor ──▶ Cloudflare ──tunnel──▶ nginx (Pi)
 
 | Part | Where (Pi) |
 |---|---|
-| Page | `/srv/translate/public/` (from `services/translate-web/web/`) |
+| Page | `/srv/translate/public/` (from the website repo, `tools/translate/`) |
 | Backend | service `translate-web`, user `translate-web` (group `translator-client`: reads `/etc/translator-api/key`), code in `/opt/translate-web/` |
 | Results | `/var/lib/translate-web/results/` (`0700`): deleted after 30 min, on the visitor's next request, or at a restart |
 | Limits (nginx, per visitor address) | 6 new jobs a minute, 30 title lookups a minute; answer `{"detail":"busy"}` |

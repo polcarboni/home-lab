@@ -90,6 +90,16 @@ for Grafana over IPv4 and IPv6). A new or removed service updates this table.
   [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
   updates, updates by hand with `upgrade.yml`, reboots.
 
+## External project: the website
+
+`polcarboni.dev` is a separate, **private** repository (`polcarboni/website`):
+the pages, styles, the Books library (built with Eleventy) and the `/tube/` and
+`/translate/` pages. This lab **hosts and deploys** it: nginx and its security
+headers, the Cloudflare Tunnel, the pol-tube and translate backends, and
+`ansible/website.yml`, which publishes the website's last pushed version with a
+read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
+[website runbook](docs/runbooks/website.md)).
+
 ## Layout
 - `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
 - `hosts/`: per-node notes and setup

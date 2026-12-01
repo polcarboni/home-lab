@@ -1,4 +1,4 @@
-"""YouTube link → video id. Same rules as the page (web/translate.js).
+"""YouTube link → video id. Same rules as the page (website repo: tools/translate/translate.js).
 
 Checked here again: anyone can send a request without the page.
 """
