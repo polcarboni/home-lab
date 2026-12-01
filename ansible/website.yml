@@ -7,6 +7,9 @@
 #   Dry run:  ansible-playbook website.yml --check --diff -K
 #   Apply:    ansible-playbook website.yml --diff -K
 #   Only pol-tube (and the nginx config):  add --tags tube
+#   4. Translate page (ADR 0014): page at /translate/, its backend translate-web.
+#   Only the translate page (and the nginx config):  add --tags translate
+#   Translate backend off (no code runs for visitors):  add -e translate_enabled=false
 # See services/website/README.md, services/tube/README.md
 - name: Website web server
   hosts: website
@@ -55,7 +58,7 @@
         dest: "/etc/nginx/sites-available/{{ website_domain }}"
         mode: "0644"
       notify: Reload nginx
-      tags: tube                 # holds the /tube/ locations too
+      tags: [tube, translate]    # holds the /tube/ and /translate/ locations too
 
     - name: Site enabled
       ansible.builtin.file:
@@ -261,3 +264,135 @@
       ansible.builtin.command:
         cmd: systemctl start --no-block tube-build.service
         creates: /srv/tube/data/videos.json
+
+- name: Translate page (ADR 0014)
+  hosts: website
+  become: true
+  tags: translate
+  vars:
+    translate_src: "{{ playbook_dir }}/../services/translate-web"
+    translate_languages: de,it   # as allowed on the Jetson API (translator-api.yml)
+    # Off switch: false stops and disables the backend; the page stays and says
+    # "not reachable". Run with -e translate_enabled=false (or true to turn it back on).
+    translate_enabled: true
+
+  pre_tasks:
+    # Written by translator-api.yml: the key (group translator-client) and the
+    # Jetson's address. Read-only, also in a dry run.
+    - name: The translator API key and address are on this machine
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/etc/translator-api/key, /etc/translator-api/url]
+      register: translate_api_files
+
+    - name: Stop if they are missing
+      ansible.builtin.assert:
+        that: translate_api_files.results | map(attribute='stat.exists') | min
+        fail_msg: "Run ansible-playbook translator-api.yml first (it writes /etc/translator-api/)"
+        quiet: true
+
+    - name: Jetson address
+      ansible.builtin.slurp:
+        src: /etc/translator-api/url
+      register: translate_jetson_url
+
+  tasks:
+    # System user without login, home or sudo. Group translator-client: it may
+    # read the key; nobody else on the Pi can.
+    - name: User translate-web
+      ansible.builtin.user:
+        name: translate-web
+        system: true
+        shell: /usr/sbin/nologin
+        home: /nonexistent
+        create_home: false
+        groups: [translator-client]
+        append: true
+
+    - name: Python venv support and ffmpeg (subtitles into downloads)
+      ansible.builtin.apt:
+        name: [python3-venv, ffmpeg]
+        state: present
+        install_recommends: false
+
+    # Code and page owned by root: the service can't change them.
+    # Results: only the service user (videos of visitors).
+    - name: Folders
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: /opt/translate-web, owner: root, mode: "0755" }
+        - { path: /opt/translate-web/app, owner: root, mode: "0755" }
+        - { path: /srv/translate, owner: root, mode: "0755" }
+        - { path: /srv/translate/public, owner: root, mode: "0755" }
+        - { path: /var/lib/translate-web, owner: translate-web, mode: "0700" }
+      loop_control: { label: "{{ item.path }}" }
+      ignore_errors: "{{ ansible_check_mode }}"   # user doesn't exist yet in a first dry run
+
+    - name: Backend code
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: /opt/translate-web/app/
+        owner: root
+        group: root
+        mode: "0644"
+      with_fileglob: "{{ translate_src }}/app/*.py"
+      notify: Restart translate-web
+
+    - name: Backend requirements
+      ansible.builtin.copy:
+        src: "{{ translate_src }}/requirements.txt"
+        dest: /opt/translate-web/requirements.txt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart translate-web
+
+    - name: Backend Python packages (pinned versions)
+      ansible.builtin.pip:
+        requirements: /opt/translate-web/requirements.txt
+        virtualenv: /opt/translate-web/venv
+        virtualenv_command: python3 -m venv
+      notify: Restart translate-web
+      ignore_errors: "{{ ansible_check_mode }}"   # requirements.txt not copied yet in a first dry run
+
+    # The page last: it may need the newest style and script. Bump their ?v=N in
+    # index.html when they change (Cloudflare caches .css and .js).
+    - name: Page files
+      ansible.builtin.copy:
+        src: "{{ translate_src }}/web/{{ item }}"
+        dest: "/srv/translate/public/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [translate.css, translate.js, index.html]
+
+    - name: Service
+      ansible.builtin.template:
+        src: templates/translate-web.service.j2
+        dest: /etc/systemd/system/translate-web.service
+        mode: "0644"
+      notify: Restart translate-web
+
+    - name: Service on (enabled at boot, running) or off (translate_enabled)
+      ansible.builtin.systemd:
+        name: translate-web
+        enabled: "{{ translate_enabled | bool }}"
+        state: "{{ 'started' if translate_enabled | bool else 'stopped' }}"
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
+
+  handlers:
+    # Only while it's meant to run: a code change must not switch it back on.
+    - name: Restart translate-web
+      ansible.builtin.systemd:
+        name: translate-web
+        state: restarted
+        daemon_reload: true
+      when: translate_enabled | bool
+      ignore_errors: "{{ ansible_check_mode }}"
+
