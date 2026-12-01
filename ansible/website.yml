@@ -1,6 +1,7 @@
 # Public website (ADR 0011) on [website] (the Pi):
-#   1. nginx, loopback only. Files from services/website/site/, settings from
-#      the inventory (website_domain, website_listen).
+#   1. nginx, loopback only. Files: services/website/site/ built by Eleventy
+#      on the laptop into _site/ (needs Node + npm here), settings from the
+#      inventory (website_domain, website_listen).
 #   2. cloudflared: the Cloudflare Tunnel (outgoing only). Its token is read from
 #      ansible/secrets/cloudflared-token (gitignored, no Ansible Vault yet).
 #   3. pol-tube (ADR 0012): page at /tube/, video list rebuilt by a timer.
@@ -31,13 +32,32 @@
         state: absent
       notify: Reload nginx
 
+    # Build the site on the laptop (Eleventy: services/website/site/ ->
+    # _site/), fresh each time so deleted pages don't linger. Runs in --check
+    # too (it only writes _site/ on the laptop), so the dry run compares the
+    # real result with the Pi. The Pi gets only the built files, no Node.
+    - name: Build the site on the laptop (Eleventy, pinned in package.json)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        npm ci --no-audit --no-fund --loglevel=error
+        rm -rf _site
+        node_modules/.bin/eleventy --quiet
+      args:
+        chdir: "{{ playbook_dir }}/../services/website"
+        executable: /bin/bash
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      changed_when: false
+
     # Two steps: styles, scripts and images first, pages last. Otherwise a new
     # page can point to a new ?v=N before that file is on the Pi, and if
     # someone loads it in that moment, Cloudflare caches the old file (or a
     # 404) under the new address for hours.
     - name: Site files, step 1 (styles, scripts, images)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/website/site/{{ item }}"
+        src: "{{ playbook_dir }}/../services/website/_site/{{ item }}"
         dest: "/var/www/{{ website_domain }}/{{ item }}"
         owner: root
         group: root
@@ -46,7 +66,7 @@
 
     - name: Site files, step 2 (everything, so the pages last)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/website/site/"
+        src: "{{ playbook_dir }}/../services/website/_site/"
         dest: "/var/www/{{ website_domain }}/"
         owner: root
         group: root
