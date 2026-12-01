@@ -90,6 +90,9 @@ and left out; the version file isn't public (`404`); a second dry run says
   and GitHub's host key in `known_hosts`.
 - `website_src` (`~/website`) is only used for the warning; deploys don't read it.
 - `services/website/`, `services/tube/web/` and `services/translate-web/web/`
-  in this repo are no longer deployed. Their removal, and what happens to their
-  history here, is a separate decision.
+  were removed from this repo on 2026-12-01, **including from its history**
+  (`git filter-repo --invert-paths`, all branches; backup bundle kept off the
+  repo). Lab files and lab commits unchanged (compared with the backup);
+  commits that changed both now hold only their lab part here, the website
+  part is in the website repo.
 - Runbook: [website](../runbooks/website.md), section "Deploy from the website repo".
