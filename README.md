@@ -10,23 +10,25 @@ needs the one before it:
 
 | Level | Who | What they can reach | How they get in |
 |---|---|---|---|
-| **1. Public** | anyone on the internet | portfolio and project write-ups | _not available yet_ (a domain is being set up) |
+| **1. Public** | anyone on the internet | the website `polcarboni.dev` and its public pages | a browser |
 | **2. VPN** | invited people | the lab's web pages: status, video translation | invitation to the lab's private network (Tailscale) |
 | **3. SSH** | invited people with an account | a terminal on the lab computers, with the rights of their role | Linux account + SSH key, managed with Ansible |
 
 The Raspberry Pi is the only front door for web pages: every request goes to
 it first, and the other machines do the heavy work behind it. Nothing in the
-house is open to the internet. The public level will be served from outside
-the home network. All accounts, firewall rules and permissions are defined in
-this repository and applied with Ansible
+house is open to the internet: the public level reaches the Pi through a
+Cloudflare Tunnel, which only connects outwards
+([ADR 0011](docs/adr/0011-public-website-cloudflare-tunnel.md)). All
+accounts, firewall rules and permissions are defined in this repository and
+applied with Ansible
 ([ADR 0006](docs/adr/0006-access-levels.md)).
 
 - **Want to join?** [Joining the lab](docs/runbooks/joining-the-lab.md)
   (Windows and Linux) or [from a phone](docs/runbooks/joining-the-lab-phone.md).
 - **Owner:** [give, check and remove access](docs/runbooks/access-levels.md).
 
-_Status: being built. Level 3 (SSH) works today; level 2's web pages come
-next; level 1 waits for the domain._
+_Status: being built. All three levels work today; more pages and services
+are added over time._
 
 ## Nodes
 | Node | Role |
@@ -48,10 +50,12 @@ next; level 1 waits for the domain._
 | SSH | Pi, Jetson | `ssh raspberrypi`, `ssh nvidia-jetson-orin-nx` | Users with an account (level 3) | [SSH runbook](docs/runbooks/ssh-access.md) |
 | Translate page: dub the first 30 s of a YouTube video (testing) | Pi (page + backend `translate-web` on `127.0.0.1:8095`), Jetson (translator) | **Public:** `https://polcarboni.dev/translate/` (same nginx and tunnel; not in the menu) | Everyone (level 1) | [Translate page runbook](docs/runbooks/translate-page.md), [ADR 0014](docs/adr/0014-public-translate-page.md) |
 
-Everything above is reachable only through Tailscale: the host firewalls accept
-these ports on `tailscale0` only, and the Tailscale policy decides who may
-connect. None of them can be reached from the home LAN or the internet (checked
-for Grafana over IPv4 and IPv6). A new or removed service updates this table.
+Everything above except the **Public** rows is reachable only through
+Tailscale: the host firewalls accept these ports on `tailscale0` only, and the
+Tailscale policy decides who may connect. None of them can be reached from the
+home LAN or the internet (checked for Grafana over IPv4 and IPv6). The Public
+rows come in only through the Cloudflare Tunnel; nginx listens on `127.0.0.1`,
+no port is open. A new or removed service updates this table.
 
 ## Access & security
 - **Network:** all nodes are connected over Tailscale; no ports are exposed to the
@@ -135,5 +139,6 @@ Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
 reach only the Pi's web port and SSH); monitoring with Prometheus (both machines,
 30 days of data) and Grafana dashboards; live view of the lab machines' usage
 (see [Services](#services)); automatic Debian / Ubuntu updates every night;
-public website `polcarboni.dev` through a Cloudflare Tunnel. Next: the video
-translation service.
+public website `polcarboni.dev` through a Cloudflare Tunnel, with the pol-tube
+and translate pages (translate: testing). Next: the translator API on the
+Jetson ([ADR 0013](docs/adr/0013-translator-api.md), Proposed).
