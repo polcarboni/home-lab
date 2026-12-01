@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Build the data for the pol-tube page: the newest videos of the channels in
-channels.yml, written to web/videos.json. The page itself (web/index.html,
-tube.css, tube.js) is fixed and reads that file.
+channels.yml, written to videos.json (on the Pi: /srv/tube/data/videos.json).
+The page itself (index.html, tube.css, tube.js) lives in the private website
+repo (tools/tube/) and reads that file.
 
 - Videos shorter than --min-minutes (default 5) are dropped, which removes Shorts.
 - All of a channel's videos, without asking YouTube for all of them every run:
@@ -19,7 +20,7 @@ tube.css, tube.js) is fixed and reads that file.
 
 Usage (from services/tube/):
     python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-    .venv/bin/python build_feed.py channels.yml -o web/videos.json
+    .venv/bin/python build_feed.py channels.yml -o ~/website/tools/tube/videos.json   # for the preview
 
 Re-run the script whenever you want to refresh the video lists.
 """
@@ -183,7 +184,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("yaml_file", type=Path)
-    p.add_argument("-o", "--output", type=Path, default=Path("web/videos.json"))
+    p.add_argument("-o", "--output", type=Path, default=Path("videos.json"))
     p.add_argument("-n", "--scan", type=int, default=200,
                    help="newest uploads to read per channel in an update "
                         "(default: 200)")

@@ -8,7 +8,7 @@ no recommendations, no Shorts, no search. Live at `https://polcarboni.dev/tube/`
 |---|---|
 | `channels.yml` | The channel list (public). Add a channel: name + its `UC…` id, optionally `lang:` (e.g. `it`) so titles come in that language instead of English, and `scan: N` to keep only the N newest videos |
 | `build_feed.py` | Lists each channel's uploads with `yt-dlp` (nothing downloaded), drops videos under 5 min, writes `videos.json`. Reads a channel's full list once, then only the 200 newest each run, merged with the saved ones (`--full`: read all again). A failed channel keeps its last good videos |
-| `web/` | The page: `index.html`, `tube.css`, `tube.js` (reads `videos.json`). Uses the website's stylesheet and theme scripts |
+| Page | `index.html`, `tube.css`, `tube.js` (reads `videos.json`): in the private **website repo**, `tools/tube/` (an external project, see the main README). Uses the website's stylesheet and theme scripts |
 | `requirements.txt` | Python packages for the laptop (pinned `yt-dlp`) |
 
 ## On the laptop
@@ -16,11 +16,11 @@ no recommendations, no Shorts, no search. Live at `https://polcarboni.dev/tube/`
 ```bash
 cd services/tube
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once
-.venv/bin/python build_feed.py channels.yml      # writes web/videos.json (gitignored)
-../../scripts/website-preview.sh                 # http://127.0.0.1:8081/tube/
+.venv/bin/python build_feed.py channels.yml -o ~/website/tools/tube/videos.json   # list for the preview (gitignored there)
+~/website/scripts/website-preview.sh             # http://127.0.0.1:8081/tube/
 ```
 
-After a change to `tube.css` or `tube.js`, raise its `?v=N` in `web/index.html`.
+The page's files are changed in the website repo (raise `?v=N` in its `index.html` after a CSS/JS change).
 
 ## On the Pi
 

@@ -1,4 +1,4 @@
-"""Same cases as the page's check (web/translate.js)."""
+"""Same cases as the page's check (website repo: tools/translate/translate.js)."""
 
 import pytest
 

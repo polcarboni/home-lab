@@ -318,7 +318,7 @@ stopped before any copy task.
 
 - **Content:** in `~/website`, `git revert <commit>` and push, then deploy;
   or deploy an earlier commit directly: `-e website_version=<commit>`.
-- **This change (deploy from the repo):** `git revert` the ADR 0015 commits in
-  home-lab; the playbook then deploys `services/website/` from this repo again
-  (kept for now). The deploy key: `gh repo deploy-key delete <id> --repo polcarboni/website`.
+- **This change (deploy from the repo):** `git revert` the ADR 0015 commits and
+  the removal of `services/website/` (2026-12-01) in home-lab; the playbook
+  then deploys `services/website/` from this repo again. The deploy key: `gh repo deploy-key delete <id> --repo polcarboni/website`.
 

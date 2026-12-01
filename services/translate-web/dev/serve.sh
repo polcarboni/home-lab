@@ -2,7 +2,7 @@
 # Run the translate backend ON THE PI by hand (testing), with the real Jetson API.
 # Listens on 127.0.0.1:8095 on the Pi only. To use the page from the laptop:
 #   laptop terminal 1:  ssh -N -L 8095:127.0.0.1:8095 raspberrypi
-#   laptop terminal 2:  scripts/website-preview.sh   → http://localhost:8081/translate/
+#   laptop terminal 2:  ~/website/scripts/website-preview.sh   → http://localhost:8081/translate/
 #
 #   dev/serve.sh                                 # languages de,it (as allowed on the Jetson)
 #   TRANSLATE_LANGUAGES=de dev/serve.sh

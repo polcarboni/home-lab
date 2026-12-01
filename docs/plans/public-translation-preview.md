@@ -159,7 +159,7 @@ Build the page before the Jetson part works, to see and test the flow.
       "queued" → "working" → "done" with a sample clip. Swapping it for the real `/api/` later changes only the URLs.
 - [ ] Link check in the page (extract the 11-character ID, show an error otherwise). The server checks again later: the page check is only for comfort.
 - [ ] Same look as the site (light/dark, phone); respects the site's CSP (scripts only from the site itself).
-- [ ] Preview locally (`scripts/website-preview.sh`), not deployed, or deployed but not in the menu and clearly marked "demo".
+- [ ] Preview locally (website repo: `scripts/website-preview.sh`), not deployed, or deployed but not in the menu and clearly marked "demo".
 - [ ] Write down the **API contract** (requests and answers) as it comes out of this step: it's what the Pi app and the Jetson must follow.
 
 ### Step 4: The web page (connected to the real API)
