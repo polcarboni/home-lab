@@ -301,7 +301,14 @@ What the dry run shows first:
 ✅ 2026-12-01: key tests pass (read ok; other repo and push refused); dry run
 with an unpushed commit warned and deployed `main` only; apply: `6bdd842`
 recorded on the Pi, same as `origin/main`, `/deployed` gives `404`, second dry
-run "same version as live". Not run yet: the symbolic link test.
+run "same version as live". Symbolic link test (branch `link-test` with
+`site/leak.txt -> ~/.bashrc`, `-e website_version=link-test`, dry run): the
+link came through the fetch, the check failed with `_site/leak.txt`, the play
+stopped before any copy task.
+
+| Test | Command | Expected |
+|---|---|---|
+| ❌ Symbolic link refused | test branch with a link in `site/`, pushed; `ansible-playbook website.yml --check --diff -K -e website_version=<branch>`; then delete the branch (local + `git push origin --delete`) | "No symbolic links in what gets published" FAILED, lists the link; no copy task runs |
 
 > **Note:** in a dry run, "Backend Python packages (pinned versions)" in the
 > translate play shows `changed` and a simulated restart; the real run shows
