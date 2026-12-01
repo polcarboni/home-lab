@@ -298,6 +298,15 @@ What the dry run shows first:
 | ❌ Unpushed work stays local | commit something in `~/website` without pushing, dry run | WARNING "1 commit(s) … not pushed"; the change is not in the diff |
 | ❌ Version file not public | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/deployed` | `404` |
 
+✅ 2026-12-01: key tests pass (read ok; other repo and push refused); dry run
+with an unpushed commit warned and deployed `main` only; apply: `6bdd842`
+recorded on the Pi, same as `origin/main`, `/deployed` gives `404`, second dry
+run "same version as live". Not run yet: the symbolic link test.
+
+> **Note:** in a dry run, "Backend Python packages (pinned versions)" in the
+> translate play shows `changed` and a simulated restart; the real run shows
+> `ok`. Ansible's `pip` task can't tell in check mode; nothing changes.
+
 ### 7.3 Rollback
 
 - **Content:** in `~/website`, `git revert <commit>` and push, then deploy;

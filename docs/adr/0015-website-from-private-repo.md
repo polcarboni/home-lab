@@ -1,6 +1,6 @@
 # ADR 0015: Website deployed from its private repository
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-01)
 - **Date:** 2026-12-01
 
 ## Context
@@ -73,6 +73,14 @@ Pi: /var/www/polcarboni.dev/, /srv/tube/public/, /srv/translate/public/
   `current` link) for atomic switches, instant rollback and no stale files.
 - **Signed tags**, checked before building.
 - **Build in CI**, deploy only the finished static files.
+
+## Result (2026-12-01)
+
+Deploy key: reads the website repo, refused for other repos and for pushing.
+First deploy from GitHub: `6bdd842` live, recorded on the Pi, identical files
+to the previous deploy (all site tasks `ok`); the unpushed commit was reported
+and left out; the version file isn't public (`404`); a second dry run says
+"same version as live". Runbook section 7.
 
 ## Consequences
 
