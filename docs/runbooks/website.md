@@ -11,9 +11,11 @@ step 4 (redirects) tested 2026-11-25.
 
 Playbook `ansible/website.yml`, inventory group `[website]`
 (`website_domain`, `website_listen=127.0.0.1:8080`). Site files:
-`services/website/site/`, built on the laptop by Eleventy into `_site/`
-(first task of the playbook; needs Node + npm on the laptop), and `_site/`
-is what gets copied.
+the private **website repo**, cloned at `~/website` (`website_src` in
+`ansible/group_vars/website.yml`), built on the laptop by Eleventy into
+`_site/` (first tasks of the playbook; needs Node + npm on the laptop), and
+`_site/` is what gets copied. The `/tube/` and `/translate/` pages come from
+its `tools/` folder.
 
 From `ansible/` on the laptop:
 

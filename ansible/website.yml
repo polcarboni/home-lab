@@ -1,7 +1,8 @@
 # Public website (ADR 0011) on [website] (the Pi):
-#   1. nginx, loopback only. Files: services/website/site/ built by Eleventy
-#      on the laptop into _site/ (needs Node + npm here), settings from the
-#      inventory (website_domain, website_listen).
+#   1. nginx, loopback only. Files: the website repo (website_src, default
+#      ~/website, group_vars/website.yml) built by Eleventy on the laptop into
+#      _site/ (needs Node + npm here), settings from the inventory
+#      (website_domain, website_listen).
 #   2. cloudflared: the Cloudflare Tunnel (outgoing only). Its token is read from
 #      ansible/secrets/cloudflared-token (gitignored, no Ansible Vault yet).
 #   3. pol-tube (ADR 0012): page at /tube/, video list rebuilt by a timer.
@@ -11,7 +12,7 @@
 #   4. Translate page (ADR 0014): page at /translate/, its backend translate-web.
 #   Only the translate page (and the nginx config):  add --tags translate
 #   Translate backend off (no code runs for visitors):  add -e translate_enabled=false
-# See services/website/README.md, services/tube/README.md
+# See the website repo's README.md, services/tube/README.md
 - name: Website web server
   hosts: website
   become: true
@@ -32,10 +33,25 @@
         state: absent
       notify: Reload nginx
 
-    # Build the site on the laptop (Eleventy: services/website/site/ ->
+    # Build the site on the laptop (Eleventy: <website_src>/site/ ->
     # _site/), fresh each time so deleted pages don't linger. Runs in --check
     # too (it only writes _site/ on the laptop), so the dry run compares the
     # real result with the Pi. The Pi gets only the built files, no Node.
+    - name: The website repo is on the laptop
+      ansible.builtin.stat:
+        path: "{{ website_src }}/package.json"
+      register: website_repo
+      delegate_to: localhost
+      become: false
+      run_once: true
+
+    - name: Stop if it is missing
+      ansible.builtin.assert:
+        that: website_repo.stat.exists
+        fail_msg: "No website repo at {{ website_src }}: clone it there or pass -e website_src=..."
+        quiet: true
+      run_once: true
+
     - name: Build the site on the laptop (Eleventy, pinned in package.json)
       ansible.builtin.shell: |
         set -euo pipefail
@@ -43,7 +59,7 @@
         rm -rf _site
         node_modules/.bin/eleventy --quiet
       args:
-        chdir: "{{ playbook_dir }}/../services/website"
+        chdir: "{{ website_src }}"
         executable: /bin/bash
       delegate_to: localhost
       become: false
@@ -57,7 +73,7 @@
     # 404) under the new address for hours.
     - name: Site files, step 1 (styles, scripts, images)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/website/_site/{{ item }}"
+        src: "{{ website_src }}/_site/{{ item }}"
         dest: "/var/www/{{ website_domain }}/{{ item }}"
         owner: root
         group: root
@@ -66,7 +82,7 @@
 
     - name: Site files, step 2 (everything, so the pages last)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/website/_site/"
+        src: "{{ website_src }}/_site/"
         dest: "/var/www/{{ website_domain }}/"
         owner: root
         group: root
@@ -232,11 +248,11 @@
         - { path: /srv/tube/venv, owner: tube }
       ignore_errors: "{{ ansible_check_mode }}"   # user tube doesn't exist yet in a first dry run
 
-    # Named one by one: web/ on the laptop also holds a local videos.json.
-    # The page last, for the same reason as the site files above.
+    # From the website repo (tools/tube/). Named one by one: the folder on the
+    # laptop may hold a local videos.json. The page last, as for the site files.
     - name: Page files
       ansible.builtin.copy:
-        src: "{{ tube_src }}/web/{{ item }}"
+        src: "{{ website_src }}/tools/tube/{{ item }}"
         dest: "/srv/tube/public/{{ item }}"
         owner: root
         group: root
@@ -384,7 +400,7 @@
     # index.html when they change (Cloudflare caches .css and .js).
     - name: Page files
       ansible.builtin.copy:
-        src: "{{ translate_src }}/web/{{ item }}"
+        src: "{{ website_src }}/tools/translate/{{ item }}"
         dest: "/srv/translate/public/{{ item }}"
         owner: root
         group: root

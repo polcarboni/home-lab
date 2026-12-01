@@ -1,0 +1,5 @@
+# Website content comes from its own (private) repo, cloned on the laptop
+# (the Ansible control node). website.yml builds it there and copies the
+# result: _site/ (the site), tools/tube/ and tools/translate/ (tool pages).
+# Other folder: add -e website_src=/path/to/clone
+website_src: "{{ lookup('ansible.builtin.env', 'HOME') }}/website"
