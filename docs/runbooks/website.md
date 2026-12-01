@@ -265,6 +265,14 @@ The private key (`~/.ssh/website-deploy`) is never committed and never copied
 to another machine; on a new laptop, make a new one and delete the old one on
 GitHub (`gh repo deploy-key list` / `delete`).
 
+> **Note:** the desktop's SSH agent (GNOME keyring, `gcr-ssh-agent`) loads every
+> key in `~/.ssh` that has a `.pub` next to it, and `ssh-add -d` doesn't stick.
+> Then a plain `ssh git@github.com` can log in as the deploy key
+> (`Hi polcarboni/website!`) and other repos look missing over SSH. The
+> playbook isn't affected (`IdentitiesOnly=yes`). Fix: keep the `.pub` out of
+> `~/.ssh` after step 3 (`mv ~/.ssh/website-deploy.pub ~/backups/ssh-pub/`);
+> it can be recreated with `ssh-keygen -y -f ~/.ssh/website-deploy`.
+
 | Test | Command | Expected |
 |---|---|---|
 | ✅ Key can read | `GIT_SSH_COMMAND="ssh -i ~/.ssh/website-deploy -o IdentitiesOnly=yes" git ls-remote git@github.com:polcarboni/website.git main` | one line: `<commit>  refs/heads/main` |
