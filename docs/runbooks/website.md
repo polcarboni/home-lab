@@ -156,7 +156,7 @@ Applied and checked 2026-11-25. Deploy with `website.yml` (step 1).
 
 | Header | Value | Protects against |
 |---|---|---|
-| `Content-Security-Policy` | `default-src 'self'; img-src 'self' https://i.ytimg.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'` | Injected scripts (only this site may load code); clickjacking (no framing) |
+| `Content-Security-Policy` | `default-src 'self'; img-src 'self' https://i.ytimg.com https://covers.openlibrary.org https://archive.org https://*.us.archive.org; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'` (book covers: Open Library redirects to archive.org) | Injected scripts (only this site may load code); clickjacking (no framing) |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | Pages or embeds asking for features the site never uses |
 | `Strict-Transport-Security` | `max-age=31536000` (no `includeSubDomains`) | Plain-HTTP first requests (`.dev` is HTTPS-only in browsers anyway) |
 | `X-Content-Type-Options` | `nosniff` | Browsers guessing file types |

@@ -15,8 +15,10 @@
 {{ indent }}add_header Strict-Transport-Security "max-age=31536000" always;
 {% endmacro %}
 {# Where pages may load from: only this site (+ YouTube thumbnails for music
-   entries without their own cover); nobody may show the site in a frame. #}
-{% set site_csp = "default-src 'self'; img-src 'self' https://i.ytimg.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" %}
+   entries without their own cover, + book covers from Open Library, which
+   often redirects to archive.org and then to an ia<N>.us.archive.org server:
+   the policy is checked at every step); nobody may show the site in a frame. #}
+{% set site_csp = "default-src 'self'; img-src 'self' https://i.ytimg.com https://covers.openlibrary.org https://archive.org https://*.us.archive.org; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" %}
 {# pol-tube (ADR 0012): the same, plus the YouTube player in a frame #}
 {% set tube_csp = site_csp ~ "; frame-src https://www.youtube-nocookie.com" %}
 
