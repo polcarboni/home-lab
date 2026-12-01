@@ -37,11 +37,8 @@ services/live-view/web/dist/
 
 # pol-tube: local Python env and the generated video list (built by build_feed.py)
 services/tube/.venv/
-services/tube/web/videos.json
+services/tube/videos.json
 
 # Private working notes (base for public docs later)
 private/
 
-# Website build: dependencies and output (rebuilt from services/website/site/)
-services/website/node_modules/
-services/website/_site/
