@@ -11,7 +11,9 @@ step 4 (redirects) tested 2026-11-25.
 
 Playbook `ansible/website.yml`, inventory group `[website]`
 (`website_domain`, `website_listen=127.0.0.1:8080`). Site files:
-`services/website/site/`.
+`services/website/site/`, built on the laptop by Eleventy into `_site/`
+(first task of the playbook; needs Node + npm on the laptop), and `_site/`
+is what gets copied.
 
 From `ansible/` on the laptop:
 
@@ -156,7 +158,7 @@ Applied and checked 2026-11-25. Deploy with `website.yml` (step 1).
 
 | Header | Value | Protects against |
 |---|---|---|
-| `Content-Security-Policy` | `default-src 'self'; img-src 'self' https://i.ytimg.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'` | Injected scripts (only this site may load code); clickjacking (no framing) |
+| `Content-Security-Policy` | `default-src 'self'; img-src 'self' https://i.ytimg.com https://covers.openlibrary.org https://archive.org https://*.us.archive.org; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'` (book covers: Open Library redirects to archive.org) | Injected scripts (only this site may load code); clickjacking (no framing) |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | Pages or embeds asking for features the site never uses |
 | `Strict-Transport-Security` | `max-age=31536000` (no `includeSubDomains`) | Plain-HTTP first requests (`.dev` is HTTPS-only in browsers anyway) |
 | `X-Content-Type-Options` | `nosniff` | Browsers guessing file types |
@@ -204,7 +206,7 @@ The first list is built right after the install (about 1–2 min, in the backgro
 | ✅ List | `curl -s https://polcarboni.dev/tube/videos.json \| head -c 80` | `{ "generated": "…` |
 | ✅ No slash | `curl -sI https://polcarboni.dev/tube \| grep -i '^location'` | `location: /tube/` |
 | ✅ Headers on `/tube/` | `curl -sI https://polcarboni.dev/tube/ \| grep -ciE 'content-security\|permissions-policy\|strict-transport\|x-content-type\|referrer-policy'` | `5`, and the CSP line ends with `frame-src https://www.youtube-nocookie.com` |
-| ✅ Browser | Open the page, Ctrl+F5, F12 → Console | Random channel, video plays, no CSP errors; "Open pol-tube" button on `/projects/pol-tube/` works |
+| ✅ Browser | Open the page, Ctrl+F5, F12 → Console | Random channel, video plays, no CSP errors; "Open pol-tube" button on `/projects/youtube-tools/` works |
 | ✅ Rest of the site | `curl -sI https://polcarboni.dev/ \| grep -i content-security` | Same CSP as before (no `frame-src`) |
 | ❌ Script, list folder not served | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/build_feed.py` (and `/tube/channels.yml`) | `404` |
 | ❌ tube can't change the page | On the Pi: `sudo -u tube touch /srv/tube/public/x` | `Permission denied` |
