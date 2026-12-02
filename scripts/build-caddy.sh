@@ -31,9 +31,13 @@ mkdir -p "$out"
 
 # Run as you (not root), so the binary belongs to you; Go's caches go to /tmp
 # inside the throw-away container.
+# XCADDY_SETCAP=0: the builder image would add the "bind low ports" file
+# capability (setcap), which needs root and fails here. Not needed: the
+# systemd unit grants it (AmbientCapabilities=CAP_NET_BIND_SERVICE).
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -e GOPATH=/tmp/go -e GOCACHE=/tmp/go-cache \
+  -e XCADDY_SETCAP=0 \
   -e GOOS=linux -e GOARCH=arm64 -e CGO_ENABLED=0 \
   -v "$out":/out \
   "caddy:${caddy}-builder" \
