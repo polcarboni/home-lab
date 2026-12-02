@@ -56,14 +56,28 @@ Caddy proves to Let's Encrypt that it owns the name by creating a temporary
 DNS record (`_acme-challenge.lab…`). For that it needs a token that may edit
 DNS, **for this one domain only**.
 
-1. Cloudflare dashboard → your profile (top right) → **API Tokens** → **Create Token**.
-2. Template **Edit zone DNS** → **Use template**.
-3. Permissions: `Zone` · `DNS` · `Edit` (already set by the template).
-4. Zone Resources: `Include` · `Specific zone` · `polcarboni.dev`.
-5. **Continue to summary** → **Create Token**. Copy it (shown only once).
+The Cloudflare plugin needs two permissions on the zone: **read the zone**
+(to find `polcarboni.dev`'s ID) and **edit its DNS** (the temporary record).
 
-**Expected:** the summary says *"All zones - DNS:Edit"* is **not** there,
-only `polcarboni.dev - DNS:Edit`.
+Open `https://dash.cloudflare.com/profile/api-tokens` → **Create Token**. The
+dashboard's form (2026-12) has four parts:
+
+| Field | Value |
+|---|---|
+| Token name | `caddy-lab-dns` (any name that says what it is for) |
+| Policies | Resource: **Specific zone `polcarboni.dev`** (not all zones). Permissions: **Zone: Read** and **DNS: Edit** |
+| Expiration | Empty (no end date): Caddy renews the certificate every ~60 days and needs the token then. Revoke it by hand if it ever leaks |
+| IP address filtering | Empty: the home connection's public address can change |
+
+Create it and copy it (shown only once). Never paste it into a chat, a
+commit or a shell command.
+
+**Expected:** the token's summary lists only `polcarboni.dev`, with Zone Read
+and DNS Edit; no "All zones".
+
+(Older dashboards: profile → **API Tokens** → **Create Token** → template
+**Edit zone DNS**, then add **Zone · Zone · Read** next to the template's
+**Zone · DNS · Edit**, zone resources `Include · Specific zone · polcarboni.dev`.)
 
 ### 2.2 Token on the Pi
 
