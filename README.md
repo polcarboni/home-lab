@@ -133,6 +133,7 @@ read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
 | [0014](docs/adr/0014-public-translate-page.md) | Public translate page at polcarboni.dev/translate/ (testing) |
 | [0015](docs/adr/0015-website-from-private-repo.md) | Website deployed from its private repository |
 | [0016](docs/adr/0016-vpn-only-lab-site.md) | VPN-only lab site at lab.polcarboni.dev (Proposed) |
+| [0017](docs/adr/0017-live-view-agent-fixed-user.md) | Live view agent runs as a fixed system user (Proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
