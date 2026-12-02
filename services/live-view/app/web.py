@@ -57,8 +57,14 @@ def snapshot(app: web.Application) -> dict:
     }
 
 
+# Browsers must ask before reusing the page or app.js (they still keep a copy;
+# unchanged = a short "304 Not Modified"). Without this, a browser can keep an
+# old app.js after an update, even across a normal reload.
+NO_CACHE = {"Cache-Control": "no-cache"}
+
+
 async def page(request: web.Request) -> web.FileResponse:
-    return web.FileResponse(request.app["page"])   # read on every request: edit + F5 is enough
+    return web.FileResponse(request.app["page"], headers=NO_CACHE)   # read on every request: edit + F5 is enough
 
 
 async def script(request: web.Request) -> web.FileResponse:
@@ -66,7 +72,7 @@ async def script(request: web.Request) -> web.FileResponse:
     folder = os.path.dirname(request.app["page"])
     for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
         if os.path.isfile(f):
-            return web.FileResponse(f)
+            return web.FileResponse(f, headers=NO_CACHE)
     raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
 
 
