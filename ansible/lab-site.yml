@@ -120,7 +120,10 @@
 
     # Only these three folders: no website pages end up on the lab site.
     # Files deleted from the website stay here until removed by hand (runbook).
+    # No diff: these files are the website's, reviewed in the website repo
+    # (the dry run still lists which folders change).
     - name: Look files (website css/, js/, img/)
+      diff: false
       ansible.builtin.copy:
         src: "{{ lab_site_build_dir }}/_site/{{ item }}"
         dest: "{{ lab_site_root }}/{{ item }}"
@@ -271,3 +274,5 @@
         name: caddy
         state: restarted
         daemon_reload: true
+      # First dry run: the unit doesn't exist yet; ignored in --check only.
+      ignore_errors: "{{ ansible_check_mode }}"
