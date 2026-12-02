@@ -43,7 +43,7 @@ inventory [live_view] ──── generates ───▶ /etc/lab-live/agents.j
 | `ansible/live-view.yml` | The playbook: part 1 agents (`[live_view]`), part 2 viewer (`[live_view_viewer]`) |
 | `ansible/inventory.ini`: `[live_view]`, `[live_view_viewer]`, `lab_live_listen`, `lab_live_jtop` | Which servers; the Pi on localhost; jtop on the Jetson. Defaults in `group_vars/all/main.yml` |
 | `services/live-view/agent/agent.py` | `/opt/lab-live/agent.py` |
-| `ansible/templates/lab-live-agent.socket.j2`, `lab-live-agent@.service.j2` | `/etc/systemd/system/` (throw-away user, read-only system, 128 MB, max 1 h) |
+| `ansible/templates/lab-live-agent.socket.j2`, `lab-live-agent@.service.j2` | `/etc/systemd/system/` (fixed system user `lab-live`, [ADR 0017](../adr/0017-live-view-agent-fixed-user.md); read-only system, 128 MB, max 1 h) |
 | `services/live-view/app/agents.py`, `cli.py` | Pi: `/opt/lab-live/app/`, started by `/usr/local/bin/lab-live` |
 | `ansible/templates/lab-live-agents.json.j2` | Pi: `/etc/lab-live/agents.json`. Other servers' Tailscale addresses are looked up during the run (`tailscale ip -4`), never stored in the repo |
 | `ansible/files/firewall/nvidia-jetson-orin-nx.rules.v4` / `.v6`, rule 8 | `9101` open on `tailscale0` |
@@ -75,10 +75,26 @@ run). Real run: `failed=0`, `ignored=0`.
 systemctl status lab-live-agent.socket --no-pager     # active (listening)
 timeout 4 cat < /dev/tcp/127.0.0.1/9101               # 3 JSON lines (Jetson: with gpu_pct, power_w)
 sleep 2; systemctl list-units 'lab-live-agent@*' --no-pager   # 0 loaded units
+getent passwd lab-live                                # lab-live:x:<below 1000>:…:/nonexistent:/usr/sbin/nologin
 ```
 
 (Right after `cat` ends, the agent may still show for up to 1 s: it notices
 the viewer left at its next line.)
+
+**Check the users list** (format v2) on each server, readable. `head -2` stops
+after two lines by itself; don't use `timeout` in front of a pipe like this:
+it stops the whole chain and nothing is printed ("Terminated").
+
+```bash
+head -2 < /dev/tcp/127.0.0.1/9101 | tail -1 | python3 -c '
+import json,sys; m=json.loads(sys.stdin.read()); print("format v", m["v"], "| values:", [k for k in m if k not in ("v","host","time","users")])
+for u in m.get("users", []): print(" ", u["type"], u["name"], "| sessions", u["sessions"], "| from", u["from"])'
+```
+
+Expected: `format v 2`, the values (Jetson: also `gpu_pct`, `gpu_temp_c`,
+`power_w`), then one line per user: you as `ssh <name> | sessions 1 | from
+['100.x.y.z']`, `service <number>` for programs running as temporary users,
+and `system`. No user lines: `journalctl -u 'lab-live-agent@*' --since -5min`.
 
 **Rollback** (each server):
 

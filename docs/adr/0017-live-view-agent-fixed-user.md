@@ -1,6 +1,6 @@
 # ADR 0017: Live view agent runs as a fixed system user
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-02: applied on the Pi and the Jetson, users list checked)
 - **Date:** 2026-12-02
 
 ## Context

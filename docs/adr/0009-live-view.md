@@ -42,6 +42,8 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
   power) for as long as the connection is open. No web server, no login: it
   only talks to the web app. Runs as a throw-away system user
   (`DynamicUser`), on the Jetson with the `jtop` group to read jtop.
+  *(2026-12-02: now a fixed system user `lab-live`, see
+  [ADR 0017](0017-live-view-agent-fixed-user.md).)*
 - **Web app (backend):** Python with `aiohttp` (Debian package). Serves the
   page; pushes the numbers to the browser with Server-Sent Events. It keeps
   **one** connection per machine, shared by all viewers, and only while there

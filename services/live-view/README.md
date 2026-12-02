@@ -10,7 +10,7 @@ add a server: [runbook](../../docs/runbooks/live-view.md). Plan:
 |---|---|---|
 | `agent/agent.py` | Every server | Runs the collectors (`Base` everywhere, `Jetson` where jtop exists), prints one JSON line per second (message format v1) |
 | [`ansible/templates/lab-live-agent.socket.j2`](../../ansible/templates/lab-live-agent.socket.j2) | Every server | systemd listens on `9101` (Pi: localhost only) and starts one agent per connection |
-| [`ansible/templates/lab-live-agent@.service.j2`](../../ansible/templates/lab-live-agent@.service.j2) | Every server | One agent for one connection, as a throw-away user (+ `jtop` group where `lab_live_jtop`), read-only system; exits when the viewer leaves |
+| [`ansible/templates/lab-live-agent@.service.j2`](../../ansible/templates/lab-live-agent@.service.j2) | Every server | One agent for one connection, as the fixed system user `lab-live` ([ADR 0017](../../docs/adr/0017-live-view-agent-fixed-user.md); + `jtop` group where `lab_live_jtop`), read-only system; exits when the viewer leaves |
 | `app/agents.py` | Pi | One connection per server: keeps the latest values, reconnects every 5 s, marks `offline` |
 | `app/cli.py` | Pi | The `lab-live` command: prints every server once per second |
 
