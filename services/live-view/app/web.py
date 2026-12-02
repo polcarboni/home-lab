@@ -125,6 +125,10 @@ def main() -> None:
     p.add_argument("--idle-exit", type=int, default=None, metavar="SECONDS",
                    help="exit after this long without viewers; 0 = never "
                         "(default: 60 under systemd, 0 when started by hand)")
+    p.add_argument("--look", metavar="DIR",
+                   help="preview only: also serve DIR/css, DIR/js, DIR/img (a website build, "
+                        "e.g. ~/.cache/home-lab/website-deploy/_site). On the Pi, Caddy serves "
+                        "them (ADR 0016), so the service never uses this")
     args = p.parse_args()
 
     sock = systemd_socket()
@@ -144,6 +148,9 @@ def main() -> None:
     app.router.add_get("/", page)
     app.router.add_get("/app.js", script)
     app.router.add_get("/events", events)
+    if args.look:
+        for part in ("css", "js", "img"):
+            app.router.add_static(f"/{part}/", os.path.join(os.path.expanduser(args.look), part))
     app.on_startup.append(start_background)
     app.on_cleanup.append(stop_background)
 

@@ -46,3 +46,21 @@ python3 ~/cli.py --agent raspberrypi=127.0.0.1:9101 --agent nvidia-jetson-orin-n
 Tested 2026-11-22: both servers every second (GPU and power on the Jetson);
 stopping an agent → `offline` (Pi + Jetson); starting it again → back within
 ~5 s (tested on the laptop).
+
+## Preview the page (laptop, website look)
+
+The page uses the website's look ([ADR 0016](../../docs/adr/0016-vpn-only-lab-site.md),
+[lab site runbook](../../docs/runbooks/lab-site.md) section 6). On the Pi,
+Caddy serves those files; on the laptop `web.py --look` does. From `~/home-lab`,
+two terminals:
+
+```bash
+# 1. an agent for the laptop itself
+systemd-socket-activate -l 127.0.0.1:9101 -a --inetd python3 services/live-view/agent/agent.py
+# 2. the page, with the look from the last website deploy (or ~/website/_site)
+python3 services/live-view/app/web.py --agent laptop=127.0.0.1:9101 --look ~/.cache/home-lab/website-deploy/_site
+```
+
+Open `http://127.0.0.1:8090`. `index.html` is read on every load: edit, then
+`Ctrl+Shift+R`. After a change in `web/src/`: `npm run build` in `web/`.
+`Ctrl+C` in both terminals to stop.

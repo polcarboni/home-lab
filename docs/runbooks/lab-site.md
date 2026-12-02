@@ -211,6 +211,27 @@ Rules for a lab page:
   never fixed colours. Then a colour change or dark mode on the website
   reaches the lab by itself.
 - **Lab class names start with `lab-`**, so a future website class can't clash.
+- **Leave out or change a part in the lab page only**, never in the copied
+  files: the lab's `<style>` comes after `style.css` and wins. Example: the
+  live view keeps the website's mountain layers (with their sideways shifts)
+  but freezes them (`.mountain-layer { transform: … !important }`), so they
+  don't move while scrolling.
+
+**The contract: website names the lab relies on.** Values (colours, fonts,
+spacing) can change freely on the website and reach the lab. Renaming or
+removing one of these needs a matching lab change:
+
+| Website name | Used by the lab for | If renamed or removed |
+|---|---|---|
+| `/css/style.css`, `/js/theme.js`, `/js/mountains.js`, `/js/pull-chain.js` | The look | Lab page without it |
+| `header` > `a.name` + `nav` | Where `theme.js` puts the sun/moon button | No theme button |
+| `--bg`, `--text`, `--muted`, `--line` | Lab component colours | Default colours |
+| `.mountain-layer`, `--lift` | Freezing the mountains (live view) | Mountains move again |
+
+**Preview on the laptop** (no Pi, no Caddy): `web.py --look DIR` serves the
+look files itself ([live view README](../../services/live-view/README.md),
+"Preview the page"). `DIR` = `~/.cache/home-lab/website-deploy/_site` (what is
+live) or `~/website/_site` (your unpushed website work).
 
 **Update the look after a website change:** push the website, then
 
@@ -255,5 +276,5 @@ reachable as before (`:8090`).
 | No certificate, `401` / `403` from Cloudflare in the log | Token wrong or not limited to the right zone | Section 2.1, token file content |
 | Certificate takes long, "propagation" in the log | DNS-01 record not yet visible | Wait a minute; Caddy checks on `1.1.1.1` |
 | Browser: name not found | DNS record missing, or **Proxied** | Section 2.3, `dig +short lab.polcarboni.dev` |
-| Page without the look | Live view page doesn't load the look files yet | Section 6 |
+| Page without the look | Look files not on the Pi | `ls /var/www/lab/css/style.css`; run `lab-site.yml --tags look` |
 | `502` from Caddy | Live view socket not listening | `systemctl status lab-live-web.socket` |
