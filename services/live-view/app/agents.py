@@ -9,7 +9,7 @@ import json
 import time
 from dataclasses import dataclass, field
 
-FORMAT_VERSION = 1      # message format the viewer understands (see agent.py)
+FORMAT_VERSION = 2      # message format the viewer understands (see agent.py)
 RETRY_S = 5             # wait between connection attempts
 STALE_S = 5             # no line for this long = treat the machine as offline
 
