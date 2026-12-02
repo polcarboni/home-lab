@@ -74,15 +74,16 @@ class Jetson:
 class Users:
     """Who is active, and what their processes use (field "users", format v2).
 
-    One entry per person (member of ssh-users), per throw-away service user
-    (systemd DynamicUser), and one "system" entry for everyone else.
+    One entry per person (member of ssh-users, or logged in), one per
+    systemd service (from the process's cgroup, e.g. "cloudflared"), and one
+    "system" entry for everything else (kernel, systemd itself, sessions of
+    non-people such as the desktop login screen).
     Sessions come from loginctl (works on every host; psutil.users() is
     empty on Debian trixie). Read every REFRESH_S seconds, not every second.
     """
 
     REFRESH_S = 5
     PEOPLE_GROUP = "ssh-users"
-    DYNAMIC_UIDS = range(61184, 65520)           # systemd's DynamicUser range
 
     def __init__(self) -> None:
         self.cores = psutil.cpu_count() or 1
@@ -114,12 +115,23 @@ class Users:
                                "host": p.get("RemoteHost", ""), "leader": int(p.get("Leader", "0"))})
         return result
 
-    def kind(self, uid: int, name: str, people: set) -> str:
-        if name in people:
-            return "person"
-        if uid in self.DYNAMIC_UIDS:
-            return "service"
-        return "system"
+    @staticmethod
+    def service(pid: int) -> str:
+        """The systemd service a process belongs to ("" = none).
+
+        From /proc/PID/cgroup (cgroup v2, one line "0::/path"), e.g.
+        /system.slice/cloudflared.service -> "cloudflared";
+        a template instance lab-live-agent@3-….service -> "lab-live-agent".
+        """
+        try:
+            with open(f"/proc/{pid}/cgroup") as f:
+                path = f.readline().strip().split("::", 1)[-1]
+        except OSError:                          # process gone, or not readable
+            return ""
+        for part in reversed(path.split("/")):
+            if part.endswith(".service"):
+                return part[: -len(".service")].split("@", 1)[0]
+        return ""
 
     def read(self) -> dict:
         now = time.monotonic()
@@ -145,10 +157,13 @@ class Users:
             info = proc.info
             if info["uids"] is None or info["memory_info"] is None:
                 continue                         # process gone or not readable
-            uid = info["uids"].real
-            name = info["username"] or str(uid)
-            kind = self.kind(uid, name, people)
-            e = line("system" if kind == "system" else name, kind if kind != "person" else "processes")
+            name = info["username"] or str(info["uids"].real)
+            if name in people:                   # a person's process, wherever it runs
+                e = line(name, "processes")
+            elif unit := self.service(proc.pid):
+                e = line(unit, "service")
+            else:
+                e = line("system", "system")
             e["procs"] += 1
             e["cpu_pct"] += (info["cpu_percent"] or 0.0) / self.cores   # % of the whole machine
             e["mem_mb"] += info["memory_info"].rss / 2**20
@@ -171,7 +186,10 @@ class Users:
 
         for e in lines.values():
             e["cpu_pct"], e["mem_mb"] = round(e["cpu_pct"], 1), round(e["mem_mb"], 1)
-        self.last = sorted(lines.values(), key=lambda e: (e["type"] == "system", e["name"]))
+        # People first, then services, then "system"; by name inside each
+        # group, so rows don't jump around between refreshes.
+        group = {"service": 1, "system": 2}
+        self.last = sorted(lines.values(), key=lambda e: (group.get(e["type"], 0), e["name"]))
         return {"users": self.last}
 
 
