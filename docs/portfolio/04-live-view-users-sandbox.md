@@ -141,10 +141,68 @@ list, and the details of my SSH session (remote, from the laptop's Tailscale
 address). So the fix is to run the agent as a fixed system user
 ([ADR 0017](../adr/0017-live-view-agent-fixed-user.md)).
 
+## 5. The fix, applied
+
+The agent's service file: `DynamicUser=yes` replaced by a fixed system user
+`lab-live` (created by Ansible), all other sandbox settings unchanged
+([ADR 0017](../adr/0017-live-view-agent-fixed-user.md)). Dry run first, then
+applied to both servers:
+
+```console
+$ ansible-playbook live-view.yml --tags agent --check --diff -K
+…
+TASK [Agent service (one agent per connection)] ****
+-# Throw-away system user, created only while the agent runs.
+-DynamicUser=yes
++# Fixed system user, created by live-view.yml (ADR 0017): no password, no
++# login, no home. Not DynamicUser: the system bus (D-Bus) refuses temporary
++# users, so loginctl (who is logged in) would fail.
++User=lab-live
++Group=lab-live
+…
+nvidia-jetson-orin-nx      : ok=11   changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+raspberrypi                : ok=10   changed=4    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+```
+
+🍓 / Jetson: the new user (system user, no home, no login):
+
+```console
+polcarboni@raspberrypi:~ $ getent passwd lab-live
+lab-live:x:996:981::/nonexistent:/usr/sbin/nologin
+polcarboni@NVIDIA-Jetson-Orin-NX:~$ getent passwd lab-live
+lab-live:x:999:993::/nonexistent:/usr/sbin/nologin
+```
+
 ## Result
 
-(pending: the decision is [ADR 0017](../adr/0017-live-view-agent-fixed-user.md);
-before/after of the agent's `users` field once applied.)
+Before: the agent's lines had no `users` field. After: one connection to each
+agent, the second line printed readably.
+
+```console
+polcarboni@raspberrypi:~ $ head -2 < /dev/tcp/127.0.0.1/9101 | tail -1 | python3 -c '…'
+format v 2 | values: ['cpu_pct', 'mem_pct', 'disk_pct', 'temp_c']
+  service 62260 | sessions 0 | from []
+  service 62324 | sessions 0 | from []
+  service 65053 | sessions 0 | from []
+  ssh polcarboni | sessions 1 | from ['100.64.0.1']
+  system system | sessions 0 | from []
+
+polcarboni@NVIDIA-Jetson-Orin-NX:~$ head -2 < /dev/tcp/127.0.0.1/9101 | tail -1 | python3 -c '…'
+format v 2 | values: ['cpu_pct', 'mem_pct', 'disk_pct', 'temp_c', 'gpu_pct', 'gpu_temp_c', 'power_w']
+  service 62324 | sessions 0 | from []
+  ssh polcarboni | sessions 1 | from ['100.64.0.1']
+  system system | sessions 0 | from []
+```
+
+My SSH session shows on both servers (from the laptop's Tailscale address),
+and the Jetson still has its GPU values: the `jtop` group works with the
+fixed user too. The `service <number>` lines are programs running as
+temporary users (`DynamicUser`), still shown by number.
+
+A side lesson from checking: my first check command was
+`timeout 4 cat < /dev/tcp/… | tail -1 | python3 …`, which printed only
+"Terminated". `timeout` in front of a pipe stopped the whole chain; `head -2`
+(stop after two lines) does the same job cleanly.
 
 ## What I took away
 
