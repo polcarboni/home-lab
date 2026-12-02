@@ -1,0 +1,47 @@
+# Managed by Ansible (home-lab, lab-site.yml, ADR 0016). Local changes are overwritten.
+# Lab site: https://{{ lab_site_domain }}, VPN only.
+#   - Listens only on the Pi's Tailscale IP ({{ lab_site_bind }}), port 443;
+#     the firewall also allows 443 only on tailscale0.
+#   - Certificate: Let's Encrypt, DNS-01 through the Cloudflare API (token from
+#     {{ caddy_token_file }}, read by systemd). No port opened to the internet.
+#   - /css/, /js/, /img/: the website's look, copied from its build ({{ lab_site_root }}).
+#   - Everything else: the live view page ({{ lab_site_backend }}).
+
+{
+	# No config API: through it any local user could change Caddy.
+	# Config changes = service restart (Ansible handler).
+	admin off
+
+	# HTTPS only: no port 80 listener for redirects (.dev is HTTPS-only anyway).
+	auto_https disable_redirects
+}
+
+https://{{ lab_site_domain }} {
+	bind {{ lab_site_bind }}
+
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		# Check the challenge record on a public resolver, not the home router or MagicDNS.
+		resolvers 1.1.1.1 1.0.0.1
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		-Server
+	}
+
+	# The website's look (never edited here: change it in the website repo).
+	@look path /css/* /js/* /img/*
+	handle @look {
+		root * {{ lab_site_root }}
+		file_server
+	}
+
+	# Everything else: the live view (web.py). Its /events stream
+	# (text/event-stream) is passed on at once, not buffered.
+	handle {
+		reverse_proxy {{ lab_site_backend }}
+	}
+}

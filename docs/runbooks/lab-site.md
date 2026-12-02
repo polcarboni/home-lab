@@ -1,0 +1,259 @@
+# Runbook: lab site (`lab.polcarboni.dev`, VPN only)
+
+Goal: `https://lab.polcarboni.dev` opens the lab's web pages (today: the live
+view) with a trusted certificate, **only over the VPN**, in the website's look
+([ADR 0016](../adr/0016-vpn-only-lab-site.md)).
+
+Status: written 2026-12-02, **not applied yet**.
+
+## 1. How it works
+
+```
+browser on the tailnet ── https://lab.polcarboni.dev
+   │  DNS (Cloudflare, "DNS only"): lab → the Pi's Tailscale IP
+   ▼
+Pi, Tailscale IP :443 ── Caddy (certificate: Let's Encrypt, DNS-01 via the Cloudflare API)
+   ├─ /css/*, /js/*, /img/*  → /var/www/lab/   (the website's look, copied)
+   └─ everything else        → 127.0.0.1:8090  (live view, web.py)
+```
+
+| Who / from where | Result |
+|---|---|
+| Tailnet device (admin or member) | ✅ the page |
+| Home network, VPN off | ❌ times out: Caddy listens only on the Tailscale IP, firewall allows 443 only on `tailscale0` |
+| Internet | ❌ the name points to a `100.x` address, which leads nowhere outside the tailnet |
+
+**Repo file → server:**
+
+| File in the repo | Becomes / does |
+|---|---|
+| `ansible/lab-site.yml` | The playbook: look files (`--tags look`) and Caddy (`--tags caddy`) |
+| `ansible/inventory.ini` `[lab_site]` (`lab_site_domain`) | Which host, which name |
+| `ansible/group_vars/lab_site.yml` | Folders, Caddy versions, token file path |
+| `ansible/templates/Caddyfile.j2` | `/etc/caddy/Caddyfile` (Tailscale IP filled in during the run, never stored in the repo) |
+| `ansible/templates/caddy.service.j2` | `/etc/systemd/system/caddy.service` (user `caddy`, read-only system, only port 443) |
+| `scripts/build-caddy.sh` | Laptop: builds the Caddy binary with the Cloudflare plugin (Docker) |
+| `ansible/files/firewall/raspberrypi.nft`, rule 10 | `443` open on `tailscale0` (applied by `firewall.yml`) |
+| Website repo (pushed `main`) | `css/`, `js/`, `img/` → `/var/www/lab/` |
+
+**Not in the repo, by hand (section 2):** the Cloudflare token (on the Pi
+only), the DNS record (Cloudflare dashboard), the Caddy binary (laptop,
+`~/.cache/home-lab/caddy/`).
+
+`website.yml` is not used or changed: `lab-site.yml` fetches and builds the
+website in its own folder (`~/.cache/home-lab/lab-site-build`), and copies
+only the look folders to the lab site. The public site is never touched.
+
+All Ansible commands run on the **laptop**, from `~/home-lab/ansible`.
+
+---
+
+## 2. Once, by hand
+
+### 2.1 Cloudflare token (for the certificate)
+
+Caddy proves to Let's Encrypt that it owns the name by creating a temporary
+DNS record (`_acme-challenge.lab…`). For that it needs a token that may edit
+DNS, **for this one domain only**.
+
+1. Cloudflare dashboard → your profile (top right) → **API Tokens** → **Create Token**.
+2. Template **Edit zone DNS** → **Use template**.
+3. Permissions: `Zone` · `DNS` · `Edit` (already set by the template).
+4. Zone Resources: `Include` · `Specific zone` · `polcarboni.dev`.
+5. **Continue to summary** → **Create Token**. Copy it (shown only once).
+
+**Expected:** the summary says *"All zones - DNS:Edit"* is **not** there,
+only `polcarboni.dev - DNS:Edit`.
+
+### 2.2 Token on the Pi
+
+On the Pi. `nano` keeps the token out of the shell history:
+
+```bash
+sudo install -d -m 0755 /etc/caddy
+sudo install -m 0600 -o root -g root /dev/null /etc/caddy/cloudflare.env
+sudo nano /etc/caddy/cloudflare.env
+```
+
+Write one line, save (`Ctrl+O`, `Enter`, `Ctrl+X`):
+
+```
+CLOUDFLARE_API_TOKEN=paste-the-token-here
+```
+
+**Check:**
+
+```bash
+sudo ls -l /etc/caddy/cloudflare.env      # -rw------- 1 root root  ...
+cat /etc/caddy/cloudflare.env             # Permission denied (as your user: good)
+```
+
+The playbook stops if the file is missing, not owned by root or not `0600`.
+
+### 2.3 DNS record
+
+1. On the Pi: `tailscale ip -4` → its Tailscale IPv4 (`100.x.y.z`).
+2. Cloudflare dashboard → `polcarboni.dev` → **DNS** → **Records** → **Add record**:
+
+| Field | Value |
+|---|---|
+| Type | `A` |
+| Name | `lab` |
+| IPv4 address | the Pi's Tailscale IP |
+| Proxy status | **DNS only** (grey cloud). Proxied would send the traffic through Cloudflare, which can't reach a `100.x` address |
+| TTL | Auto |
+
+**Check** (laptop):
+
+```bash
+dig +short lab.polcarboni.dev     # the Pi's Tailscale IP (100.x.y.z)
+```
+
+### 2.4 Caddy binary
+
+On the laptop, from `~/home-lab` (versions as in `group_vars/lab_site.yml`):
+
+```bash
+scripts/build-caddy.sh 2.11.9 0.2.4
+```
+
+Downloads the image `caddy:2.11.9-builder` and builds for the Pi (a few minutes
+the first time). **Expected:** last lines `Built: …/caddy-2.11.9-cf0.2.4-linux-arm64`,
+`ELF 64-bit … ARM aarch64`, and a `sha256` line. The playbook shows the same
+checksum before copying.
+
+---
+
+## 3. Firewall: open 443 on `tailscale0`
+
+Rule 10 in `files/firewall/raspberrypi.nft`. Firewall change: **keep an SSH
+session to the Pi open** until the check below passes from a new session.
+
+```bash
+ansible-playbook firewall.yml --check --diff -K --limit raspberrypi   # dry run: only rule 10 added
+ansible-playbook firewall.yml --diff -K --limit raspberrypi
+```
+
+**Check** (new session): `ssh raspberrypi` still works, and
+
+```bash
+sudo nft list ruleset | grep 'dport 443'   # iifname "tailscale0" tcp dport 443 accept comment "lab site"
+```
+
+**Rollback:** remove rule 10 from the file, run `firewall.yml` again.
+
+---
+
+## 4. Apply the playbook
+
+```bash
+ansible-playbook lab-site.yml --check --diff -K   # dry run
+ansible-playbook lab-site.yml --diff -K           # apply
+```
+
+**Expected (dry run):** `Look from website <commit> (main)`, the look folders and
+the Caddy files as new, the Caddy checksum line. The last task (*Caddy enabled
+at boot and running*) fails and is *ignored* (the service doesn't exist yet in
+a dry run). **Real run:** `failed=0`, `ignored=0`.
+
+The first start asks Let's Encrypt for the certificate (DNS-01): it takes
+up to about a minute.
+
+## 5. Check
+
+On the Pi:
+
+```bash
+systemctl status caddy --no-pager                     # active (running)
+sudo ss -tlnp | grep ':443'                           # only <Tailscale IP>:443, users:(("caddy",…))
+journalctl -u caddy --no-pager | grep -i 'certificate obtained'   # one line, for lab.polcarboni.dev
+```
+
+**Positive tests** (laptop, VPN on):
+
+| Test | Expected |
+|---|---|
+| Open `https://lab.polcarboni.dev` in the browser | The live view, padlock (Let's Encrypt), no warning |
+| `curl -sI https://lab.polcarboni.dev/css/style.css \| head -1` | `HTTP/2 200` |
+| Phone with Tailscale, as a member | The live view |
+
+**Negative tests:**
+
+| Test | Expected |
+|---|---|
+| Phone: Tailscale **off**, open `https://lab.polcarboni.dev` | Fails (times out) |
+| Laptop: `curl -m 5 -sI http://lab.polcarboni.dev` (port 80) | No answer (Caddy has no port 80) |
+| Laptop, at home: `curl -m 5 -sI --resolve lab.polcarboni.dev:443:<Pi home IP> https://lab.polcarboni.dev` | Times out (not on the home network) |
+| `curl -sI https://lab.polcarboni.dev/index.html` | Comes from the live view, not a website page (only `css/`, `js/`, `img/` are copied) |
+
+---
+
+## 6. The website's look on lab pages
+
+How lab pages use the website's style, but with their own elements and layout:
+
+| Layer | What | Where it comes from | Edited where |
+|---|---|---|---|
+| 1. Look | `/css/style.css`, `/js/theme.js`, `/js/mountains.js`, `/js/pull-chain.js`, `/img/` | Copied from the website build by `lab-site.yml --tags look` | **Only in the website repo**, never on the lab side |
+| 2. Lab components | Cards, tables, status colours… | Lab code | Lab |
+| 3. Page | The page's layout and data (live view; later admin pages) | Lab code | Lab |
+
+Rules for a lab page:
+
+- **Load the look** like the website does (`site/_includes/base.njk` in the
+  website repo): `style.css`, then `theme.js` and `mountains.js`, then
+  `pull-chain.js` with `defer`.
+- **Use the website's header shape**: `<header><a class="name" href="/">…</a><nav>…</nav></header>`.
+  `theme.js` adds the sun/moon button into `header nav`; `pull-chain.js` hangs
+  from that button. The menu links themselves are the lab's own.
+- **Lab components use only the website's variables** (`--bg`, `--text`,
+  `--text-soft`, `--muted`, `--line`, `--card-border`, `--hover-shadow`, …),
+  never fixed colours. Then a colour change or dark mode on the website
+  reaches the lab by itself.
+- **Lab class names start with `lab-`**, so a future website class can't clash.
+
+**Update the look after a website change:** push the website, then
+
+```bash
+ansible-playbook lab-site.yml --diff -K --tags look
+```
+
+The website version in use is on the Pi: `cat /var/lib/lab-site/look-version`.
+Files deleted from the website stay in `/var/www/lab/` until removed by hand.
+
+## 7. Update Caddy
+
+1. Latest version: `gh api repos/caddyserver/caddy/releases/latest -q .tag_name`,
+   plugin: `gh api repos/caddy-dns/cloudflare/tags -q '.[0].name'`.
+2. Change `caddy_version` / `caddy_cloudflare_version` in `group_vars/lab_site.yml`.
+3. `scripts/build-caddy.sh <caddy> <plugin>`, then `lab-site.yml --tags caddy` (dry run, apply).
+4. Check: section 5. **Rollback:** the old versions back in `group_vars`, run again
+   (the old binary is still in `~/.cache/home-lab/caddy/`).
+
+## 8. Rollback (remove the lab site)
+
+On the Pi:
+
+```bash
+sudo systemctl disable --now caddy
+sudo rm /etc/systemd/system/caddy.service /usr/local/bin/caddy /etc/caddy/Caddyfile
+sudo systemctl daemon-reload
+sudo rm -r /var/www/lab /var/lib/lab-site /var/lib/caddy
+sudo userdel caddy
+sudo rm /etc/caddy/cloudflare.env && sudo rmdir /etc/caddy
+```
+
+Then: firewall rule 10 out (section 3), the `lab` DNS record deleted, and the
+token **revoked** in Cloudflare (API Tokens → … → Delete). The live view stays
+reachable as before (`:8090`).
+
+## 9. Troubleshooting
+
+| Symptom | Likely cause | Check |
+|---|---|---|
+| Caddy restarts at boot, `cannot assign requested address` | Tailscale IP not up yet | Normal for a few seconds: `Restart=on-failure` tries again every 5 s |
+| No certificate, `401` / `403` from Cloudflare in the log | Token wrong or not limited to the right zone | Section 2.1, token file content |
+| Certificate takes long, "propagation" in the log | DNS-01 record not yet visible | Wait a minute; Caddy checks on `1.1.1.1` |
+| Browser: name not found | DNS record missing, or **Proxied** | Section 2.3, `dig +short lab.polcarboni.dev` |
+| Page without the look | Live view page doesn't load the look files yet | Section 6 |
+| `502` from Caddy | Live view socket not listening | `systemctl status lab-live-web.socket` |

@@ -48,6 +48,8 @@ Pi :443 on tailscale0 ── Caddy (HTTPS, Let's Encrypt via DNS-01)
 | **Who** | **Everyone on the tailnet** (admins and members, level 2) sees every page. Today there is only the live view, which members may already see |
 | **Firewall (Pi)** | Open `443` on `tailscale0`; remove the `8090` rule; the live view socket listens on `127.0.0.1:8090` only |
 | **Tailscale policy** | Members → `tag:gateway`: `tcp:443` only (drop `tcp:8090`) |
+| **Look** | The website's `css/`, `js/`, `img/`, copied from its build (last pushed `main`) to the lab site at deploy time; lab pages add their own elements on top, using only the website's CSS variables. Nothing of the website is committed here |
+| **Deploy** | New playbook `lab-site.yml` (look + Caddy); `website.yml` unchanged |
 
 ### Phase 2 (later, before the admin GUI): per-page access
 
@@ -102,8 +104,10 @@ protection.
 - `8090` is no longer reached directly; README Services table and the live view
   runbook change.
 
-## Open points (decide in the runbook)
+## Open points (decided 2026-12-02, [runbook](../runbooks/lab-site.md))
 
-- How to install Caddy **with the Cloudflare DNS plugin** (custom build with
-  `xcaddy` on the laptop, or a prebuilt one).
-- Where the Cloudflare token is stored and how Ansible puts it on the Pi.
+| Point | Decision | Not chosen |
+|---|---|---|
+| Caddy with the Cloudflare DNS plugin | Built on the laptop with `xcaddy` inside Caddy's official builder Docker image (`scripts/build-caddy.sh`), pinned versions; Ansible copies the binary | Prebuilt download (version not pinned); apt package + `add-package` (an `apt upgrade` drops the plugin) |
+| Cloudflare token | Placed **by hand** on the Pi (`/etc/caddy/cloudflare.env`, root, `0600`), read by systemd; Ansible only checks it exists. Token limited to DNS edit on `polcarboni.dev` | Ansible Vault (not set up yet; possible later) |
+| Website look | Copied from the website build by `lab-site.yml` (own build folder) | Loaded from `https://polcarboni.dev` at runtime (needs internet; scripts from the public site would run in future admin pages); built in the website repo (mixes public and VPN-only pages in one build) |

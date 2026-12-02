@@ -1,0 +1,42 @@
+# Managed by Ansible (home-lab, lab-site.yml, ADR 0016). Local changes are overwritten.
+# Caddy for the lab site: HTTPS on the Tailscale IP, port 443.
+# Log: journalctl -u caddy
+[Unit]
+Description=Caddy, lab site (ADR 0016)
+Documentation=https://caddyserver.com/docs/
+# Binds to the Tailscale IP: start after tailscaled; if the address is not
+# there yet at boot, the start fails and systemd tries again (Restart=).
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=caddy
+Group=caddy
+# Read by systemd (as root) before Caddy starts: the token file stays root-only.
+EnvironmentFile={{ caddy_token_file }}
+# Certificates and Caddy's own state: /var/lib/caddy (created by StateDirectory).
+StateDirectory=caddy
+Environment=XDG_DATA_HOME=/var/lib/caddy XDG_CONFIG_HOME=/var/lib/caddy/config
+ExecStart=/usr/local/bin/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+TimeoutStopSec=5s
+Restart=on-failure
+RestartSec=5s
+
+# Port 443 without root; nothing else.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+# Read-only system; writes only to its state folder.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
