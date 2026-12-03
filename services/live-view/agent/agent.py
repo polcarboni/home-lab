@@ -193,14 +193,34 @@ class Users:
         return {"users": self.last}
 
 
-def start_collectors() -> list:
-    collectors = []
-    for cls in (Base, Jetson, Users):
+RETRY_S = 30                                    # try a collector that failed to start again after this long
+
+
+def start_collectors(classes: list, collectors: list) -> list:
+    """Start each class into collectors; return the ones to try again later.
+
+    ImportError = the library isn't installed here (no jtop on the Pi): never
+    retried. Any other error may pass (e.g. at boot the agent can start before
+    the jtop service): retried every RETRY_S seconds.
+    """
+    retry = []
+    for cls in classes:
         try:
             collectors.append(cls())
-        except Exception as e:                   # e.g. no jtop on the Pi: skip it
+            if cls in _failed_start:
+                log(f"collector {cls.__name__} started")
+        except ImportError as e:
             log(f"collector {cls.__name__} not used: {type(e).__name__}: {e}")
-    return collectors
+        except Exception as e:
+            err = f"{type(e).__name__}: {e}"
+            if _failed_start.get(cls) != err:   # log once, not every RETRY_S
+                log(f"collector {cls.__name__} not started, retrying every {RETRY_S} s: {err}")
+            _failed_start[cls] = err
+            retry.append(cls)
+    return retry
+
+
+_failed_start: dict = {}                        # collector class -> last start error
 
 
 _last_error: dict = {}                          # collector name -> last error text
@@ -224,10 +244,15 @@ def read_all(collectors: list) -> dict:
 
 
 def main() -> None:
-    collectors = start_collectors()
+    collectors: list = []
+    retry = start_collectors([Base, Jetson, Users], collectors)
+    next_retry = time.monotonic() + RETRY_S
     try:
         while True:
             time.sleep(1)
+            if retry and time.monotonic() >= next_retry:
+                retry = start_collectors(retry, collectors)
+                next_retry = time.monotonic() + RETRY_S
             print(json.dumps(read_all(collectors)), flush=True)
     except BrokenPipeError:                      # the viewer disconnected
         # Send any leftover output to /dev/null, so Python exits quietly.
