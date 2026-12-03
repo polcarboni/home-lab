@@ -42,8 +42,8 @@ are added over time._
 |---|---|---|---|---|
 | Grafana: dashboards | Pi | `http://raspberrypi:3000` | Owner (login required) | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Prometheus: stats, 30 days | Pi | `http://raspberrypi:9090` | Owner | [Monitoring runbook](docs/runbooks/monitoring.md) |
-| Live view page | Pi | `http://raspberrypi:8090` (starts on demand) | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
-| Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; **being set up**) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
+| Live view page | Pi | `https://lab.polcarboni.dev` (through the lab site; starts on demand). Still also `http://raspberrypi:8090` until that port is closed | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; split DNS in the Tailscale console for members) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
 | Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md) |
 | pol-tube: channel video page | Pi | **Public:** `https://polcarboni.dev/tube/` (same nginx and tunnel; list rebuilt 07:00 / 18:00 by `tube-build.timer`) | Everyone (level 1) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md) |
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
@@ -143,7 +143,7 @@ Early setup. SSH hardened on all nodes (key-only); users and groups managed with
 Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
 reach only the Pi's web port and SSH); monitoring with Prometheus (both machines,
 30 days of data) and Grafana dashboards; live view of the lab machines' usage
-(see [Services](#services)); automatic Debian / Ubuntu updates every night;
+at `https://lab.polcarboni.dev`, VPN only (see [Services](#services)); automatic Debian / Ubuntu updates every night;
 public website `polcarboni.dev` through a Cloudflare Tunnel, with the pol-tube
 and translate pages (translate: testing). Next: the translator API on the
 Jetson ([ADR 0013](docs/adr/0013-translator-api.md), Proposed).
