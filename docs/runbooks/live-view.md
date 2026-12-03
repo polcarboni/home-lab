@@ -5,8 +5,10 @@ the Pi ([ADR 0009](../adr/0009-live-view.md)). The code is edited only on the
 laptop; one Ansible command updates every server. Nothing runs while nobody
 watches.
 
-Status: installed and checked 2026-11-22 (Pi + Jetson, section 3). Web page: later
-([plan](../plans/live-view.md), step e).
+Status: terminal viewer installed and checked 2026-11-22 (Pi + Jetson, section 3).
+Web page live since 2026-12-02 at `https://lab.polcarboni.dev`, VPN only
+(section 2.5; [lab site runbook](lab-site.md)). Agents v2 (users table) as the
+fixed user `lab-live` ([ADR 0017](../adr/0017-live-view-agent-fixed-user.md)).
 
 ## 1. How it works
 
@@ -156,6 +158,37 @@ address: fine on screen, never paste it into the repo.
 
 **Rollback** (Pi): `sudo rm -rf /opt/lab-live/app /etc/lab-live /usr/local/bin/lab-live`
 
+### 2.5 Web page
+
+Part 2 of the playbook also installs the page: `web.py` (Python, `aiohttp`),
+`index.html` and `app.js` (built from TypeScript **on the laptop**, `npm ci` +
+`npm run build`; the Pi needs no Node.js), and `lab-live-web.socket` on port
+`8090`. systemd starts `web.py` on the first visit; it exits by itself 60 s
+after the last page was closed. Visitors open it through Caddy at
+`https://lab.polcarboni.dev` ([ADR 0016](../adr/0016-vpn-only-lab-site.md));
+the look files (`/css/`, `/js/`, `/img/`) come from Caddy too, so the page
+needs the lab site.
+
+Only the page part: `ansible-playbook live-view.yml --tags viewer --check --diff -K`,
+then without `--check`. A running `web.py` is restarted by the handler
+"Restart web page if running".
+
+**Check** (laptop, VPN on):
+
+```bash
+curl -sSI https://lab.polcarboni.dev/app.js | grep -iE '^(HTTP|cache-control)'
+```
+
+Expected: `HTTP/2 200` and `cache-control: no-cache` (browsers ask before
+reusing their copy, so they get a new `app.js` after an update). Then the
+page in the browser: one card per server, values every second.
+
+Log (visitors connecting and leaving, idle exit): `journalctl -u lab-live-web`.
+
+**Rollback** (Pi): `sudo systemctl disable --now lab-live-web.socket lab-live-web.service`,
+then `sudo rm -rf /opt/lab-live/web /etc/systemd/system/lab-live-web.*` and
+`sudo systemctl daemon-reload`.
+
 ---
 
 ## 3. Checks (all passed 2026-11-22)
@@ -178,12 +211,20 @@ address would also give `exit 124`.
 
 ## 4. After a code change
 
-1. Edit and test on the laptop ([README](../../services/live-view/README.md): "Try it by hand").
+1. Edit and test on the laptop ([README](../../services/live-view/README.md): "Try it by hand",
+   "Preview the page").
 2. `ansible-playbook live-view.yml --check --diff -K`: only the files you changed.
-3. `ansible-playbook live-view.yml --diff -K`.
+   Only one part: `--tags agent` (every server) or `--tags viewer` (the Pi: `web.py`, the page).
+3. `ansible-playbook live-view.yml --diff -K` (same tags).
+4. **Check on the live system**, not only in the repo: e.g. the header in 2.5,
+   or the values on the page. (2026-12-03: a fix was committed but never
+   deployed; only the live check showed it.)
 
-Nothing to restart: the next connection starts the new `agent.py`; a running
-`lab-live` reconnects by itself (at the latest after `RuntimeMaxSec=1h`). If
+Agents: nothing to restart. The next connection starts the new `agent.py`; a
+running viewer keeps its old agent until it reconnects (at the latest after
+`RuntimeMaxSec=1h`). To switch at once: `sudo systemctl stop 'lab-live-agent@*'`
+on that server (the viewer reconnects within ~5 s). The page: the handler
+restarts `web.py`; a normal reload in the browser is enough. If
 you change the **message format**, raise `FORMAT_VERSION` in `agent.py` and
 `agents.py` together.
 
@@ -214,6 +255,10 @@ No policy change (`autogroup:tagged`), no code change: it appears in `lab-live`.
 |---|---|
 | A server always `offline (no answer)` | Policy (the Pi → that server `9101`), its firewall rule, `systemctl status lab-live-agent.socket` there |
 | `offline (Connect call failed …)` | The socket isn't listening: `systemctl status lab-live-agent.socket` |
-| Jetson without GPU values | `journalctl -u 'lab-live-agent@*' -n 20`; `getent group jtop`; `systemctl status jtop` |
+| Jetson without GPU values | `sudo journalctl --since today \| grep 'lab-live-agent:'` (without `sudo` the system log stays empty); `systemctl status jtop`; `ls -l /run/jtop.sock` (group `jtop`) |
+| Jetson without GPU values right after a boot | Normal for up to 30 s: the agent can start before jtop (`collector Jetson not started, retrying every 30 s`), then `collector Jetson started`. The Jetson's clock is wrong for a moment after boot (no battery clock), so log times can look like "yesterday" |
+| The page shows an old version after an update | `curl -sSI https://lab.polcarboni.dev/app.js` must show `cache-control: no-cache`; if not, the Pi runs an old `web.py`: `grep -c NO_CACHE /opt/lab-live/app/web.py` (expected `3`), then `--tags viewer` again |
+| Page: `502` from Caddy | `systemctl status lab-live-web.socket` |
+| (i) panel: "No device info yet", or a Jetson without JetPack / L4T / CUDA | The agent on that server is older than the page: `grep -c device_info /opt/lab-live/agent.py` (expected `2` or more), else `--tags agent`. Running agents keep the old code: `sudo systemctl stop 'lab-live-agent@*'` there, the page reconnects within ~5 s and fetches the new info. Jetson extras appear only once jtop is ready (up to 30 s after a boot) |
 | `lab-live: can't read the list of agents` | `/etc/lab-live/agents.json` missing: run the playbook |
 | Playbook stops at "The jtop group exists" | jetson-stats missing on that server, or `lab_live_jtop=true` on the wrong host |
