@@ -138,6 +138,7 @@
         - agents.py
         - cli.py
         - web.py
+        - history.py
       notify: Restart web page if running
 
     # The page is TypeScript: built here on the laptop (control node), the Pi

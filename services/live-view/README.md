@@ -71,6 +71,27 @@ Message format: `"info"` is an optional object in the first line, still
 format **v2** (an older page or `lab-live` ignores it). Field names as in
 the tables above, sizes in GiB (`mem_total_gb`, `disk_total_gb`).
 
+## Graphs (ADR 0018)
+
+One graph per value under each card; one row of range buttons for all of
+them: **1 min** from the live values (kept in the browser), **1 h, 6 h, 12 h,
+1 day** from Prometheus on the Pi ([ADR 0018](../../docs/adr/0018-live-view-graphs.md)).
+
+```
+page ── /graphs ──────────────────────────▶ web.py: ranges + which values have history
+page ── /history?server=…&metric=…&range=… ▶ web.py ── query_range ──▶ Prometheus (127.0.0.1:9090)
+```
+
+| Topic | How |
+|---|---|
+| Safety | The page sends names only; `app/history.py` builds the query. Anything not in the lists: `400`. Prometheus stays owner-only |
+| Ranges and queries | Built into `app/history.py`; a JSON file with the same shape overrides them (`--graphs`, default `/etc/lab-live/graphs.json` if present) |
+| Matching the cards | Same formulas as the agent: CPU = 1 − idle rate; MEM = (total − available) / total; DISK = used / (used + available), like `df`; TEMP = hottest hwmon sensor |
+| Points | 1 h: every 30 s (Prometheus collects every 30 s); 6 h / 12 h / 1 day: 2 / 4 / 8 min; refreshed every 30 s; gaps where there was no data |
+| No history | GPU, GPU TEMP, POWER (not in Prometheus yet, ADR 0008 phase 5): live minute only |
+| Offline server | Graphs stay, grey, still moving with the time |
+| Preview | `dev/mock_prometheus.py` answers like Prometheus (made-up day, gaps); `preview.sh` starts it |
+
 ## Try it by hand (no install)
 
 `systemd-socket-activate` does the socket's job only while it runs, as your

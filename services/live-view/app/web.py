@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from aiohttp import web
 
 from agents import from_args, from_config, parse_address
+import history
 
 DEFAULT_CONFIG = "/etc/lab-live/agents.json"
 IDLE_CHECK_S = 5
@@ -133,6 +134,27 @@ async def info(request: web.Request) -> web.Response:
                              headers=NO_CACHE)
 
 
+async def graphs(request: web.Request) -> web.Response:
+    """The graph ranges, and which values have history (ADR 0018). Not the queries."""
+    return web.json_response(history.public(request.app["graphs"]), headers=NO_CACHE)
+
+
+async def history_view(request: web.Request) -> web.Response:
+    """/history?server=NAME&metric=KEY&range=ID: past values from Prometheus.
+    Only names from the known lists; anything else is refused (400)."""
+    app, q = request.app, request.query
+    server, metric, range_id = q.get("server", ""), q.get("metric", ""), q.get("range", "")
+    ranges = {r["id"] for r in app["graphs"]["ranges"] if r.get("source") == "history"}
+    if (server not in {a.name for a in app["agents"]} or metric not in app["graphs"]["metrics"]
+            or range_id not in ranges):
+        raise web.HTTPBadRequest(text="unknown server, metric or range\n")
+    try:
+        data = await history.query(app["graphs"], app["prometheus"], server, metric, range_id)
+    except history.HistoryError as e:
+        return web.json_response({"error": str(e)}, status=502, headers=NO_CACHE)
+    return web.json_response(data, headers=NO_CACHE)
+
+
 async def events(request: web.Request) -> web.StreamResponse:
     """Server-Sent Events: one "data: <json>" message per second until the page is closed."""
     app, state = request.app, request.app["state"]
@@ -192,6 +214,11 @@ def main() -> None:
                    help="preview only: also serve DIR/css, DIR/js, DIR/img (a website build, "
                         "e.g. ~/.cache/home-lab/website-deploy/_site). On the Pi, Caddy serves "
                         "them (ADR 0016), so the service never uses this")
+    p.add_argument("--prometheus", default="http://127.0.0.1:9090", metavar="URL",
+                   help="where the history comes from (default: %(default)s, Prometheus on the Pi)")
+    p.add_argument("--graphs", metavar="FILE",
+                   help="graph ranges and queries (JSON); default: /etc/lab-live/graphs.json "
+                        "if it exists, else the built-in ones (history.py)")
     p.add_argument("--dev-reload", action="store_true",
                    help="preview only: the page reloads itself when index.html or app.js changes "
                         "(dev/preview.sh). Never used by the service")
@@ -215,6 +242,13 @@ def main() -> None:
     app.router.add_get("/app.js", script)
     app.router.add_get("/events", events)
     app.router.add_get("/info", info)
+    app.router.add_get("/graphs", graphs)
+    app.router.add_get("/history", history_view)
+    app["prometheus"] = args.prometheus.rstrip("/")
+    try:
+        app["graphs"] = history.load_graphs(args.graphs)
+    except (OSError, ValueError) as e:
+        sys.exit(f"lab-live web: graphs config: {e}")
     app["dev_reload"] = args.dev_reload
     if args.dev_reload:
         app.router.add_get("/dev-reload", dev_reload)
