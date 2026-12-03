@@ -281,6 +281,7 @@ removing one of these needs a matching lab change:
 | `--bg`, `--text`, `--muted`, `--line` | Lab component colours | Default colours |
 | `.mountain-layer`, `--lift` | Freezing the mountains (live view) | Mountains move again |
 | `/img/favicon.svg` | Tab icon (live view) | No icon in the tab |
+| `button.button`, `aria-disabled` | Pill buttons of the graph range selector (live view) | Plain browser buttons |
 
 Copied **values** (not names; a website change does not reach the lab, update
 by hand if wanted): the cards' background blur `blur(14px)`, from the
