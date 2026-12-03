@@ -50,6 +50,10 @@ table inet lab {
         #    Tailscale policy lets only the admin reach it (members: 22, 443 only).
         iifname "tailscale0" tcp dport 8090 accept comment "lab-live web"
 
+        # 10. Lab site, HTTPS (ADR 0016). Only through the VPN; Caddy also
+        #     listens only on the Tailscale IP. Members may reach 443 (Tailscale policy).
+        iifname "tailscale0" tcp dport 443 accept comment "lab site"
+
         # Everything else: dropped by the policy.
         # Broadcast/multicast chatter from other LAN devices: drop without logging.
         meta pkttype { broadcast, multicast } counter drop comment "lan chatter"

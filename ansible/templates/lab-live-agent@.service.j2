@@ -9,8 +9,11 @@ ExecStart=/usr/bin/python3 /opt/lab-live/agent.py
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
-# Throw-away system user, created only while the agent runs.
-DynamicUser=yes
+# Fixed system user, created by live-view.yml (ADR 0017): no password, no
+# login, no home. Not DynamicUser: the system bus (D-Bus) refuses temporary
+# users, so loginctl (who is logged in) would fail.
+User=lab-live
+Group=lab-live
 {% if lab_live_jtop | bool %}
 # Read jtop's socket for GPU and power values (lab_live_jtop=true).
 SupplementaryGroups=jtop

@@ -42,7 +42,8 @@ are added over time._
 |---|---|---|---|---|
 | Grafana: dashboards | Pi | `http://raspberrypi:3000` | Owner (login required) | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Prometheus: stats, 30 days | Pi | `http://raspberrypi:9090` | Owner | [Monitoring runbook](docs/runbooks/monitoring.md) |
-| Live view page | Pi | `http://raspberrypi:8090` (starts on demand) | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Live view page | Pi | `https://lab.polcarboni.dev` (through the lab site; starts on demand). Still also `http://raspberrypi:8090` until that port is closed | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; split DNS in the Tailscale console for members) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
 | Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md) |
 | pol-tube: channel video page | Pi | **Public:** `https://polcarboni.dev/tube/` (same nginx and tunnel; list rebuilt 07:00 / 18:00 by `tube-build.timer`) | Everyone (level 1) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md) |
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
@@ -91,6 +92,8 @@ no port is open. A new or removed service updates this table.
   Prometheus and Grafana.
   [Live view runbook](docs/runbooks/live-view.md): install, update and add
   servers to the live usage view (`lab-live`).
+  [Lab site runbook](docs/runbooks/lab-site.md): `lab.polcarboni.dev`, VPN
+  only (Caddy, certificate, the website's look on lab pages).
   [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
   updates, updates by hand with `upgrade.yml`, reboots.
 
@@ -129,6 +132,9 @@ read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
 | [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson (Proposed) |
 | [0014](docs/adr/0014-public-translate-page.md) | Public translate page at polcarboni.dev/translate/ (testing) |
 | [0015](docs/adr/0015-website-from-private-repo.md) | Website deployed from its private repository |
+| [0016](docs/adr/0016-vpn-only-lab-site.md) | VPN-only lab site at lab.polcarboni.dev (Proposed) |
+| [0017](docs/adr/0017-live-view-agent-fixed-user.md) | Live view agent runs as a fixed system user |
+| [0018](docs/adr/0018-live-view-graphs.md) | Graphs in the live view, from Prometheus history (Proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
@@ -138,7 +144,7 @@ Early setup. SSH hardened on all nodes (key-only); users and groups managed with
 Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
 reach only the Pi's web port and SSH); monitoring with Prometheus (both machines,
 30 days of data) and Grafana dashboards; live view of the lab machines' usage
-(see [Services](#services)); automatic Debian / Ubuntu updates every night;
+at `https://lab.polcarboni.dev`, VPN only (see [Services](#services)); automatic Debian / Ubuntu updates every night;
 public website `polcarboni.dev` through a Cloudflare Tunnel, with the pol-tube
 and translate pages (translate: testing). Next: the translator API on the
 Jetson ([ADR 0013](docs/adr/0013-translator-api.md), Proposed).

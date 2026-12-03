@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from aiohttp import web
 
 from agents import from_args, from_config, parse_address
+import history
 
 DEFAULT_CONFIG = "/etc/lab-live/agents.json"
 IDLE_CHECK_S = 5
@@ -52,22 +53,106 @@ def snapshot(app: web.Application) -> dict:
     """What the page gets every second."""
     return {
         "viewers": app["state"].viewers,
-        "servers": [{"name": a.name, "online": a.online, "error": a.error, "latest": a.latest}
+        "servers": [{"name": a.name, "online": a.online, "error": a.error, "latest": a.latest,
+                     "info_at": a.info_at}              # the info itself: /info, only when this changes
                     for a in app["agents"]],
     }
 
 
-async def page(request: web.Request) -> web.FileResponse:
-    return web.FileResponse(request.app["page"])   # read on every request: edit + F5 is enough
+# Browsers must ask before reusing the page or app.js (they still keep a copy;
+# unchanged = a short "304 Not Modified"). Without this, a browser can keep an
+# old app.js after an update, even across a normal reload.
+NO_CACHE = {"Cache-Control": "no-cache"}
+
+
+# Preview only (--dev-reload): added to the page, never on the servers.
+# Reloads the page when /dev-reload says a file changed, and after web.py was
+# restarted (the stream drops, the browser reconnects by itself).
+DEV_RELOAD_JS = """<script>
+  // Preview only (web.py --dev-reload): reload when index.html or app.js changes.
+  (() => {
+    let lost = false;
+    const s = new EventSource("/dev-reload");
+    s.onmessage = () => location.reload();
+    s.onerror = () => { lost = true; };
+    s.onopen = () => { if (lost) location.reload(); };
+  })();
+</script>
+"""
+
+
+def script_file(app: web.Application):
+    """The built page logic: next to index.html (installed) or in dist/ (repo, npm run build)."""
+    folder = os.path.dirname(app["page"])
+    for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
+        if os.path.isfile(f):
+            return f
+    return None
+
+
+async def page(request: web.Request) -> web.StreamResponse:
+    if request.app["dev_reload"]:                   # preview: the same page plus the reload script
+        with open(request.app["page"]) as f:
+            html = f.read().replace("</body>", DEV_RELOAD_JS + "</body>", 1)
+        return web.Response(text=html, content_type="text/html", headers=NO_CACHE)
+    return web.FileResponse(request.app["page"], headers=NO_CACHE)   # read on every request: edit + F5 is enough
 
 
 async def script(request: web.Request) -> web.FileResponse:
-    """The built page logic: next to index.html (installed) or in dist/ (repo, npm run build)."""
-    folder = os.path.dirname(request.app["page"])
-    for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
-        if os.path.isfile(f):
-            return web.FileResponse(f)
-    raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
+    f = script_file(request.app)
+    if f is None:
+        raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
+    return web.FileResponse(f, headers=NO_CACHE)
+
+
+async def dev_reload(request: web.Request) -> web.StreamResponse:
+    """Preview only: one "reload" message as soon as index.html or app.js changes on disk."""
+    app = request.app
+
+    def stamp() -> tuple:
+        files = [app["page"], script_file(app) or ""]
+        return tuple(os.path.getmtime(f) if os.path.isfile(f) else 0 for f in files)
+
+    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
+    await resp.prepare(request)
+    first = stamp()
+    try:
+        while stamp() == first:
+            await asyncio.sleep(0.5)
+        await asyncio.sleep(0.3)                    # let the writer finish the file
+        await resp.write(b"data: reload\n\n")
+    except (ConnectionResetError, asyncio.CancelledError):    # page closed or reloaded
+        pass
+    return resp
+
+
+async def info(request: web.Request) -> web.Response:
+    """Device info of every server (model, OS, kernel, …), as its agent sent it in the
+    first line of the current (or last) connection. The page asks only when a
+    server's info_at in the stream changes: on opening, and after a reconnect."""
+    return web.json_response({a.name: {"info": a.info, "at": a.info_at} for a in request.app["agents"]},
+                             headers=NO_CACHE)
+
+
+async def graphs(request: web.Request) -> web.Response:
+    """The graph ranges, and which values have history (ADR 0018). Not the queries."""
+    return web.json_response(history.public(request.app["graphs"]), headers=NO_CACHE)
+
+
+async def history_view(request: web.Request) -> web.Response:
+    """/history?server=NAME&metric=KEY&range=ID: past values from Prometheus.
+    Only names from the known lists; anything else is refused (400)."""
+    app, q = request.app, request.query
+    server, metric, range_id = q.get("server", ""), q.get("metric", ""), q.get("range", "")
+    ranges = {r["id"] for r in app["graphs"]["ranges"] if r.get("source") == "history"}
+    if (server not in {a.name for a in app["agents"]} or metric not in app["graphs"]["metrics"]
+            or range_id not in ranges):
+        raise web.HTTPBadRequest(text="unknown server, metric or range\n")
+    try:
+        data = await history.query(app["graphs"], app["prometheus"], server, metric, range_id)
+    except history.HistoryError as e:
+        return web.json_response({"error": str(e)}, status=502, headers=NO_CACHE)
+    return web.json_response(data, headers=NO_CACHE)
 
 
 async def events(request: web.Request) -> web.StreamResponse:
@@ -125,6 +210,18 @@ def main() -> None:
     p.add_argument("--idle-exit", type=int, default=None, metavar="SECONDS",
                    help="exit after this long without viewers; 0 = never "
                         "(default: 60 under systemd, 0 when started by hand)")
+    p.add_argument("--look", metavar="DIR",
+                   help="preview only: also serve DIR/css, DIR/js, DIR/img (a website build, "
+                        "e.g. ~/.cache/home-lab/website-deploy/_site). On the Pi, Caddy serves "
+                        "them (ADR 0016), so the service never uses this")
+    p.add_argument("--prometheus", default="http://127.0.0.1:9090", metavar="URL",
+                   help="where the history comes from (default: %(default)s, Prometheus on the Pi)")
+    p.add_argument("--graphs", metavar="FILE",
+                   help="graph ranges and queries (JSON); default: /etc/lab-live/graphs.json "
+                        "if it exists, else the built-in ones (history.py)")
+    p.add_argument("--dev-reload", action="store_true",
+                   help="preview only: the page reloads itself when index.html or app.js changes "
+                        "(dev/preview.sh). Never used by the service")
     args = p.parse_args()
 
     sock = systemd_socket()
@@ -144,6 +241,20 @@ def main() -> None:
     app.router.add_get("/", page)
     app.router.add_get("/app.js", script)
     app.router.add_get("/events", events)
+    app.router.add_get("/info", info)
+    app.router.add_get("/graphs", graphs)
+    app.router.add_get("/history", history_view)
+    app["prometheus"] = args.prometheus.rstrip("/")
+    try:
+        app["graphs"] = history.load_graphs(args.graphs)
+    except (OSError, ValueError) as e:
+        sys.exit(f"lab-live web: graphs config: {e}")
+    app["dev_reload"] = args.dev_reload
+    if args.dev_reload:
+        app.router.add_get("/dev-reload", dev_reload)
+    if args.look:
+        for part in ("css", "js", "img"):
+            app.router.add_static(f"/{part}/", os.path.join(os.path.expanduser(args.look), part))
     app.on_startup.append(start_background)
     app.on_cleanup.append(stop_background)
 

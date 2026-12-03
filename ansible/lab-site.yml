@@ -1,0 +1,278 @@
+# Lab site (ADR 0016): https://lab_site_domain, VPN only, on [lab_site] (the Pi).
+#   1. Look (--tags look): the last pushed website (same repo, deploy key and
+#      version as website.yml: group_vars/website.yml) is fetched and built on
+#      the laptop in the lab's own folder (lab_site_build_dir); only its css/,
+#      js/ and img/ go to the Pi (lab_site_root). website.yml is not used or
+#      changed, and the public site is not touched.
+#   2. Caddy (--tags caddy): HTTPS on the Pi's Tailscale IP, port 443; the
+#      certificate comes from Let's Encrypt (DNS-01, Cloudflare).
+#      Needs, by hand, once (docs/runbooks/lab-site.md):
+#        - the binary, built on the laptop: scripts/build-caddy.sh
+#        - the Cloudflare token on the Pi: caddy_token_file (root only)
+#        - the DNS record lab_site_domain -> the Pi's Tailscale IP
+#        - port 443 open on tailscale0: firewall.yml (rule 10)
+#   Other website version:  add -e website_version=<branch, tag or commit>
+#   Dry run:  ansible-playbook lab-site.yml --check --diff -K
+#   Apply:    ansible-playbook lab-site.yml --diff -K
+# See docs/runbooks/lab-site.md
+- name: Lab site
+  hosts: lab_site
+  become: true
+
+  pre_tasks:
+    # The look comes from the website repo: its settings must exist for this host.
+    - name: Website settings are there (group_vars/website.yml)
+      ansible.builtin.assert:
+        that:
+          - website_repo is defined
+          - website_deploy_key is defined
+          - website_version is defined
+        fail_msg: "website_repo / website_deploy_key / website_version missing: this host must also be in [website] (group_vars/website.yml)"
+        quiet: true
+      run_once: true
+      tags: always
+
+  tasks:
+    # --- 1. Look: website css/, js/, img/ ---------------------------------
+    # Same steps as website.yml, but in lab_site_build_dir. They run in --check
+    # too (they only touch that folder on the laptop), so the dry run compares
+    # the real files with the Pi.
+    - name: The deploy key is on the laptop
+      ansible.builtin.stat:
+        path: "{{ website_deploy_key }}"
+      register: lab_site_key
+      delegate_to: localhost
+      become: false
+      run_once: true
+      tags: look
+
+    - name: Stop if the deploy key is missing
+      ansible.builtin.assert:
+        that: lab_site_key.stat.exists
+        fail_msg: "No deploy key at {{ website_deploy_key }}: see docs/runbooks/website.md, 'Deploy from the website repo'"
+        quiet: true
+      run_once: true
+      tags: look
+
+    # GitHub's host key must already be in ~/.ssh/known_hosts (same as website.yml).
+    - name: Fetch the website, last pushed {{ website_version }}
+      ansible.builtin.git:
+        repo: "{{ website_repo }}"
+        dest: "{{ lab_site_build_dir }}"
+        version: "{{ website_version }}"
+        key_file: "{{ website_deploy_key }}"
+        ssh_opts: "-o IdentitiesOnly=yes"
+        accept_hostkey: false
+        force: true
+      register: lab_site_git
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      tags: look
+
+    - name: Show which website version the look comes from
+      ansible.builtin.debug:
+        msg: "Look from website {{ lab_site_git.after[:7] }} ({{ website_version }})"
+      run_once: true
+      tags: look
+
+    # Fresh _site/ each time; no package install scripts; versions pinned in
+    # package-lock.json. The Pi gets only built files, no Node.
+    - name: Build the website on the laptop (Eleventy, pinned in package.json)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+        rm -rf _site
+        node_modules/.bin/eleventy --quiet
+      args:
+        chdir: "{{ lab_site_build_dir }}"
+        executable: /bin/bash
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      changed_when: false
+      tags: look
+
+    # The copy follows symbolic links on the laptop: refuse them all.
+    - name: No symbolic links in the look files
+      ansible.builtin.command:
+        cmd: find _site/css _site/js _site/img -type l
+        chdir: "{{ lab_site_build_dir }}"
+      register: lab_site_links
+      failed_when: lab_site_links.stdout | length > 0 or lab_site_links.rc != 0
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      changed_when: false
+      tags: look
+
+    - name: Folder for the look files
+      ansible.builtin.file:
+        path: "{{ lab_site_root }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      tags: look
+
+    # Only these three folders: no website pages end up on the lab site.
+    # Files deleted from the website stay here until removed by hand (runbook).
+    # No diff: these files are the website's, reviewed in the website repo
+    # (the dry run still lists which folders change).
+    - name: Look files (website css/, js/, img/)
+      diff: false
+      ansible.builtin.copy:
+        src: "{{ lab_site_build_dir }}/_site/{{ item }}"
+        dest: "{{ lab_site_root }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "u=rwX,go=rX"
+      loop: [css/, js/, img/]
+      tags: look
+
+    - name: Folder for the look version
+      ansible.builtin.file:
+        path: /var/lib/lab-site
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      tags: look
+
+    - name: Remember which website version the look comes from
+      ansible.builtin.copy:
+        content: "{{ lab_site_git.after }}\n"
+        dest: /var/lib/lab-site/look-version
+        owner: root
+        group: root
+        mode: "0644"
+      tags: look
+
+    # --- 2. Caddy --------------------------------------------------------
+    - name: The Caddy binary is on the laptop
+      ansible.builtin.stat:
+        path: "{{ caddy_binary }}"
+        checksum_algorithm: sha256
+      register: caddy_local
+      delegate_to: localhost
+      become: false
+      run_once: true
+      tags: caddy
+
+    - name: Stop if the Caddy binary is missing
+      ansible.builtin.assert:
+        that: caddy_local.stat.exists
+        fail_msg: "No Caddy binary at {{ caddy_binary }}. Build it: scripts/build-caddy.sh {{ caddy_version }} {{ caddy_cloudflare_version }}"
+        quiet: true
+      run_once: true
+      tags: caddy
+
+    - name: Show the Caddy binary that will be used
+      ansible.builtin.debug:
+        msg: "Caddy {{ caddy_version }} + cloudflare {{ caddy_cloudflare_version }}, sha256 {{ caddy_local.stat.checksum }}"
+      run_once: true
+      tags: caddy
+
+    # Placed by hand (runbook); Ansible never reads or changes it.
+    - name: The Cloudflare token file is on the Pi
+      ansible.builtin.stat:
+        path: "{{ caddy_token_file }}"
+      register: caddy_token
+      tags: caddy
+
+    - name: Stop if the token file is missing or readable by others
+      ansible.builtin.assert:
+        that:
+          - caddy_token.stat.exists
+          - caddy_token.stat.pw_name == 'root'
+          - caddy_token.stat.mode == '0600'
+        fail_msg: "{{ caddy_token_file }} must exist, owner root, mode 0600: see docs/runbooks/lab-site.md, 'Cloudflare token'"
+        quiet: true
+      tags: caddy
+
+    # Read on the Pi during the run, never stored in the repo.
+    - name: The Pi's Tailscale IP (Caddy listens only there)
+      ansible.builtin.command: tailscale ip -4
+      register: lab_site_ts_ip
+      check_mode: false
+      changed_when: false
+      tags: caddy
+
+    - name: Remember the Tailscale IP for the config
+      ansible.builtin.set_fact:
+        lab_site_bind: "{{ lab_site_ts_ip.stdout_lines[0] }}"
+      tags: caddy
+
+    # Own user, no login, no home of its own (state in /var/lib/caddy).
+    - name: User caddy
+      ansible.builtin.user:
+        name: caddy
+        system: true
+        shell: /usr/sbin/nologin
+        home: /var/lib/caddy
+        create_home: false
+      tags: caddy
+
+    - name: Caddy binary
+      ansible.builtin.copy:
+        src: "{{ caddy_binary }}"
+        dest: /usr/local/bin/caddy
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart caddy
+      tags: caddy
+
+    - name: Folder for the Caddy config
+      ansible.builtin.file:
+        path: /etc/caddy
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      tags: caddy
+
+    # Checked with "caddy adapt" (syntax) before it replaces the old one.
+    - name: Caddy config
+      ansible.builtin.template:
+        src: templates/Caddyfile.j2
+        dest: /etc/caddy/Caddyfile
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/local/bin/caddy adapt --adapter caddyfile --config %s
+      notify: Restart caddy
+      tags: caddy
+
+    - name: Caddy service
+      ansible.builtin.template:
+        src: templates/caddy.service.j2
+        dest: /etc/systemd/system/caddy.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart caddy
+      tags: caddy
+
+    - name: Caddy enabled at boot and running
+      ansible.builtin.systemd_service:
+        name: caddy
+        enabled: true
+        state: started
+        daemon_reload: true
+      # First dry run: the unit doesn't exist yet, so this fails; ignored in --check only.
+      ignore_errors: "{{ ansible_check_mode }}"
+      tags: caddy
+
+  handlers:
+    # admin off in the Caddyfile: no live reload, a restart (about a second).
+    - name: Restart caddy
+      ansible.builtin.systemd_service:
+        name: caddy
+        state: restarted
+        daemon_reload: true
+      # First dry run: the unit doesn't exist yet; ignored in --check only.
+      ignore_errors: "{{ ansible_check_mode }}"

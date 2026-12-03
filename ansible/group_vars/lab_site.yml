@@ -1,0 +1,24 @@
+# Lab site (ADR 0016): https://<lab_site_domain>, VPN only, on [lab_site] (the Pi).
+# The name itself is set per host in the inventory (lab_site_domain).
+# See docs/runbooks/lab-site.md.
+
+# Where Caddy sends everything that is not a look file: the live view page (web.py).
+lab_site_backend: "127.0.0.1:{{ lab_live_web_listen }}"
+
+# Look files (website css/, js/, img/) on the Pi, served by Caddy.
+lab_site_root: /var/www/lab
+
+# Laptop: the lab's own copy of the website repo, built here (separate from
+# website.yml's folder, so the two playbooks never touch each other's files).
+# Repo, deploy key and version: the website_* settings (group_vars/website.yml).
+lab_site_build_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/home-lab/lab-site-build"
+
+# Caddy: built on the laptop by scripts/build-caddy.sh with exactly these versions.
+# Update: change both here, rebuild, run lab-site.yml (runbook "Update Caddy").
+caddy_version: "2.11.9"
+caddy_cloudflare_version: "0.2.4"
+caddy_binary: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/home-lab/caddy/caddy-{{ caddy_version }}-cf{{ caddy_cloudflare_version }}-linux-arm64"
+
+# Cloudflare API token for the certificate (DNS-01). Placed BY HAND on the Pi
+# (runbook), root only; Ansible checks it exists but never reads or writes it.
+caddy_token_file: /etc/caddy/cloudflare.env

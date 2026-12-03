@@ -1,6 +1,6 @@
 # Plan: live view (ADR 0009)
 
-_Status: in progress since 2026-11-22. Terminal view installed with Ansible (steps a–d ✅); web page on `http://raspberrypi:8090`, on demand, with cards per server (e1–e4, e2a–e2b ✅); next: e2c, per-user data. Branch `feat/live-view`._
+_Status: in progress since 2026-11-22. Terminal view installed with Ansible (steps a–d ✅); web page on `http://raspberrypi:8090`, on demand, with cards per server (e1–e4, e2a–e2b ✅); next: e2c, active users (design below). Branch `feat/live-view-users`._
 
 Design and reasons: [ADR 0009](../adr/0009-live-view.md). In short: a page on
 the Pi that shows live usage (about every second) of the lab machines the
@@ -159,6 +159,31 @@ ansible-playbook live-view.yml -K                  # apply; the next connection 
 Not chosen: `ansible-pull` (each server pulls the repo on a timer): needs a
 GitHub push before every test, plus git and a timer on every server.
 
+### Active users (design 2026-11-23)
+
+One list under each card, **one line per person per kind of access** (several
+pages or shells = one line with a count):
+
+```
+raspberrypi                                   CPU    Memory
+├ polcarboni   ssh      laptop                  2 %   50 MB
+├ lab-live     service  live view               1 %   40 MB
+│   ├ dad      web/vpn  dad-phone, dad-pc     3 pages
+│   └ anna     web/vpn  anna-laptop           1 page
+└ system       (mariadb, prometheus, …)         3 %  400 MB
+```
+
+| Line | Usage | Comes from |
+|---|---|---|
+| Person (`ssh`, `shell`) | CPU, memory of their processes | Agent: processes per Linux user + login sessions |
+| Service (e.g. `lab-live`) | CPU, memory of the service's processes | Agent, same measurement |
+| Web user under a service | The service's own measure (pages open, since) | The service: `tailscale whois` gives account + device. CPU can't be split per viewer: one process serves everyone |
+| System | Everything else as one total | Agent |
+
+Later services (public website, translation) add lines the same way: the
+service line has the real usage, its users are listed underneath. Public
+visitors get a name like `user4821` (cookie) and their address in `from`.
+
 ### Next steps (new order 2026-11-22: no more installs by hand)
 
 | # | Step | Where it runs | Done when |
@@ -172,8 +197,9 @@ GitHub push before every test, plus git and a timer on every server.
 | e2 | **Layout** (design agreed 2026-11-22, see "Page design" below), in pieces: | | |
 | e2a ✅ | TypeScript tools on the laptop (Ubuntu `nodejs` + `npm`; TypeScript + esbuild as project dev dependencies, pinned in `package-lock.json`); the playbook builds the page on the laptop and copies the result. Built files not committed | Laptop | Page unchanged, but built from TypeScript |
 | e2b ✅ | Modular cards: `src/metrics.ts` (the value list: label, unit, percent/absolute), `src/card.ts` (name, online/offline, table with one column per value sent, Users open/close), made once and updated in place; basic styles (dark mode, phone width) | Page | ✅ 2026-11-22 on laptop and phone. Styling to improve later |
-| e2c | Agent collector `users` (CPU %, memory %, processes per Linux user, every 5 s); message format v2 | Agents | `users` list in the stream |
-| e2d | User table in the menu | Page | Menu shows the users |
+| e2c | Agent collector `users`: one line per Linux user with CPU %, memory, processes, type (`ssh`, `shell`, `service`, `system`) and, for SSH, the devices; message format v2 (see "Active users" below) | Agents | `users` list in the stream, checked with an SSH session open and closed |
+| e2d | `web.py` notes who opened each page (`tailscale whois`) and adds one line per person (pages open, since) under its own service line | Pi | Two devices open the page: both people listed, with their page counts |
+| e2e | Card: "N active" opens the list (service lines with their web users underneath) | Page | Laptop + phone show the list; nobody active → "nobody connected" |
 | later | Circles 0–100 for percentage values | Page | |
 | e3 ✅ | Nothing runs when idle: `lab-live-web.socket` (8090) starts **one** `web.py` on the first visit; it counts open pages (shown on the page, logged) and exits 60 s after the last one closed; restarted by the playbook only if running when its code changes | Pi | ✅ 2026-11-22: curl → started, `viewers: 1`; 70 s later `inactive` |
 | e4 ✅ | Pi firewall rule 9: `8090` on `tailscale0` (rule 8 = Grafana `3000` copied in unchanged: it was already live from `feat/grafana`, and `firewall.yml` writes the whole file). No more tunnel | Laptop + phone | ✅ 2026-11-22: `http://raspberrypi:8090` on laptop and phone, `2 pages open`; stops 60 s after both close; starts again on the next visit |
