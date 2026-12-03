@@ -280,6 +280,13 @@ removing one of these needs a matching lab change:
 | `header` > `a.name` + `nav` | Where `theme.js` puts the sun/moon button | No theme button |
 | `--bg`, `--text`, `--muted`, `--line` | Lab component colours | Default colours |
 | `.mountain-layer`, `--lift` | Freezing the mountains (live view) | Mountains move again |
+| `/img/favicon.svg` | Tab icon (live view) | No icon in the tab |
+
+Copied **values** (not names; a website change does not reach the lab, update
+by hand if wanted): the cards' background blur `blur(14px)`, from the
+website's framed cards (`.project`, …). The icon link's `?v=7` is copied too:
+when the website raises it (new icon), raise it in the lab page so browsers
+fetch the new one.
 
 **Preview on the laptop** (no Pi, no Caddy): `web.py --look DIR` serves the
 look files itself ([live view README](../../services/live-view/README.md),
