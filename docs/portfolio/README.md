@@ -9,3 +9,4 @@ command output from both sides, and the result.
 | 02 | [Users and groups as code: Ansible across the Pi and the Jetson](02-users-groups-ansible.md) | Ansible, Linux groups, sshd `AllowGroups`, sudoers, systemd slices |
 | 03 | [Testing the access policy as a visitor: "hidden" wasn't hidden](03-tailscale-visitor-test.md) | Tailscale grants and policy tests, peer visibility, Windows SmartScreen / Smart App Control |
 | 04 | [Why `loginctl` failed inside a systemd sandbox](04-live-view-users-sandbox.md) | systemd sandboxing, `DynamicUser`, D-Bus, `systemd-run`, narrowing down a cause |
+| 05 | [A VPN-only HTTPS site for the lab: lab.polcarboni.dev](05-lab-site.md) | Caddy, Let's Encrypt DNS-01, Cloudflare API token, nftables, browser caching, split DNS |
