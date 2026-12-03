@@ -28,6 +28,49 @@ add a server: [runbook](../../docs/runbooks/live-view.md). Plan:
 **Idle:** no process of ours runs; only systemd holds the open port.
 Check: `systemctl list-units 'lab-live-agent@*'` → `0 loaded units`.
 
+## Device info (the (i) button)
+
+The (i) after a server's name opens what the device **is**: model, OS,
+kernel, CPU, memory and disk size, up since; on a Jetson also JetPack, L4T,
+CUDA and the module. Read **on the device itself**, once per connection.
+
+```
+agent (device) ── 1st line of each connection: values + "info" ──▶ agents.py (Pi): keeps it per server
+                                                                     │ boot_time = Pi clock − uptime_s
+page ◀── /events every 1 s: values + info_at (a time only) ──────────┤
+page ── GET /info, only when a server's info_at changes ────────────▶┘
+```
+
+| Question | Answer |
+|---|---|
+| When is it read? | When the agent starts, i.e. for every new connection: the first visitor, a reconnect after an outage or reboot, a `RuntimeMaxSec` restart. Not every second |
+| When does the page fetch it? | On opening, and when a server's `info_at` changes (it reconnected). One small request, not part of the per-second stream |
+| Server offline? | The panel keeps the **last known** info and says so; "up since" shows only the date (it may have rebooted since) |
+| Jetson, jtop not ready at boot? | The info is sent again as soon as the Jetson collector starts (retry every 30 s), now with JetPack / L4T / CUDA |
+
+Where each value comes from (no root needed):
+
+| Field | Source |
+|---|---|
+| Model | `/proc/device-tree/model` (Pi, Jetson); PCs: `/sys/class/dmi/id/sys_vendor` + `product_name` |
+| OS | `PRETTY_NAME` in `/etc/os-release` |
+| Kernel, CPU architecture | `platform.release()`, `platform.machine()` (= `uname -r`, `uname -m`) |
+| CPU model | `model name` in `/proc/cpuinfo` (the Pi has none: left out) |
+| Cores, memory, disk `/` | `psutil` |
+| Up since | `uptime_s` from `CLOCK_BOOTTIME`; the **Pi** computes the boot time with its own clock |
+| JetPack, L4T, CUDA, module | jtop's board info (Jetson collector) |
+
+**Why the uptime and not the device's boot time:** a Jetson has no battery
+clock. Right after a boot its wall clock is still at the last saved time
+(seen 2026-12-03: logs said "22:59 yesterday" for a boot at 11:18). A boot
+time computed on the device then would be wrong until the next reconnect.
+Seconds since boot (`CLOCK_BOOTTIME`) don't depend on the wall clock, and the
+Pi's clock is synchronised, so `Pi now − uptime` is right from the start.
+
+Message format: `"info"` is an optional object in the first line, still
+format **v2** (an older page or `lab-live` ignores it). Field names as in
+the tables above, sizes in GiB (`mem_total_gb`, `disk_total_gb`).
+
 ## Try it by hand (no install)
 
 `systemd-socket-activate` does the socket's job only while it runs, as your

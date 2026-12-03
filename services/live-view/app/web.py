@@ -52,7 +52,8 @@ def snapshot(app: web.Application) -> dict:
     """What the page gets every second."""
     return {
         "viewers": app["state"].viewers,
-        "servers": [{"name": a.name, "online": a.online, "error": a.error, "latest": a.latest}
+        "servers": [{"name": a.name, "online": a.online, "error": a.error, "latest": a.latest,
+                     "info_at": a.info_at}              # the info itself: /info, only when this changes
                     for a in app["agents"]],
     }
 
@@ -74,6 +75,14 @@ async def script(request: web.Request) -> web.FileResponse:
         if os.path.isfile(f):
             return web.FileResponse(f, headers=NO_CACHE)
     raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
+
+
+async def info(request: web.Request) -> web.Response:
+    """Device info of every server (model, OS, kernel, …), as its agent sent it in the
+    first line of the current (or last) connection. The page asks only when a
+    server's info_at in the stream changes: on opening, and after a reconnect."""
+    return web.json_response({a.name: {"info": a.info, "at": a.info_at} for a in request.app["agents"]},
+                             headers=NO_CACHE)
 
 
 async def events(request: web.Request) -> web.StreamResponse:
@@ -154,6 +163,7 @@ def main() -> None:
     app.router.add_get("/", page)
     app.router.add_get("/app.js", script)
     app.router.add_get("/events", events)
+    app.router.add_get("/info", info)
     if args.look:
         for part in ("css", "js", "img"):
             app.router.add_static(f"/{part}/", os.path.join(os.path.expanduser(args.look), part))

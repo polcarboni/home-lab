@@ -23,6 +23,8 @@ class Agent:
     online: bool = False
     since: float = field(default_factory=time.time)   # when `online` last changed
     error: str = "not connected yet"
+    info: dict = field(default_factory=dict)     # device info (model, OS, …); kept while offline = last known
+    info_at: float = 0.0                         # when it arrived (0 = never); the page refetches when it changes
 
     def _set_online(self, online: bool, error: str = "") -> None:
         if online != self.online:
@@ -30,6 +32,15 @@ class Agent:
         self.error = error
         if not online:
             self.latest = {}
+
+    def _set_info(self, info: dict) -> None:
+        """Keep the device info. "up since" is computed here, with this machine's clock,
+        from the device's seconds since boot: the device's own clock may be wrong
+        right after a boot (Jetson: no battery clock)."""
+        now = time.time()
+        if isinstance(info.get("uptime_s"), (int, float)):
+            info["boot_time"] = int(now - info["uptime_s"])
+        self.info, self.info_at = info, now
 
     async def run(self) -> None:
         """Forever: connect, read lines, reconnect after a failure."""
@@ -45,6 +56,8 @@ class Agent:
                         msg = json.loads(line)
                         if msg.get("v") != FORMAT_VERSION:
                             raise ValueError(f"unknown message format {msg.get('v')!r}")
+                        if isinstance(msg.get("info"), dict):    # first line of a connection
+                            self._set_info(msg.pop("info"))
                         self.latest = msg
                         self._set_online(True)
                 finally:

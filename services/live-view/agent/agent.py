@@ -5,10 +5,16 @@ Message format v2: one flat JSON object per line, unit in the field name,
 plus a "users" list (who is active, see the Users collector; new in v2).
 Only "v" and "host" are always there; a collector that fails leaves its
 fields out, and the viewer shows "-" for them.
+
+"info" (optional, still v2): what the device is (model, OS, kernel, totals,
+uptime; on a Jetson also JetPack, L4T, CUDA). Read once per connection and
+sent in the first line only, and again if a collector starts later and adds
+to it (jtop not ready at boot). Older viewers ignore it.
 """
 import grp
 import json
 import os
+import platform
 import socket
 import subprocess
 import sys
@@ -66,6 +72,17 @@ class Jetson:
             "gpu_temp_c": round(s["Temp gpu"], 1),
             "power_w": round(s["Power TOT"] / 1000, 2),   # jtop reports mW
         }
+
+    def info(self) -> dict:
+        """JetPack, L4T, CUDA, module name (jtop's board info; missing keys are left out)."""
+        board = self.j.board or {}
+        hw, libs = board.get("hardware", {}), board.get("libraries", {})
+        out = {}
+        for key, value in (("jetpack", hw.get("Jetpack")), ("l4t", hw.get("L4T")),
+                           ("cuda", libs.get("CUDA")), ("module", hw.get("Module"))):
+            if value and str(value).upper() != "MISSING":
+                out[key] = str(value)
+        return out
 
     def close(self) -> None:
         self.j.close()
@@ -196,6 +213,49 @@ class Users:
 RETRY_S = 30                                    # try a collector that failed to start again after this long
 
 
+def read_text(path: str) -> str:
+    """A small system file's text, "" if it isn't there or readable."""
+    try:
+        with open(path) as f:
+            return f.read().replace("\x00", "").strip()   # device-tree strings end in NUL
+    except OSError:
+        return ""
+
+
+def device_info(collectors: list) -> dict:
+    """What this device is. Read once per connection (see the module text).
+
+    uptime_s comes from CLOCK_BOOTTIME (seconds since boot, also counts
+    suspend), not from the wall clock: a Jetson's wall clock is wrong for a
+    while after boot (no battery clock). The viewer turns it into "up since"
+    with its own clock.
+    """
+    os_release = dict(line.split("=", 1) for line in read_text("/etc/os-release").splitlines() if "=" in line)
+    cpu_model = next((line.split(":", 1)[1].strip() for line in read_text("/proc/cpuinfo").splitlines()
+                      if line.startswith("model name")), "")
+    vendor, product = read_text("/sys/class/dmi/id/sys_vendor"), read_text("/sys/class/dmi/id/product_name")
+    model = (read_text("/proc/device-tree/model")                         # Pi, Jetson
+             or (product if product.startswith(vendor) else f"{vendor} {product}".strip()))   # PCs
+    info = {
+        "model": model,
+        "os": os_release.get("PRETTY_NAME", "").strip('"'),
+        "kernel": platform.release(),
+        "arch": platform.machine(),
+        "cpu_model": cpu_model,
+        "cpu_cores": psutil.cpu_count() or 0,
+        "mem_total_gb": round(psutil.virtual_memory().total / 2**30, 1),
+        "disk_total_gb": round(psutil.disk_usage("/").total / 2**30, 1),
+        "uptime_s": int(time.clock_gettime(time.CLOCK_BOOTTIME)),
+    }
+    for c in collectors:                         # collectors that know more add it (Jetson)
+        if hasattr(c, "info"):
+            try:
+                info.update(c.info())
+            except Exception as e:
+                log(f"collector {type(c).__name__}: no device info: {type(e).__name__}: {e}")
+    return {k: v for k, v in info.items() if v not in ("", None)}
+
+
 def start_collectors(classes: list, collectors: list) -> list:
     """Start each class into collectors; return the ones to try again later.
 
@@ -247,13 +307,20 @@ def main() -> None:
     collectors: list = []
     retry = start_collectors([Base, Jetson, Users], collectors)
     next_retry = time.monotonic() + RETRY_S
+    send_info = True                             # device info: in the first line only
     try:
         while True:
             time.sleep(1)
             if retry and time.monotonic() >= next_retry:
+                before = len(collectors)
                 retry = start_collectors(retry, collectors)
                 next_retry = time.monotonic() + RETRY_S
-            print(json.dumps(read_all(collectors)), flush=True)
+                send_info = send_info or len(collectors) > before   # a late collector may add info
+            msg = read_all(collectors)
+            if send_info:
+                msg["info"] = device_info(collectors)
+                send_info = False
+            print(json.dumps(msg), flush=True)
     except BrokenPipeError:                      # the viewer disconnected
         # Send any leftover output to /dev/null, so Python exits quietly.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
