@@ -41,7 +41,7 @@ Pi :443 on tailscale0 ── Caddy (HTTPS, Let's Encrypt via DNS-01)
 
 | Part | Choice |
 |---|---|
-| **Name** | `lab.polcarboni.dev`, one public DNS `A` record in Cloudflare pointing to the Pi's **Tailscale IP**. Anyone can look it up; outside the tailnet the address leads nowhere |
+| **Name** | `lab.polcarboni.dev`, one public DNS `A` record in Cloudflare pointing to the Pi's **Tailscale IP**. Anyone can look it up; outside the tailnet the address leads nowhere. Plus **split DNS** in the Tailscale console (`1.1.1.1` for this name only): some home routers drop answers pointing to `100.x` (added 2026-12-03, [runbook](../runbooks/lab-site.md) section 2.5) |
 | **Certificate** | Let's Encrypt, **DNS-01** challenge through the Cloudflare API. No port opened to the internet. Needed anyway: `.dev` is HTTPS-only in every browser |
 | **Web server** | **Caddy**, separate from the public site's nginx. Gets and renews the certificate itself |
 | **Pages** | Only one: `/` → `127.0.0.1:8090` (the live view). No paths until there is a second page |
@@ -93,7 +93,7 @@ protection.
 | `tailscale serve` on the Pi | One command, real HTTPS, but only the `….ts.net` name, not the own domain |
 | One name per service (`live.lab.polcarboni.dev`, …) | Needs a wildcard certificate and a home page of its own; paths give one entry point for everything |
 | nginx for both public and VPN-only sites | Already on the Pi, but needs certbot, and one config mistake could serve a VPN-only page through the tunnel |
-| Split DNS (name resolvable only inside the tailnet) | Hides the name, but needs a DNS server on the Pi; can be added later without changing the URL |
+| Own DNS server on the Pi (name resolvable only inside the tailnet) | Hides the name, but one more service on the Pi; can be added later without changing the URL |
 
 ## Consequences
 
