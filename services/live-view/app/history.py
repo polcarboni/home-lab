@@ -23,7 +23,8 @@ DEFAULT_GRAPHS_FILE = "/etc/lab-live/graphs.json"
 #   mem_pct   (total - available) / total
 #   disk_pct  used / (used + available to users), like df and psutil (not / size:
 #             the blocks reserved for root would make it lower than the card)
-#   temp_c    hottest hwmon sensor (psutil reads hwmon too)
+#   temp_c    hottest sensor, from hwmon or the thermal zones (like psutil: the
+#             Jetson's hwmon has no temperatures, only its thermal zones do)
 # $server: the server name (= Prometheus "instance" label, ADR 0008)
 # $window: the step, at least 2 collection intervals (rate() needs 2 samples)
 DEFAULTS = {
@@ -40,7 +41,8 @@ DEFAULTS = {
         "disk_pct": '100 * (node_filesystem_size_bytes{instance="$server",mountpoint="/"} - node_filesystem_free_bytes{instance="$server",mountpoint="/"})'
                     ' / (node_filesystem_size_bytes{instance="$server",mountpoint="/"} - node_filesystem_free_bytes{instance="$server",mountpoint="/"}'
                     ' + node_filesystem_avail_bytes{instance="$server",mountpoint="/"})',
-        "temp_c": 'max by (instance) (max_over_time(node_hwmon_temp_celsius{instance="$server"}[$window]))',
+        "temp_c": 'max by (instance) (max_over_time({__name__=~"node_hwmon_temp_celsius|node_thermal_zone_temp",'
+                  'instance="$server"}[$window]))',
     },
     "scrape_s": 30,       # Prometheus collection interval (ansible: prometheus_scrape_interval)
 }

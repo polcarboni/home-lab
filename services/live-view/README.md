@@ -86,7 +86,7 @@ page ── /history?server=…&metric=…&range=… ▶ web.py ── query_ran
 |---|---|
 | Safety | The page sends names only; `app/history.py` builds the query. Anything not in the lists: `400`. Prometheus stays owner-only |
 | Ranges and queries | Built into `app/history.py`; a JSON file with the same shape overrides them (`--graphs`, default `/etc/lab-live/graphs.json` if present) |
-| Matching the cards | Same formulas as the agent: CPU = 1 − idle rate; MEM = (total − available) / total; DISK = used / (used + available), like `df`; TEMP = hottest hwmon sensor |
+| Matching the cards | Same formulas as the agent: CPU = 1 − idle rate; MEM = (total − available) / total; DISK = used / (used + available), like `df`; TEMP = hottest sensor from hwmon or the thermal zones (the Jetson has temperatures only in the thermal zones) |
 | Points | 1 h: every 30 s (Prometheus collects every 30 s); 6 h / 12 h / 1 day: 2 / 4 / 8 min; refreshed every 30 s; gaps where there was no data |
 | No history | GPU, GPU TEMP, POWER (not in Prometheus yet, ADR 0008 phase 5): live minute only |
 | Offline server | Graphs stay, grey, still moving with the time |
