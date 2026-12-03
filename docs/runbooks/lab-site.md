@@ -4,7 +4,8 @@ Goal: `https://lab.polcarboni.dev` opens the lab's web pages (today: the live
 view) with a trusted certificate, **only over the VPN**, in the website's look
 ([ADR 0016](../adr/0016-vpn-only-lab-site.md)).
 
-Status: written 2026-12-02, **not applied yet**.
+Status: applied 2026-12-02 (sections 2–4); split DNS (section 2.5) added
+2026-12-03. Tests of section 5: still to do.
 
 ## 1. How it works
 
@@ -123,6 +124,9 @@ The playbook stops if the file is missing, not owned by root or not `0600`.
 dig +short lab.polcarboni.dev     # the Pi's Tailscale IP (100.x.y.z)
 ```
 
+Section 2.5 (split DNS) is needed too: without it, some members' routers
+refuse this answer.
+
 ### 2.4 Caddy binary
 
 On the laptop, from `~/home-lab` (versions as in `group_vars/lab_site.yml`):
@@ -137,6 +141,40 @@ the first time). **Expected:** last lines `Built: …/caddy-2.11.9-cf0.2.4-linux
 checksum before copying.
 
 ---
+
+### 2.5 Split DNS in the Tailscale console (for members)
+
+Many home routers and some ISPs drop DNS answers that point to a
+private-looking address (protection against "DNS rebinding") and report the
+name as not existing: the browser shows `DNS_PROBE_FINISHED_NXDOMAIN`, although
+Tailscale is connected. Seen 2026-12-03 with a member
+([write-up 05](../portfolio/05-lab-site.md), step 8).
+
+Fix: tailnet devices ask Cloudflare for **these names only**, through Tailscale.
+Tailscale admin console → **DNS** → **Nameservers** → **Add nameserver** →
+**Custom**, once per name:
+
+| Nameserver | Restrict to domain (split DNS) | Why |
+|---|---|---|
+| `1.1.1.1` | `lab.polcarboni.dev` | The lab site |
+| `1.1.1.1` | `lab.polcarboni.com` | Planned redirect to `.dev`; added before its record exists. DNS comes before the redirect, so this name must resolve too |
+
+- An entry covers the name and every name under it (`www.lab.…`). Paths
+  (`/live/`, `/admin/`) are not DNS: nothing to add for new pages.
+- **Rule:** every name that points to a `100.x` address gets its own entry.
+  Names pointing to Cloudflare (the public website) don't need one.
+- Devices must have **Use Tailscale DNS** on (the default; Linux:
+  `tailscale set --accept-dns=true`).
+
+**Check** (laptop, VPN on):
+
+```bash
+resolvectl query lab.polcarboni.dev     # the Pi's Tailscale IP, "-- link: tailscale0"
+resolvectl query lab.polcarboni.com     # "not found" until its record exists
+```
+
+Before the change the first line ended in `-- link: wlp3s0` (the Wi-Fi
+router answered). **Rollback:** remove the entries in the console.
 
 ## 3. Firewall: open 443 on `tailscale0`
 
@@ -190,6 +228,7 @@ journalctl -u caddy --no-pager | grep -i 'certificate obtained'   # one line, fo
 | Open `https://lab.polcarboni.dev` in the browser | The live view, padlock (Let's Encrypt), no warning |
 | `curl -sI https://lab.polcarboni.dev/css/style.css \| head -1` | `HTTP/2 200` |
 | Phone with Tailscale, as a member | The live view |
+| A member on their home network (router that blocks `100.x` answers) | The live view (section 2.5) |
 
 **Negative tests:**
 
@@ -278,8 +317,8 @@ sudo userdel caddy
 sudo rm /etc/caddy/cloudflare.env && sudo rmdir /etc/caddy
 ```
 
-Then: firewall rule 10 out (section 3), the `lab` DNS record deleted, and the
-token **revoked** in Cloudflare (API Tokens → … → Delete). The live view stays
+Then: firewall rule 10 out (section 3), the `lab` DNS record deleted, the
+split DNS entries removed (section 2.5), and the token **revoked** in Cloudflare (API Tokens → … → Delete). The live view stays
 reachable as before (`:8090`).
 
 ## 9. Troubleshooting
@@ -289,6 +328,7 @@ reachable as before (`:8090`).
 | Caddy restarts at boot, `cannot assign requested address` | Tailscale IP not up yet | Normal for a few seconds: `Restart=on-failure` tries again every 5 s |
 | No certificate, `401` / `403` from Cloudflare in the log | Token wrong or not limited to the right zone | Section 2.1, token file content |
 | Certificate takes long, "propagation" in the log | DNS-01 record not yet visible | Wait a minute; Caddy checks on `1.1.1.1` |
-| Browser: name not found | DNS record missing, or **Proxied** | Section 2.3, `dig +short lab.polcarboni.dev` |
+| Browser: name not found, for everyone | DNS record missing, or **Proxied** | Section 2.3, `dig +short lab.polcarboni.dev` |
+| Browser: name not found (`DNS_PROBE_FINISHED_NXDOMAIN`) for some members only | Their router drops answers pointing to `100.x`; or their browser still remembers an old "not found" | Section 2.5; "Use Tailscale DNS" on in their Tailscale app; close and reopen the browser |
 | Page without the look | Look files not on the Pi | `ls /var/www/lab/css/style.css`; run `lab-site.yml --tags look` |
 | `502` from Caddy | Live view socket not listening | `systemctl status lab-live-web.socket` |
