@@ -64,17 +64,65 @@ def snapshot(app: web.Application) -> dict:
 NO_CACHE = {"Cache-Control": "no-cache"}
 
 
-async def page(request: web.Request) -> web.FileResponse:
+# Preview only (--dev-reload): added to the page, never on the servers.
+# Reloads the page when /dev-reload says a file changed, and after web.py was
+# restarted (the stream drops, the browser reconnects by itself).
+DEV_RELOAD_JS = """<script>
+  // Preview only (web.py --dev-reload): reload when index.html or app.js changes.
+  (() => {
+    let lost = false;
+    const s = new EventSource("/dev-reload");
+    s.onmessage = () => location.reload();
+    s.onerror = () => { lost = true; };
+    s.onopen = () => { if (lost) location.reload(); };
+  })();
+</script>
+"""
+
+
+def script_file(app: web.Application):
+    """The built page logic: next to index.html (installed) or in dist/ (repo, npm run build)."""
+    folder = os.path.dirname(app["page"])
+    for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
+        if os.path.isfile(f):
+            return f
+    return None
+
+
+async def page(request: web.Request) -> web.StreamResponse:
+    if request.app["dev_reload"]:                   # preview: the same page plus the reload script
+        with open(request.app["page"]) as f:
+            html = f.read().replace("</body>", DEV_RELOAD_JS + "</body>", 1)
+        return web.Response(text=html, content_type="text/html", headers=NO_CACHE)
     return web.FileResponse(request.app["page"], headers=NO_CACHE)   # read on every request: edit + F5 is enough
 
 
 async def script(request: web.Request) -> web.FileResponse:
-    """The built page logic: next to index.html (installed) or in dist/ (repo, npm run build)."""
-    folder = os.path.dirname(request.app["page"])
-    for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
-        if os.path.isfile(f):
-            return web.FileResponse(f, headers=NO_CACHE)
-    raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
+    f = script_file(request.app)
+    if f is None:
+        raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
+    return web.FileResponse(f, headers=NO_CACHE)
+
+
+async def dev_reload(request: web.Request) -> web.StreamResponse:
+    """Preview only: one "reload" message as soon as index.html or app.js changes on disk."""
+    app = request.app
+
+    def stamp() -> tuple:
+        files = [app["page"], script_file(app) or ""]
+        return tuple(os.path.getmtime(f) if os.path.isfile(f) else 0 for f in files)
+
+    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
+    await resp.prepare(request)
+    first = stamp()
+    try:
+        while stamp() == first:
+            await asyncio.sleep(0.5)
+        await asyncio.sleep(0.3)                    # let the writer finish the file
+        await resp.write(b"data: reload\n\n")
+    except (ConnectionResetError, asyncio.CancelledError):    # page closed or reloaded
+        pass
+    return resp
 
 
 async def info(request: web.Request) -> web.Response:
@@ -144,6 +192,9 @@ def main() -> None:
                    help="preview only: also serve DIR/css, DIR/js, DIR/img (a website build, "
                         "e.g. ~/.cache/home-lab/website-deploy/_site). On the Pi, Caddy serves "
                         "them (ADR 0016), so the service never uses this")
+    p.add_argument("--dev-reload", action="store_true",
+                   help="preview only: the page reloads itself when index.html or app.js changes "
+                        "(dev/preview.sh). Never used by the service")
     args = p.parse_args()
 
     sock = systemd_socket()
@@ -164,6 +215,9 @@ def main() -> None:
     app.router.add_get("/app.js", script)
     app.router.add_get("/events", events)
     app.router.add_get("/info", info)
+    app["dev_reload"] = args.dev_reload
+    if args.dev_reload:
+        app.router.add_get("/dev-reload", dev_reload)
     if args.look:
         for part in ("css", "js", "img"):
             app.router.add_static(f"/{part}/", os.path.join(os.path.expanduser(args.look), part))

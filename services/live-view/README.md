@@ -107,3 +107,19 @@ python3 services/live-view/app/web.py --agent laptop=127.0.0.1:9101 --look ~/.ca
 Open `http://127.0.0.1:8090`. `index.html` is read on every load: edit, then
 `Ctrl+Shift+R`. After a change in `web/src/`: `npm run build` in `web/`.
 `Ctrl+C` in both terminals to stop.
+
+**With simulated servers** (the Pi and the Jetson, made-up values that move;
+nothing on the real servers is needed): one command, `Ctrl+C` stops everything.
+
+```bash
+services/live-view/dev/preview.sh                   # look from the last website deploy
+services/live-view/dev/preview.sh ~/website/_site   # or another website build
+```
+
+`dev/mock_agent.py` sends the same messages as the real agent (format v2):
+CPU in 40 s waves, on the Jetson a 20 s GPU burst every minute, a users table
+with placeholder names, and now and then a server down (Pi: "no answer",
+Jetson: "connection closed"). `.ts` changes rebuild `app.js` by themselves
+(esbuild watch), and the page reloads itself after a change to `index.html` or
+`app.js` (`web.py --dev-reload`, preview only). Other ports:
+`PAGE_PORT=8091 PI_PORT=9211 JETSON_PORT=9212 services/live-view/dev/preview.sh`.
