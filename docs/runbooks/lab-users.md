@@ -17,8 +17,8 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 |---|---|---|---|
 | 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
 | 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
-| 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Ready, not applied |
-| 3. Real accounts | [8](#8-phase-3-real-accounts) | `2034c64` | Ready, not applied |
+| 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
+| 3. Real accounts | [8](#8-phase-3-real-accounts) | `39e4eb7` | Ready, not applied |
 
 **Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
 socket and the service file together, so the branch tip would bring every
@@ -159,7 +159,7 @@ apply as in section 2. The demo file and the `--users` option are removed;
 |---|---|---|
 | `/users/` says "users.js not built yet" | Build step skipped or failed | Run `npm run build` in `services/live-view/web`, deploy again |
 | "No accounts: no accounts source" | `web.py` started without `--users` | Check `ExecStart`; `systemctl daemon-reload` happens in the playbook; the page process picks up the new `ExecStart` at its next start (it exits 60 s after the last viewer) |
-| Cards stay grey ("waiting for the live stream") | `/users/events` not answering | `journalctl -u lab-live-web -n 30` on the Pi |
+| Cards stay grey ("waiting for the live stream") | `/users/events` not answering | `sudo journalctl -u lab-live-web -n 30` on the Pi |
 | Home page shows unstyled | The website's look missing | See the [lab site runbook](lab-site.md) |
 
 ## 6. Phase 1: close 8090 (web.py behind Caddy only)
@@ -412,7 +412,7 @@ tailscale whois --json <address> | python3 -c 'import sys,json; d=json.load(sys.
 
 | Address | Expected |
 |---|---|
-| Laptop (owner) | `<your login> [{'users': 'admin'}]` |
+| Laptop (owner) | `<your login> [{'users': 'admin'}, {'users': 'view'}]`: the owner is also a member, so both grants apply; `web.py` takes `admin` |
 | Member device | `<member login> [{'users': 'view'}]` |
 
 ### 7.3 Step 2: `web.py` and Caddy
@@ -447,7 +447,7 @@ TS=$(tailscale ip -4)
 for p in /users/ /users/accounts /liveview/ /; do
   printf '%-16s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' --resolve lab.polcarboni.dev:443:$TS https://lab.polcarboni.dev$p
 done
-journalctl -u lab-live-web -n 20 --no-pager | grep refused
+sudo journalctl -u lab-live-web -n 20 --no-pager | grep refused
 ```
 
 | Test | Expected | Kind |
@@ -456,10 +456,59 @@ journalctl -u lab-live-web -n 20 --no-pager | grep refused
 | Laptop with a forged `X-Forwarded-For` | `200` (Caddy replaces the header: still the owner) | negative: no spoofing |
 | Pi: `/users/`, `/users/accounts` | `403` | negative: no role |
 | Pi: `/liveview/`, `/` | `200` | positive: other pages unchanged |
-| Journal | `refused /auth for tagged-devices` | — |
+| Journal | `refused /auth for raspberrypi.tailXXXXXX.ts.net` (a tagged device: Tailscale gives the device name, not a person), once per request; only `/auth`, because Caddy stops the request there | — |
 | Member device: `/users/` | Page with "you: view only"; no KEYS / HOME columns; last login without address | positive (reduced view) |
 
-### 7.5 Revert phase 2
+### 7.5 Result (2026-12-04)
+
+**Pre-check** (Pi), `whois` under the page's sandbox settings:
+
+```
+raspberrypi.tailXXXXXX.ts.net.
+```
+
+**Policy**: the two `app` grants saved, tests passed. `whois` on the laptop's
+address, from the Pi:
+
+```
+polcarboni@github [{'users': 'admin'}, {'users': 'view'}]
+```
+
+**Dry runs** (from `5959766`): `live-view.yml` `changed=2` (`web.py`,
+`users.js`; service, socket, demo data `ok`); `lab-site.yml` `changed=2`
+(the Caddyfile: the `@users` block with `forward_auth … uri /auth`, and
+comments). **Applied:** `changed=3` (plus the page restart, a page was open)
+and `changed=2`; the Caddyfile passed `caddy adapt` on the Pi.
+
+**Tests:**
+
+```
+$ curl -s $L/users/accounts | python3 -c '… print(d["role"], "keys" in a)'      # laptop
+admin True
+$ curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 100.64.0.99' $L/users/accounts
+200
+
+$ for p in /users/ /users/accounts /liveview/ /; do … --resolve …; done          # Pi, no role
+/users/          403
+/users/accounts  403
+/liveview/       200
+/                200
+$ sudo journalctl -u lab-live-web -n 20 --no-pager | grep refused
+… lab-live web: refused /auth for raspberrypi.tailXXXXXX.ts.net
+… lab-live web: refused /auth for raspberrypi.tailXXXXXX.ts.net
+```
+
+Browser (owner): status line "you: admin", KEYS and HOME columns shown.
+
+| Test | Result |
+|---|---|
+| Owner gets `admin` and the full data | ✅ `admin True` |
+| Forged `X-Forwarded-For` | ✅ ignored (Caddy replaces it; still the owner) |
+| Device without a role | ✅ `403` on the page and the data; refused by Caddy already |
+| Other pages | ✅ `200` |
+| Member device ("view only") | Not tested yet |
+
+### 7.6 Revert phase 2
 
 ```bash
 cd ~/home-lab
@@ -497,7 +546,7 @@ removed. **Only after phases 1 and 2 are verified.**
 
 ```bash
 cd ~/home-lab
-git switch --detach 2034c64        # phase 3
+git switch --detach 39e4eb7        # phase 3 (with the last-login fix)
 cd ansible
 ansible-playbook users-snapshot.yml --check --diff -K
 ```
