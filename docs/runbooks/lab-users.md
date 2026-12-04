@@ -18,7 +18,7 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 | 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
 | 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
 | 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
-| 3. Real accounts | [8](#8-phase-3-real-accounts) | `9cf507c` | Applied 2026-12-04 ([result](#85-result-2026-12-04)) |
+| 3. Real accounts | [8](#8-phase-3-real-accounts) | `ce6fc48` | Applied 2026-12-04 ([result](#84-result-2026-12-04)) |
 
 **Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
 socket and the service file together, so the branch tip would bring every
@@ -546,7 +546,7 @@ removed. **Only after phases 1 and 2 are verified.**
 
 ```bash
 cd ~/home-lab
-git switch --detach 9cf507c        # phase 3 (with the last-login and stop fixes)
+git switch --detach ce6fc48        # phase 3 (with the fixes and the home page)
 cd ansible
 ansible-playbook users-snapshot.yml --check --diff -K
 ```
@@ -581,7 +581,7 @@ systemctl show lab-live-web.service -p ExecStart -p SupplementaryGroups | cut -c
 
 A page that was already running keeps its old settings (the demo file, which
 this step deletes) until it exits. Before `9cf507c` the stop took up to **90 s**
-while a viewer was connected (bug, see [8.5](#85-result-2026-12-04)); a
+while a viewer was connected (bug, see [8.4](#84-result-2026-12-04)); a
 deploy that replaces older code still waits that once. Requests wait
 meanwhile; use `curl -m 10` so a test doesn't hang.
 
@@ -600,7 +600,7 @@ Refresh the data whenever accounts change: run `users-snapshot.yml` again.
 The page shows when the data was read. Your own last login is always "just
 now" after a snapshot: Ansible logs in over SSH to read the machines.
 
-### 8.5 Result (2026-12-04)
+### 8.4 Result (2026-12-04)
 
 **First snapshot dry run** (from `2034c64`): both collectors ran, Jetson
 `changed=0`, the Pi `changed=1` (the new file). Accounts, groups, keys,
@@ -667,7 +667,7 @@ immediate (before: `real 0m55.517s`).
 on the Jetson once. Afterwards: no processes, no crontab, no log entries for
 UID 1001 today: a one-off.
 
-### 8.6 Home page: who you are (2026-12-04)
+### 8.5 Home page: who you are (2026-12-04)
 
 `/me` (`93a3772`) returns the visitor's own role, login, display name and
 device, from the same `tailscale whois` as the role check. It is open to every
@@ -686,7 +686,7 @@ $ curl -s -m 10 --resolve lab.polcarboni.dev:443:$TS https://lab.polcarboni.dev/
 A tagged device has no person: Tailscale gives its full device name as the
 login. Revert: deploy `9cf507c` the same way.
 
-### 8.4 Revert phase 3
+### 8.6 Revert phase 3
 
 ```bash
 cd ~/home-lab
