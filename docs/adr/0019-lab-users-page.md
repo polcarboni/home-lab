@@ -287,6 +287,9 @@ Implementation notes (phases 1–3):
 
 ## Follow-ups
 
+- **Fix soon (bug):** the summary counts an expired guest as "expiring soon"
+  (any end date up to 7 days ahead, past dates included). Count expired guests
+  apart ("1 guest expired"). Seen 2026-12-04 with `labtest`.
 - ADR 0016: phase 2 decided here (option B).
 - ADR 0007: add the grants and policy tests for `admin` / `view`.
 - ADR 0003: limits for all roles, and per-user / per-machine overrides.
