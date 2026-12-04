@@ -18,7 +18,7 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 | 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
 | 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
 | 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
-| 3. Real accounts | [8](#8-phase-3-real-accounts) | `39e4eb7` | Applied 2026-12-04 ([result](#85-result-2026-12-04)) |
+| 3. Real accounts | [8](#8-phase-3-real-accounts) | `9cf507c` | Applied 2026-12-04 ([result](#85-result-2026-12-04)) |
 
 **Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
 socket and the service file together, so the branch tip would bring every
@@ -546,7 +546,7 @@ removed. **Only after phases 1 and 2 are verified.**
 
 ```bash
 cd ~/home-lab
-git switch --detach 39e4eb7        # phase 3 (with the last-login fix)
+git switch --detach 9cf507c        # phase 3 (with the last-login and stop fixes)
 cd ansible
 ansible-playbook users-snapshot.yml --check --diff -K
 ```
@@ -580,9 +580,9 @@ systemctl show lab-live-web.service -p ExecStart -p SupplementaryGroups | cut -c
 ```
 
 A page that was already running keeps its old settings (the demo file, which
-this step deletes) until it exits. The stop can take **90 s** while a viewer
-is connected: `web.py` doesn't exit on SIGTERM then, and systemd kills it
-after its timeout (bug, see [8.5](#85-result-2026-12-04)). Requests wait
+this step deletes) until it exits. Before `9cf507c` the stop took up to **90 s**
+while a viewer was connected (bug, see [8.5](#85-result-2026-12-04)); a
+deploy that replaces older code still waits that once. Requests wait
 meanwhile; use `curl -m 10` so a test doesn't hang.
 
 ### 8.3 Tests
@@ -654,9 +654,18 @@ $ curl -s -m 10 -o /dev/null -w '%{http_code}\n' --resolve … /users/accounts  
 | Guest `labtest` expired on 2026-11-26, still on both machines (2 keys) | Decide: `state: absent` or a new date in `users.yml` |
 | Jetson: account `user` (UID 1001), locked, not in `users.yml`, home `0750` | Known (ADR 0019 follow-ups) |
 
-**Bug found:** `web.py` ignores SIGTERM while viewers are connected
-(`systemctl stop` waits 90 s, then kills). Also in the live view; fix
-separately.
+**Bug found and fixed:** `web.py` ignored SIGTERM while viewers were
+connected: an open `/events` stream never ends, and `events()` swallowed the
+cancellation. `systemctl stop` took 55–90 s (aiohttp 3.11 on the Pi gives up
+after 60 s, else systemd kills at 90 s). The same code serves the live view,
+so `main` has it too. Fixed in `9cf507c` (open streams closed in
+`on_shutdown`); tested locally (exit in 1 s instead of never) and on the Pi:
+with `/liveview/` open, `time sudo systemctl stop lab-live-web.service` is
+immediate (before: `real 0m55.517s`).
+
+**Checked and dropped:** the page showed 2 processes for the locked `user`
+on the Jetson once. Afterwards: no processes, no crontab, no log entries for
+UID 1001 today: a one-off.
 
 ### 8.4 Revert phase 3
 
