@@ -178,7 +178,7 @@ tells what the firewall does.
 ```console
 $ curl -m 5 -sS https://lab.polcarboni.dev/
 curl: (7) Failed to connect to lab.polcarboni.dev port 443 after 33 ms: Couldn't connect to server
-$ curl -m 5 -sS https://192.168.0.33/          # the Pi's home network address
+$ curl -m 5 -sS https://192.168.0.x/           # the Pi's home network address
 curl: (28) Connection timed out after 5002 milliseconds
 ```
 
