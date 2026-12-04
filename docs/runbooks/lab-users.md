@@ -13,10 +13,21 @@ branch `feat/lab-users`, not merged into `main`.
 Why fake: every VPN user can still open every lab page (ADR 0016 phase 1).
 Real account data comes only after per-page access (ADR 0019 phases 1–3).
 
-| Phase (ADR 0019) | Section | State |
-|---|---|---|
-| 0. Demo with fake accounts | 2–4 | Deployed 2026-12-04 |
-| 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | Ready on the branch, not applied |
+| Phase (ADR 0019) | Section | Deploy from commit | State |
+|---|---|---|---|
+| 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
+| 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Ready, not applied |
+| 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Ready, not applied |
+| 3. Real accounts | [8](#8-phase-3-real-accounts) | `2034c64` | Ready, not applied |
+
+**Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
+socket and the service file together, so the branch tip would bring every
+phase at once. Each phase is deployed from its commit
+(`git switch --detach <commit>`), in order, with its tests in between.
+**Reverting a phase = deploying the previous phase's commit** (plus the
+console change, if any). While detached, read this runbook from the branch:
+`git show feat/lab-users:docs/runbooks/lab-users.md | less`. Back to the
+branch afterwards: `git switch feat/lab-users`.
 
 | What | Where |
 |---|---|
@@ -187,7 +198,9 @@ Expected: `200` and `200`.
 ### 6.2 Step 1: the socket on localhost
 
 ```bash
-cd ~/home-lab/ansible
+cd ~/home-lab
+git switch --detach 92ed853        # phase 1
+cd ansible
 ansible-playbook live-view.yml --tags viewer --check --diff -K
 ```
 
@@ -258,18 +271,16 @@ Reverse order. Keep an SSH session to the Pi open.
 
 1. Policy: put `"tcp:8090"` back into the members' web grant, and
    `"tag:gateway:8090"` back into the member test's `accept`. Save.
-2. Firewall and socket, from `main`'s version of the two files, then back to
-   the branch's version in the working tree:
+2. Firewall and socket from phase 0's commit:
 
    ```bash
    cd ~/home-lab
-   git restore --source=main ansible/templates/lab-live-web.socket.j2 ansible/files/firewall/raspberrypi.nft
+   git switch --detach 2bbf05e        # phase 0
    cd ansible
    ansible-playbook firewall.yml --limit raspberrypi --check --diff -K    # rule 9 (8090) back
    ansible-playbook firewall.yml --limit raspberrypi -K
    ansible-playbook live-view.yml --tags viewer --check --diff -K         # ListenStream=8090 back
    ansible-playbook live-view.yml --tags viewer -K
-   cd .. && git restore ansible/templates/lab-live-web.socket.j2 ansible/files/firewall/raspberrypi.nft
    ```
 
 3. Check: `ss -Htln 'sport = :8090'` on the Pi shows `*:8090`, and
@@ -277,6 +288,212 @@ Reverse order. Keep an SSH session to the Pi open.
 
 Phase 2 must be reverted before phase 1: without phase 1 the role check can
 be skipped.
+
+## 7. Phase 2: roles from Tailscale
+
+Who may open `/users/` comes from the Tailscale policy: an app capability
+`polcarboni.dev/cap/lab` with `{"users": "admin"}` (`group:admins`) or
+`{"users": "view"}` (`autogroup:member`). Checked twice:
+
+| Where | How |
+|---|---|
+| Caddy | `forward_auth` asks `web.py /auth` before any `/users` request; anything but `2xx` goes back to the browser |
+| `web.py` | Every `/users…` request: `tailscale whois --json <visitor>` → role. No role, no answer, no address → `403`. Answers cached 30 s |
+
+The visitor's address is the last `X-Forwarded-For` entry, which Caddy sets
+itself; `web.py` trusts that header only on connections from localhost
+(phase 1 makes that the only way in). `view` gets no keys, homes, login
+addresses, leftover homes or service accounts: `web.py` leaves them out of
+the data.
+
+Still the **fake** accounts in this phase (`lab_live_users_demo: true`).
+
+### 7.1 Pre-check: whois works inside the page's sandbox
+
+`web.py` runs with `DynamicUser=yes` and a read-only system. Check that
+`tailscale whois` works under the same settings, on the Pi:
+
+```bash
+ME=$(tailscale status --json | python3 -c 'import sys,json; print(json.load(sys.stdin)["Self"]["TailscaleIPs"][0])')
+sudo systemd-run --pipe --wait --quiet -p DynamicUser=yes -p ProtectSystem=strict -p ProtectHome=yes \
+  -p PrivateDevices=yes -p RestrictAddressFamilies="AF_INET AF_INET6 AF_UNIX" \
+  tailscale whois --json "$ME" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["Node"]["Name"])'
+```
+
+Expected: the Pi's own MagicDNS name (`raspberrypi.tailXXXXXX.ts.net.`).
+An error here means `web.py` would refuse everyone: stop and check before
+going on.
+
+### 7.2 Step 1: the grants in the policy
+
+Tailscale admin console → Access controls: add the two `app` grants from
+[`tailscale/policy.hujson`](../../tailscale/policy.hujson) ("Lab site roles").
+Save; copy into `tailscale/policy.private.hujson`.
+
+Check on the Pi, with the laptop's Tailscale address (`tailscale ip -4` on
+the laptop) and, if available, a member device's:
+
+```bash
+tailscale whois --json <address> | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["UserProfile"]["LoginName"], d.get("CapMap", {}).get("polcarboni.dev/cap/lab"))'
+```
+
+| Address | Expected |
+|---|---|
+| Laptop (owner) | `<your login> [{'users': 'admin'}]` |
+| Member device | `<member login> [{'users': 'view'}]` |
+
+### 7.3 Step 2: `web.py` and Caddy
+
+```bash
+cd ~/home-lab
+git switch --detach 5959766        # phase 2
+cd ansible
+ansible-playbook live-view.yml --tags viewer --check --diff -K   # web.py, users.js changed
+ansible-playbook live-view.yml --tags viewer -K
+ansible-playbook lab-site.yml --tags caddy --check --diff -K     # Caddyfile: the @users block
+ansible-playbook lab-site.yml --tags caddy -K
+```
+
+`lab-site.yml` checks the new Caddyfile with `caddy adapt` before installing
+it, then restarts Caddy (about a second).
+
+### 7.4 Tests
+
+From the laptop (owner):
+
+```bash
+L=https://lab.polcarboni.dev
+curl -s $L/users/accounts | python3 -c 'import sys,json; d=json.load(sys.stdin); a=d["hosts"]["raspberrypi"]["accounts"][0]; print(d["role"], "keys" in a)'
+curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 100.64.0.99' $L/users/accounts
+```
+
+On the Pi (a tagged device: no role in the policy):
+
+```bash
+TS=$(tailscale ip -4)
+for p in /users/ /users/accounts /liveview/ /; do
+  printf '%-16s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' --resolve lab.polcarboni.dev:443:$TS https://lab.polcarboni.dev$p
+done
+journalctl -u lab-live-web -n 20 --no-pager | grep refused
+```
+
+| Test | Expected | Kind |
+|---|---|---|
+| Laptop: accounts | `admin True` | positive: admin sees keys |
+| Laptop with a forged `X-Forwarded-For` | `200` (Caddy replaces the header: still the owner) | negative: no spoofing |
+| Pi: `/users/`, `/users/accounts` | `403` | negative: no role |
+| Pi: `/liveview/`, `/` | `200` | positive: other pages unchanged |
+| Journal | `refused /auth for tagged-devices` | — |
+| Member device: `/users/` | Page with "you: view only"; no KEYS / HOME columns; last login without address | positive (reduced view) |
+
+### 7.5 Revert phase 2
+
+```bash
+cd ~/home-lab
+git switch --detach 92ed853        # phase 1
+cd ansible
+ansible-playbook live-view.yml --tags viewer --check --diff -K   # web.py without the role check
+ansible-playbook live-view.yml --tags viewer -K
+ansible-playbook lab-site.yml --tags caddy --check --diff -K     # Caddyfile without @users
+ansible-playbook lab-site.yml --tags caddy -K
+```
+
+Then remove the two `app` grants in the console (harmless if left: nothing
+reads them). In between, `/users/` answers `404` (Caddy still asks `/auth`,
+which the old `web.py` doesn't have): closed, never open.
+
+## 8. Phase 3: real accounts
+
+`users-snapshot.yml` reads the accounts on every lab machine (read-only, as
+root) and writes `/etc/lab-live/accounts.json` on the Pi (`root:lab-live`,
+`0640`). `web.py` reads it (`SupplementaryGroups=lab-live`); the demo file is
+removed. **Only after phases 1 and 2 are verified.**
+
+| Read on each machine | From |
+|---|---|
+| Accounts (UID 1000–59999 with a login shell), lab groups | `/etc/passwd`, `/etc/group` |
+| Locked (`usermod -L -e 1`), expiry | `/etc/shadow` |
+| Last login, from where | `/var/log/lastlog` (or `lastlog2` where the system has it) |
+| SSH keys | `ssh-keygen -l` on `~/.ssh/authorized_keys`: type, truncated fingerprint, comment |
+| Home | mode, size (`du`, max 60 s per home; `?` if longer) |
+| Limits in force | `systemctl show user-<UID>.slice` (CPU quota, memory) |
+| Leftover homes | Folders in `/home` without an account |
+| Service accounts | Accounts without login (UID ≥ 1000), plus `lab-live`, `caddy`, … |
+
+### 8.1 Step 1: the snapshot
+
+```bash
+cd ~/home-lab
+git switch --detach 2034c64        # phase 3
+cd ansible
+ansible-playbook users-snapshot.yml --check --diff -K
+```
+
+Expected: `Account snapshot` `ok` on both machines (it runs in the dry run
+too: it only reads), and a diff for `/etc/lab-live/accounts.json` (new file)
+with **your real accounts**. Look at it on screen: never paste it anywhere.
+Then without `--check --diff`. Check on the Pi:
+
+```bash
+sudo ls -l /etc/lab-live/accounts.json          # -rw-r----- root lab-live
+sudo python3 -m json.tool /etc/lab-live/accounts.json | grep -c '"name"'
+```
+
+### 8.2 Step 2: the page reads it
+
+```bash
+ansible-playbook live-view.yml --tags viewer --check --diff -K
+ansible-playbook live-view.yml --tags viewer -K
+```
+
+Expected in the diff: `ExecStart=… --users /etc/lab-live/accounts.json`,
+`SupplementaryGroups=lab-live`, `users.js`; the demo file removed. If the play
+stops with "No /etc/lab-live/accounts.json yet", step 1 wasn't applied.
+
+### 8.3 Tests
+
+| Test | Expected | Kind |
+|---|---|---|
+| Owner, `/users/` | No yellow banner; your real accounts on both machines; drift column against `users.yml`; LIMITS shows the guest limits (0.5 cores · 2.0 GB) | positive |
+| Owner: the guest's status | "until <date>" or "⚠ expires in N d" | positive |
+| Jetson card | The locked account `user` as "🔒 locked", "? not in list" | positive (known finding) |
+| Member device, `/users/` | Real names, roles, status, limits; no keys, homes, login addresses | positive (reduced view) |
+| Pi: `curl --resolve … /users/accounts` | `403` | negative |
+| Pi: `sudo -u nobody cat /etc/lab-live/accounts.json` | `Permission denied` | negative: file readable only by root and `lab-live` |
+
+Refresh the data whenever accounts change: run `users-snapshot.yml` again.
+The page shows when the data was read.
+
+### 8.4 Revert phase 3
+
+```bash
+cd ~/home-lab
+git switch --detach 5959766        # phase 2: demo data again
+cd ansible
+ansible-playbook live-view.yml --tags viewer --check --diff -K
+ansible-playbook live-view.yml --tags viewer -K
+ssh raspberrypi 'sudo rm -f /etc/lab-live/accounts.json'      # real data: don't leave it behind
+```
+
+## 9. Full revert (all phases, back to `main`)
+
+In this order; keep an SSH session to the Pi open.
+
+1. Phase 3: `ssh raspberrypi 'sudo rm -f /etc/lab-live/accounts.json'`.
+2. Code from `main`:
+
+   ```bash
+   cd ~/home-lab && git switch main && cd ansible
+   ansible-playbook live-view.yml --tags viewer --check --diff -K && ansible-playbook live-view.yml --tags viewer -K
+   ansible-playbook lab-site.yml --tags caddy --check --diff -K && ansible-playbook lab-site.yml --tags caddy -K
+   ansible-playbook firewall.yml --limit raspberrypi --check --diff -K && ansible-playbook firewall.yml --limit raspberrypi -K
+   ssh raspberrypi 'sudo rm -f /opt/lab-live/web/home.html /opt/lab-live/web/users.html /opt/lab-live/web/users.js /etc/lab-live/users-demo.json'
+   ```
+
+3. Console: the policy from `main`'s `tailscale/policy.hujson` (members
+   `tcp:443`, `tcp:8090`; no `app` grants), with the real logins.
+4. Check: `https://lab.polcarboni.dev/` shows the live view; `/users/` → `404`;
+   `http://$PI:8090/` → `200` from the laptop; new SSH session works.
 
 ## Resource limits: check on the Jetson
 
