@@ -169,6 +169,49 @@ A new page that needs an outside source (a script, a font, an embedded
 player) must be allowed in the CSP first, or the browser blocks it: the
 console (F12) names what was blocked.
 
+### WebAssembly on the tensor-lib page (`/projects/tensor-lib/`)
+
+The tensor-lib "Try it" demo runs the library as WebAssembly in the visitor's
+browser. The site CSP blocks that, so the grids never get numbers (the
+console says: "… violates … script-src … 'wasm-unsafe-eval' …").
+
+Status: dry run 2026-12-05 OK (diff: only the new `location` block);
+apply and tests pending.
+
+Only this page gets its own CSP (`wasm_csp` in the template):
+
+| Page | CSP |
+|---|---|
+| `/projects/tensor-lib/` | the site CSP + `; script-src 'self' 'wasm-unsafe-eval'` |
+| every other page | the site CSP, unchanged |
+
+| What `'wasm-unsafe-eval'` allows | What it still blocks |
+|---|---|
+| Compiling WebAssembly; the `.wasm` file itself must come from `'self'` | `eval()`, `new Function()`, inline scripts, scripts from other sites |
+
+The demo's loader is built without `eval` (`-sDYNAMIC_EXECUTION=0`), so
+nothing else is needed. Why only this page: the other pages run no
+WebAssembly, so they don't need the extra right.
+
+```bash
+cd ~/home-lab/ansible
+ansible-playbook website.yml --check --diff -K   # 1. dry run: only the new location block changes
+ansible-playbook website.yml --diff -K           # 2. apply (nginx -t runs before the reload)
+```
+
+| Test | Command / action | Expected |
+|---|---|---|
+| ✅ Demo page CSP | `curl -sI https://polcarboni.dev/projects/tensor-lib/ \| grep -i content-security` | ends with `script-src 'self' 'wasm-unsafe-eval'` |
+| ✅ Demo works | Browser, Ctrl+F5 on the tensor-lib page, F12 → Console | Grids show numbers; no CSP errors |
+| ✅ `.wasm` type | `curl -sI https://polcarboni.dev/projects/tensor-lib/demo/<folder>/tensor-lib.wasm \| grep -i content-type` | `application/wasm` (else the browser falls back to a slower load with a console warning) |
+| ✅ Other headers kept | first curl, with the five-header grep below | 5 lines |
+| ❌ Other pages unchanged | `curl -sI https://polcarboni.dev/ \| grep -i content-security` | no `wasm-unsafe-eval` |
+| ❌ `eval` still blocked | On the demo page, console: `eval('1+1')` | "refused to evaluate … 'unsafe-eval'" error |
+
+**Rollback:** delete the `location /projects/tensor-lib/` block and the
+`wasm_csp` line from the template, deploy again (the demo stops loading,
+the rest of the site is unaffected).
+
 | Test | Command / action | Expected |
 |---|---|---|
 | ✅ All five headers | `curl -sI https://polcarboni.dev/ \| grep -iE 'content-security\|permissions-policy\|strict-transport\|x-content-type\|referrer-policy'` | 5 lines |

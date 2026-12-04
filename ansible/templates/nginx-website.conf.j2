@@ -21,6 +21,10 @@
 {% set site_csp = "default-src 'self'; img-src 'self' https://i.ytimg.com https://covers.openlibrary.org https://archive.org https://*.us.archive.org; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" %}
 {# pol-tube (ADR 0012): the same, plus the YouTube player in a frame #}
 {% set tube_csp = site_csp ~ "; frame-src https://www.youtube-nocookie.com" %}
+{# tensor-lib demo: the library runs as WebAssembly in the visitor's browser.
+   'wasm-unsafe-eval' lets the page compile WebAssembly (only from 'self');
+   it does NOT allow eval() or scripts from other sites. Only on this page. #}
+{% set wasm_csp = site_csp ~ "; script-src 'self' 'wasm-unsafe-eval'" %}
 
 # Translate page (ADR 0014), per visitor address (the real one, see
 # real_ip_header below), a short burst allowed:
@@ -60,6 +64,12 @@ server {
     location = /projects/ {
         return 302 /#projects;
     }
+
+    # tensor-lib page + its "Try it" demo (WebAssembly): own CSP, see wasm_csp.
+    # .wasm files must be served as application/wasm (checked in the runbook).
+    location /projects/tensor-lib/ {
+        try_files $uri $uri/ =404;
+{{ security_headers(wasm_csp, "        ") }}    }
 
     # pol-tube (ADR 0012). Page: /srv/tube/public (copied by Ansible);
     # list: /srv/tube/data/videos.json (written twice a day by tube-build.timer).
