@@ -146,13 +146,14 @@ def client_ip(request: web.Request):
         return None
 
 
-async def whois_role(app: web.Application, ip: str) -> tuple:
-    """(role, login) of a Tailscale address: role "admin", "view" or None."""
+async def whois(app: web.Application, ip: str) -> dict:
+    """Who a Tailscale address is: {"role": "admin" | "view" | None, "login",
+    "name" (display name), "device"}. Cached for WHOIS_CACHE_S."""
     cache, now = app["whois_cache"], time.monotonic()
     hit = cache.get(ip)
     if hit and now - hit[0] < WHOIS_CACHE_S:
-        return hit[1], hit[2]
-    role, login = None, "?"
+        return hit[1]
+    role, login, name, device = None, "?", "", ""
     try:
         proc = await asyncio.create_subprocess_exec(
             "tailscale", "whois", "--json", ip,
@@ -164,24 +165,41 @@ async def whois_role(app: web.Application, ip: str) -> tuple:
             raise
         if proc.returncode == 0:
             who = json.loads(out)
-            login = (who.get("UserProfile") or {}).get("LoginName", "?")
+            profile, node = who.get("UserProfile") or {}, who.get("Node") or {}
+            login = profile.get("LoginName", "?")
+            name = profile.get("DisplayName", "")
+            device = node.get("ComputedName") or (node.get("Name") or "").split(".")[0]
             values = {c.get("users") for c in (who.get("CapMap") or {}).get(LAB_CAP) or []
                       if isinstance(c, dict)}
             role = "admin" if "admin" in values else "view" if "view" in values else None
     except (OSError, ValueError, asyncio.TimeoutError) as e:
         log(f"whois {ip} failed: {e}")
-    cache[ip] = (now, role, login)
-    return role, login
+    info = {"role": role, "login": login, "name": name, "device": device}
+    cache[ip] = (now, info)
+    return info
+
+
+async def visitor(request: web.Request) -> dict:
+    """The visitor as whois() describes it (fixed values in the preview)."""
+    app = request.app
+    if app["auth"] == "off":                         # preview only (dev/preview.sh)
+        return {"role": app["dev_role"], "login": "preview", "name": "Preview visitor",
+                "device": "this laptop"}
+    ip = client_ip(request)
+    if ip is None:
+        return {"role": None, "login": "?", "name": "", "device": ""}
+    return await whois(app, ip)
 
 
 async def role_of(request: web.Request) -> tuple:
-    app = request.app
-    if app["auth"] == "off":                         # preview only (dev/preview.sh)
-        return app["dev_role"], "preview"
-    ip = client_ip(request)
-    if ip is None:
-        return None, "?"
-    return await whois_role(app, ip)
+    who = await visitor(request)
+    return who["role"], who["login"]
+
+
+async def me(request: web.Request) -> web.Response:
+    """/me: the visitor's own identity and role, for the home page. Open to every
+    visitor (no role needed): it only tells you about yourself."""
+    return web.json_response(await visitor(request), headers=NO_CACHE)
 
 
 @web.middleware
@@ -388,7 +406,7 @@ def main() -> None:
     app = web.Application(middlewares=[role_guard])
     app["agents"] = agents
     app["auth"], app["dev_role"] = args.auth, args.dev_role
-    app["whois_cache"] = {}                                             # ip -> (when, role, login)
+    app["whois_cache"] = {}                                             # ip -> (when, whois info)
     app["pages"] = {"live": page_file,                                  # index.html
                     "home": os.path.join(folder, "home.html"),
                     "users": os.path.join(folder, "users.html")}
@@ -406,6 +424,7 @@ def main() -> None:
     app.router.add_get("/users/accounts", accounts)
     app.router.add_get("/users/events", events)          # online state + who is active now
     app.router.add_get("/auth", auth)                    # Caddy forward_auth (ADR 0019)
+    app.router.add_get("/me", me)                        # who you are, for the home page
     for prefix in ("/liveview", ""):                     # "": the old addresses keep working
         app.router.add_get(f"{prefix}/app.js", script_handler("app.js"))
         app.router.add_get(f"{prefix}/events", events)
