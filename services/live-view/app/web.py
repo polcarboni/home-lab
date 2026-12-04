@@ -148,12 +148,13 @@ def client_ip(request: web.Request):
 
 async def whois(app: web.Application, ip: str) -> dict:
     """Who a Tailscale address is: {"role": "admin" | "view" | None, "login",
-    "name" (display name), "device"}. Cached for WHOIS_CACHE_S."""
+    "name" (display name), "device", "kind": "computer" | "mobile"}.
+    Cached for WHOIS_CACHE_S."""
     cache, now = app["whois_cache"], time.monotonic()
     hit = cache.get(ip)
     if hit and now - hit[0] < WHOIS_CACHE_S:
         return hit[1]
-    role, login, name, device = None, "?", "", ""
+    role, login, name, device, kind = None, "?", "", "", "computer"
     try:
         proc = await asyncio.create_subprocess_exec(
             "tailscale", "whois", "--json", ip,
@@ -169,12 +170,15 @@ async def whois(app: web.Application, ip: str) -> dict:
             login = profile.get("LoginName", "?")
             name = profile.get("DisplayName", "")
             device = node.get("ComputedName") or (node.get("Name") or "").split(".")[0]
+            # Phones and tablets: the OS Tailscale reports (iPads say "iOS" too)
+            os_name = ((node.get("Hostinfo") or {}).get("OS") or "").lower()
+            kind = "mobile" if os_name in ("ios", "ipados", "android") else "computer"
             values = {c.get("users") for c in (who.get("CapMap") or {}).get(LAB_CAP) or []
                       if isinstance(c, dict)}
             role = "admin" if "admin" in values else "view" if "view" in values else None
     except (OSError, ValueError, asyncio.TimeoutError) as e:
         log(f"whois {ip} failed: {e}")
-    info = {"role": role, "login": login, "name": name, "device": device}
+    info = {"role": role, "login": login, "name": name, "device": device, "kind": kind}
     cache[ip] = (now, info)
     return info
 
@@ -184,10 +188,10 @@ async def visitor(request: web.Request) -> dict:
     app = request.app
     if app["auth"] == "off":                         # preview only (dev/preview.sh)
         return {"role": app["dev_role"], "login": "preview", "name": "Preview visitor",
-                "device": "this laptop"}
+                "device": "this laptop", "kind": app["dev_kind"]}
     ip = client_ip(request)
     if ip is None:
-        return {"role": None, "login": "?", "name": "", "device": ""}
+        return {"role": None, "login": "?", "name": "", "device": "", "kind": "computer"}
     return await whois(app, ip)
 
 
@@ -390,6 +394,8 @@ def main() -> None:
                         "(default; no role = 403), 'off' = everyone gets --dev-role (preview only)")
     p.add_argument("--dev-role", choices=("admin", "view"), default="admin",
                    help="with --auth off: the role every visitor gets (default: %(default)s)")
+    p.add_argument("--dev-kind", choices=("computer", "mobile"), default="computer",
+                   help="with --auth off: the device kind /me reports (default: %(default)s)")
     args = p.parse_args()
 
     sock = systemd_socket()
@@ -405,7 +411,7 @@ def main() -> None:
     folder = os.path.dirname(page_file)
     app = web.Application(middlewares=[role_guard])
     app["agents"] = agents
-    app["auth"], app["dev_role"] = args.auth, args.dev_role
+    app["auth"], app["dev_role"], app["dev_kind"] = args.auth, args.dev_role, args.dev_kind
     app["whois_cache"] = {}                                             # ip -> (when, whois info)
     app["pages"] = {"live": page_file,                                  # index.html
                     "home": os.path.join(folder, "home.html"),

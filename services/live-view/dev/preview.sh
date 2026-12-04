@@ -14,6 +14,7 @@
 #
 # /users/ as a member sees it (no keys, homes, login addresses): ROLE=view services/live-view/dev/preview.sh
 # (the preview has no Tailscale: --auth off gives every visitor this role, default admin).
+# The home page's device icon for a phone or tablet: KIND=mobile services/live-view/dev/preview.sh
 #
 # Other ports: PAGE_PORT=8091 PI_PORT=9211 JETSON_PORT=9212 PROM_PORT=9291 services/live-view/dev/preview.sh
 #
@@ -68,5 +69,5 @@ python3 "$LV/app/web.py" \
   --agent "nvidia-jetson-orin-nx=127.0.0.1:$JETSON_PORT" \
   --look "$LOOK" \
   --users "$HERE/mock_users.json" \
-  --auth off --dev-role "${ROLE:-admin}" \
+  --auth off --dev-role "${ROLE:-admin}" --dev-kind "${KIND:-computer}" \
   --dev-reload
