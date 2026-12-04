@@ -95,6 +95,8 @@ no port is open. A new or removed service updates this table.
   servers to the live usage view (`lab-live`).
   [Lab site runbook](docs/runbooks/lab-site.md): `lab.polcarboni.dev`, VPN
   only (Caddy, certificate, the website's look on lab pages).
+  [Lab users runbook](docs/runbooks/lab-users.md): the users page (demo with
+  fake accounts): deploy, verify, revert; per-user limits checked on the Jetson.
   [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
   updates, updates by hand with `upgrade.yml`, reboots.
 
