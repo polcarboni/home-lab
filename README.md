@@ -42,7 +42,8 @@ are added over time._
 |---|---|---|---|---|
 | Grafana: dashboards | Pi | `http://raspberrypi:3000` | Owner (login required) | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Prometheus: stats, 30 days | Pi | `http://raspberrypi:9090` | Owner | [Monitoring runbook](docs/runbooks/monitoring.md) |
-| Live view page | Pi | `https://lab.polcarboni.dev` (through the lab site; starts on demand). Still also `http://raspberrypi:8090` until that port is closed | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Live view page | Pi | `https://lab.polcarboni.dev/liveview/` (through the lab site; starts on demand; `/` is the lab site's home page). Still also `http://raspberrypi:8090` until that port is closed | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Lab users page (**demo, fake accounts**) | Pi (same `web.py` as the live view) | `https://lab.polcarboni.dev/users/` | VPN users (level 2); real data only after per-page access | [Lab users runbook](docs/runbooks/lab-users.md), [ADR 0019](docs/adr/0019-lab-users-page.md) |
 | Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; split DNS in the Tailscale console for members) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
 | Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md) |
 | pol-tube: channel video page | Pi | **Public:** `https://polcarboni.dev/tube/` (same nginx and tunnel; list rebuilt 07:00 / 18:00 by `tube-build.timer`) | Everyone (level 1) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md) |

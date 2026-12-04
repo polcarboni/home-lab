@@ -95,6 +95,12 @@
   hosts: live_view_viewer
   become: true
   tags: viewer
+  vars:
+    # /users/ page (ADR 0019, Proposed): show the FAKE accounts of
+    # services/live-view/dev/mock_users.json. false = file and option removed,
+    # /users/ then says it has no accounts source. No real account data yet:
+    # every VPN user can open every lab page until per-page access exists.
+    lab_live_users_demo: true
 
   tasks:
     # Read-only, also in a dry run. Keeps Tailscale addresses out of the repo.
@@ -167,7 +173,24 @@
       loop:
         - { src: index.html, dest: index.html }
         - { src: dist/app.js, dest: app.js }
+        - { src: home.html, dest: home.html }       # / (ADR 0019)
+        - { src: users.html, dest: users.html }     # /users/
+        - { src: dist/users.js, dest: users.js }
       loop_control: { label: "{{ item.dest }}" }
+
+    # Read by web.py on every request: no restart needed after a change.
+    - name: Users page demo data (fake accounts, ADR 0019)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/dev/mock_users.json"
+        dest: /etc/lab-live/users-demo.json
+        mode: "0644"
+      when: lab_live_users_demo | bool
+
+    - name: No users page demo data
+      ansible.builtin.file:
+        path: /etc/lab-live/users-demo.json
+        state: absent
+      when: not (lab_live_users_demo | bool)
 
     - name: List of agents (generated from [live_view], checked as JSON)
       ansible.builtin.template:
