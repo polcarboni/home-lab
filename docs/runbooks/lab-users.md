@@ -18,7 +18,7 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 | 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
 | 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
 | 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
-| 3. Real accounts | [8](#8-phase-3-real-accounts) | `ce6fc48` | Applied 2026-12-04 ([result](#84-result-2026-12-04)) |
+| 3. Real accounts | [8](#8-phase-3-real-accounts) | `90a3b6c` | Applied 2026-12-04 ([result](#84-result-2026-12-04)) |
 
 **Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
 socket and the service file together, so the branch tip would bring every
@@ -546,7 +546,7 @@ removed. **Only after phases 1 and 2 are verified.**
 
 ```bash
 cd ~/home-lab
-git switch --detach ce6fc48        # phase 3 (with the fixes and the home page)
+git switch --detach 90a3b6c        # phase 3 (with the fixes and the home page)
 cd ansible
 ansible-playbook users-snapshot.yml --check --diff -K
 ```
@@ -685,6 +685,19 @@ $ curl -s -m 10 --resolve lab.polcarboni.dev:443:$TS https://lab.polcarboni.dev/
 
 A tagged device has no person: Tailscale gives its full device name as the
 login. Revert: deploy `9cf507c` the same way.
+
+**Icons and the Admin view line** (`90a3b6c`, deployed 2026-12-04): the card
+shows name, login and device on their own lines with filled icons (person;
+the website's `mail.svg`; computer, or phone for iOS/Android from the OS
+Tailscale reports, `/me` field `kind`). `/users/` shows an "Admin view" badge
+under the title for admins only; the status line has no role text.
+
+```
+$ curl -s -m 10 https://lab.polcarboni.dev/me | python3 -c '… print(d["role"], d["kind"])'
+admin computer                                                 # laptop
+```
+
+Phone: the phone icon. Revert: deploy `ce6fc48` the same way.
 
 ### 8.6 Revert phase 3
 
