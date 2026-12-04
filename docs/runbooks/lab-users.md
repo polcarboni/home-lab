@@ -16,7 +16,7 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 | Phase (ADR 0019) | Section | Deploy from commit | State |
 |---|---|---|---|
 | 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
-| 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Ready, not applied |
+| 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
 | 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Ready, not applied |
 | 3. Real accounts | [8](#8-phase-3-real-accounts) | `2034c64` | Ready, not applied |
 
@@ -288,6 +288,79 @@ Reverse order. Keep an SSH session to the Pi open.
 
 Phase 2 must be reverted before phase 1: without phase 1 the role check can
 be skipped.
+
+### 6.6 Result (2026-12-04)
+
+Applied from `92ed853`, laptop as the owner, one SSH session to the Pi kept
+open throughout.
+
+**Before** (laptop):
+
+```
+$ curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://$PI:8090/
+200
+```
+
+```
+$ ss -Htln 'sport = :8090'          # Pi
+LISTEN  0  128  *:8090  *:*
+```
+
+**Step 1, socket.** The dry run showed `changed=2` (the socket file and its
+restart handler); applied. Then:
+
+```
+$ ss -Htln 'sport = :8090'          # Pi
+LISTEN  0  128  127.0.0.1:8090  0.0.0.0:*
+
+$ curl … http://$PI:8090/           # laptop
+000
+$ curl … https://lab.polcarboni.dev/liveview/
+200
+```
+
+**Step 2, firewall.** Dry run diff, only the 8090 rule and the comments:
+
+```
+-        # 9. lab-live web page (ADR 0009). Only through the VPN; the
+-        #    Tailscale policy lets only the admin reach it (members: 22, 443 only).
+-        iifname "tailscale0" tcp dport 8090 accept comment "lab-live web"
+-
+-        # 10. Lab site, HTTPS (ADR 0016). Only through the VPN; Caddy also
+-        #     listens only on the Tailscale IP. Members may reach 443 (Tailscale policy).
++        # 9. Lab site, HTTPS (ADR 0016). Only through the VPN; Caddy also
++        #    listens only on the Tailscale IP. Members may reach 443 (Tailscale policy).
++        #    The live view and users pages (web.py, 8090) listen on 127.0.0.1
++        #    only, behind Caddy: no rule for 8090 (removed for ADR 0019).
+         iifname "tailscale0" tcp dport 443 accept comment "lab site"
+```
+
+Recap `ok=7 changed=2 failed=0 skipped=4` (the skipped tasks are the
+iptables variant, for the Jetson). Applied; then, from a new SSH session:
+
+```
+$ sudo nft list chain inet lab input | grep -c 'dport 8090'
+0
+$ sudo nft list chain inet lab input | grep -E 'dport (22|443)'
+        iifname "tailscale0" tcp dport 22 accept
+        iifname "tailscale0" tcp dport 443 accept comment "lab site"
+
+$ curl … http://$PI:8090/           # laptop: now dropped by the firewall (5 s timeout)
+000
+$ curl … https://lab.polcarboni.dev/liveview/
+200
+```
+
+**Step 3, policy.** Members' web grant `tcp:443` only; the member test denies
+`tag:gateway:8090`. Saved in the console, all tests passed.
+
+| Lock | Before | After |
+|---|---|---|
+| Socket | `*:8090` | `127.0.0.1:8090` |
+| Firewall | `tailscale0 tcp dport 8090 accept` | no rule |
+| Policy (members) | `tcp:443`, `tcp:8090` | `tcp:443`; tested deny on `tag:gateway:8090` |
+| Laptop → Pi `:8090` | `200` | `000` |
+| Laptop → `lab.polcarboni.dev/liveview/` | `200` | `200` |
 
 ## 7. Phase 2: roles from Tailscale
 
