@@ -293,13 +293,18 @@ async def events(request: web.Request) -> web.StreamResponse:
     await resp.prepare(request)
     state.viewers += 1
     log(f"viewer connected ({state.viewers} watching)")
+    stream = asyncio.current_task()
+    app["streams"].add(stream)                     # closed by close_streams on shutdown
     try:
         while True:
             await resp.write(f"data: {json.dumps(snapshot(app))}\n\n".encode())
             await asyncio.sleep(1)
-    except (ConnectionResetError, asyncio.CancelledError):    # page closed
+    except ConnectionResetError:                   # page closed
         pass
+    # CancelledError (page closed, or shutdown) is NOT caught: swallowing it kept
+    # web.py running after SIGTERM until systemd killed it (90 s).
     finally:
+        app["streams"].discard(stream)
         state.viewers -= 1
         if state.viewers == 0:
             state.idle_since = time.monotonic()
@@ -322,6 +327,13 @@ async def start_background(app: web.Application) -> None:
     app["tasks"] = [asyncio.create_task(a.run()) for a in app["agents"]]
     if app["idle_exit"] > 0:
         app["tasks"].append(asyncio.create_task(idle_watch(app)))
+
+
+async def close_streams(app: web.Application) -> None:
+    """On SIGTERM (systemctl stop, idle exit): end the open /events streams at once.
+    They never end by themselves, and aiohttp would wait for them first."""
+    for t in list(app["streams"]):
+        t.cancel()
 
 
 async def stop_background(app: web.Application) -> None:
@@ -411,7 +423,9 @@ def main() -> None:
     if args.look:
         for part in ("css", "js", "img"):
             app.router.add_static(f"/{part}/", os.path.join(os.path.expanduser(args.look), part))
+    app["streams"] = set()                                              # open /events tasks
     app.on_startup.append(start_background)
+    app.on_shutdown.append(close_streams)
     app.on_cleanup.append(stop_background)
 
     where = f"systemd socket {sock.getsockname()}" if sock else f"http://{host}:{port}/"
