@@ -13,6 +13,11 @@ branch `feat/lab-users`, not merged into `main`.
 Why fake: every VPN user can still open every lab page (ADR 0016 phase 1).
 Real account data comes only after per-page access (ADR 0019 phases 1–3).
 
+| Phase (ADR 0019) | Section | State |
+|---|---|---|
+| 0. Demo with fake accounts | 2–4 | Deployed 2026-12-04 |
+| 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | Ready on the branch, not applied |
+
 | What | Where |
 |---|---|
 | Page and data endpoint | `web.py` (same process as the live view), `/users/`, `/users/accounts` |
@@ -145,6 +150,133 @@ apply as in section 2. The demo file and the `--users` option are removed;
 | "No accounts: no accounts source" | `web.py` started without `--users` | Check `ExecStart`; `systemctl daemon-reload` happens in the playbook; the page process picks up the new `ExecStart` at its next start (it exits 60 s after the last viewer) |
 | Cards stay grey ("waiting for the live stream") | `/users/events` not answering | `journalctl -u lab-live-web -n 30` on the Pi |
 | Home page shows unstyled | The website's look missing | See the [lab site runbook](lab-site.md) |
+
+## 6. Phase 1: close 8090 (web.py behind Caddy only)
+
+Until now `web.py` listened on `8090` on every interface, the Pi firewall let
+`8090` in on `tailscale0`, and the Tailscale policy let members reach it. So
+anyone on the VPN could skip Caddy, and with it the role check of phase 2.
+
+| Piece | Before | After |
+|---|---|---|
+| `lab-live-web.socket` | `ListenStream=8090` | `ListenStream=127.0.0.1:8090` |
+| Pi firewall (`raspberrypi.nft`) | Rule 9: `tailscale0 tcp dport 8090 accept` | Rule removed (443 becomes rule 9) |
+| Tailscale policy | Members → `tag:gateway` `tcp:443`, `tcp:8090` | `tcp:443` only; the member test **denies** `tag:gateway:8090` |
+
+Order: the socket first (closes the port by itself), then the firewall
+(cleanup, and a second gate), then the policy (a third gate). Each step works
+without the next one.
+
+**Safety:** keep one SSH session to the Pi open until step 3 is verified from
+a new session. The firewall file is checked with `nft -c` before it is
+installed. SSH (22) and HTTPS (443) rules are not touched.
+
+### 6.1 Before: what works today
+
+From the laptop (owner, VPN on). Use the Pi's full MagicDNS name, because the
+short name fails on the home network (ADR 0016):
+
+```bash
+PI=raspberrypi.tailXXXXXX.ts.net        # the real name: `tailscale status` on the laptop
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://$PI:8090/
+curl -s -o /dev/null -w '%{http_code}\n' https://lab.polcarboni.dev/
+```
+
+Expected: `200` and `200`.
+
+### 6.2 Step 1: the socket on localhost
+
+```bash
+cd ~/home-lab/ansible
+ansible-playbook live-view.yml --tags viewer --check --diff -K
+```
+
+Expected in the diff: only `lab-live-web.socket`,
+`-ListenStream=8090` / `+ListenStream=127.0.0.1:8090` (plus its comment).
+Then apply (same command without `--check --diff`). The handler restarts the
+socket; an open page reconnects by itself.
+
+Check on the Pi:
+
+```bash
+ss -Htln 'sport = :8090'
+```
+
+Expected: one line, `127.0.0.1:8090` (before: `*:8090`).
+
+From the laptop:
+
+| Test | Expected | Kind |
+|---|---|---|
+| `curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://$PI:8090/` | `000` (connection refused) | negative |
+| `curl -s -o /dev/null -w '%{http_code}\n' https://lab.polcarboni.dev/liveview/` | `200` | positive: Caddy still reaches it |
+| Browser: `https://lab.polcarboni.dev/liveview/` | Live values every second | positive |
+
+### 6.3 Step 2: the firewall rule
+
+```bash
+ansible-playbook firewall.yml --limit raspberrypi --check --diff -K
+```
+
+Expected in the diff: rule 9 (`tcp dport 8090`) removed, the lab site rule
+renumbered to 9 with a longer comment. Nothing else. Then apply (without
+`--check --diff`).
+
+Check on the Pi, and SSH from a **new** session:
+
+```bash
+sudo nft list chain inet lab input | grep -c 'dport 8090'      # 0
+sudo nft list chain inet lab input | grep -E 'dport (22|443)'  # both still there
+```
+
+| Test | Expected | Kind |
+|---|---|---|
+| New SSH session to the Pi | Logs in | positive |
+| `https://lab.polcarboni.dev/` | `200` | positive |
+| `curl … http://$PI:8090/` | `000` (now the firewall drops it: wait for the 5 s timeout) | negative |
+
+### 6.4 Step 3: the Tailscale policy
+
+In the Tailscale admin console → Access controls, two edits (the redacted
+version is in [`tailscale/policy.hujson`](../../tailscale/policy.hujson)):
+
+1. The members' web grant: `"ip": ["tcp:443", "tcp:8090"]` → `"ip": ["tcp:443"]`.
+2. The member test: move `"tag:gateway:8090"` from `accept` to `deny`.
+
+Save: Tailscale runs the tests and refuses the save if one fails. Copy the
+saved policy into `tailscale/policy.private.hujson` (gitignored).
+
+| Test | Expected | Kind |
+|---|---|---|
+| Policy save | Accepted (all tests pass) | positive |
+| Member device (or phone with a member login): `https://lab.polcarboni.dev/` | Home page | positive |
+| Member device: `http://raspberrypi:8090` | Not reachable | negative |
+
+### 6.5 Revert phase 1
+
+Reverse order. Keep an SSH session to the Pi open.
+
+1. Policy: put `"tcp:8090"` back into the members' web grant, and
+   `"tag:gateway:8090"` back into the member test's `accept`. Save.
+2. Firewall and socket, from `main`'s version of the two files, then back to
+   the branch's version in the working tree:
+
+   ```bash
+   cd ~/home-lab
+   git restore --source=main ansible/templates/lab-live-web.socket.j2 ansible/files/firewall/raspberrypi.nft
+   cd ansible
+   ansible-playbook firewall.yml --limit raspberrypi --check --diff -K    # rule 9 (8090) back
+   ansible-playbook firewall.yml --limit raspberrypi -K
+   ansible-playbook live-view.yml --tags viewer --check --diff -K         # ListenStream=8090 back
+   ansible-playbook live-view.yml --tags viewer -K
+   cd .. && git restore ansible/templates/lab-live-web.socket.j2 ansible/files/firewall/raspberrypi.nft
+   ```
+
+3. Check: `ss -Htln 'sport = :8090'` on the Pi shows `*:8090`, and
+   `curl … http://$PI:8090/` from the laptop gives `200`.
+
+Phase 2 must be reverted before phase 1: without phase 1 the role check can
+be skipped.
 
 ## Resource limits: check on the Jetson
 

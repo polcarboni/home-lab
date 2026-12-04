@@ -162,8 +162,9 @@ address: fine on screen, never paste it into the repo.
 
 Part 2 of the playbook also installs the page: `web.py` (Python, `aiohttp`),
 `index.html` and `app.js` (built from TypeScript **on the laptop**, `npm ci` +
-`npm run build`; the Pi needs no Node.js), and `lab-live-web.socket` on port
-`8090`. systemd starts `web.py` on the first visit; it exits by itself 60 s
+`npm run build`; the Pi needs no Node.js), and `lab-live-web.socket` on
+`127.0.0.1:8090` (localhost only since [ADR 0019](../adr/0019-lab-users-page.md)
+phase 1: only Caddy reaches it). systemd starts `web.py` on the first visit; it exits by itself 60 s
 after the last page was closed. Visitors open it through Caddy at
 `https://lab.polcarboni.dev` ([ADR 0016](../adr/0016-vpn-only-lab-site.md));
 the look files (`/css/`, `/js/`, `/img/`) come from Caddy too, so the page
