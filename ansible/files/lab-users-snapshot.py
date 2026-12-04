@@ -17,6 +17,7 @@ import datetime
 import grp
 import json
 import os
+import platform
 import pwd
 import socket
 import sqlite3
@@ -26,7 +27,12 @@ import subprocess
 PEOPLE_UIDS = range(1000, 60000)            # adduser range up to nobody (65534 excluded)
 NOLOGIN = ("/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false")
 LASTLOG = "/var/log/lastlog"
-LASTLOG_RECORD = struct.Struct("=i32s256s")  # time (int32), line, host: 292 bytes on Linux
+# One record per UID: time, line, host. The time is 4 bytes on x86 (glibc keeps
+# 32 bits there for compatibility: 292-byte records) and 8 bytes on 64-bit ARM
+# (the Pi, the Jetson: 296-byte records; checked against the file size,
+# (highest UID + 1) x 296).
+LASTLOG_RECORD = struct.Struct("=i32s256s" if platform.machine() in ("x86_64", "i386", "i686")
+                               else "=q32s256s")
 LASTLOG2 = "/var/lib/lastlog/lastlog2.db"    # newer systems (util-linux lastlog2, SQLite)
 NOT_HOMES = {"lost+found"}
 DU_TIMEOUT_S = 60
@@ -69,7 +75,9 @@ def last_login(uid: int, name: str):
     if len(raw) < LASTLOG_RECORD.size:
         return None
     t, _line, host = LASTLOG_RECORD.unpack(raw)
-    if t <= 0:
+    # 0 = never logged in. Outside 2000 … tomorrow = a misread record: better
+    # "never" than a wrong date.
+    if not 946684800 <= t <= datetime.datetime.now().timestamp() + 86400:
         return None
     at = datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%dT%H:%M:%S")
     return {"at": at, "from": host.split(b"\0", 1)[0].decode(errors="replace")}
