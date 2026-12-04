@@ -1,6 +1,6 @@
 # ADR 0019: Lab users page: Linux accounts, access by Tailscale role
 
-- **Status:** Proposed (branch `feat/lab-users`: phase 0 deployed, phases 1–3 ready)
+- **Status:** Proposed (branch `feat/lab-users`: phases 0–3 deployed and verified on 2026-12-04, phases 4–5 not started)
 - **Date:** 2026-12-04
 
 ## Context
@@ -213,9 +213,9 @@ After that, only `users.yml` changes.
 | Phase | What | Real account data? | State |
 |---|---|---|---|
 | **0. Demo** | Home page, `/liveview/`, `/users/` with **fake** accounts (`dev/mock_users.json`) and a "Simulation" banner; the "active now" column is real | No | Deployed 2026-12-04 |
-| 1 | The live view listens on `127.0.0.1:8090` only; the direct `:8090` firewall and policy rules are removed (otherwise Caddy can be bypassed) | No | Ready |
-| 2 | Grants in the Tailscale policy + `forward_auth` in Caddy + `/auth` in `web.py` (ADR 0016 phase 2) | No | Ready |
-| 3 | Snapshot play (`users-snapshot.yml`), then real account data on the page (view only) | Yes | Ready |
+| 1 | The live view listens on `127.0.0.1:8090` only; the direct `:8090` firewall and policy rules are removed (otherwise Caddy can be bypassed) | No | Deployed 2026-12-04 |
+| 2 | Grants in the Tailscale policy + `forward_auth` in Caddy + `/auth` in `web.py` (ADR 0016 phase 2) | No | Deployed 2026-12-04 |
+| 3 | Snapshot play (`users-snapshot.yml`), then real account data on the page (view only) | Yes | Deployed 2026-12-04 |
 | 4 | "Confirm changes", the pending list and the laptop helper | Yes | — |
 | 5 | Limits for all roles in the playbook, then editing limits on the page | Yes | — |
 
