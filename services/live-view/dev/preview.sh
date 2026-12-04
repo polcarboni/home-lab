@@ -53,6 +53,10 @@ pids+=($!)
 (cd "$LV/web" && exec node_modules/.bin/esbuild src/main.ts --bundle --target=es2020 \
   --loader:.css=text --outfile=dist/app.js --watch=forever --log-level=warning) &
 pids+=($!)
+# Experiment: the /users/ page's script, rebuilt the same way.
+(cd "$LV/web" && exec node_modules/.bin/esbuild src/users.ts --bundle --target=es2020 \
+  --outfile=dist/users.js --watch=forever --log-level=warning) &
+pids+=($!)
 
 python3 "$LV/app/web.py" \
   --listen "127.0.0.1:$PAGE_PORT" \
@@ -60,4 +64,5 @@ python3 "$LV/app/web.py" \
   --agent "raspberrypi=127.0.0.1:$PI_PORT" \
   --agent "nvidia-jetson-orin-nx=127.0.0.1:$JETSON_PORT" \
   --look "$LOOK" \
+  --users "$HERE/mock_users.json" \
   --dev-reload

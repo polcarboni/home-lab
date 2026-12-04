@@ -81,36 +81,67 @@ DEV_RELOAD_JS = """<script>
 """
 
 
-def script_file(app: web.Application):
+SCRIPTS = ("app.js", "users.js")                    # built page logic (npm run build)
+
+
+def script_file(app: web.Application, name: str = "app.js"):
     """The built page logic: next to index.html (installed) or in dist/ (repo, npm run build)."""
-    folder = os.path.dirname(app["page"])
-    for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
+    folder = os.path.dirname(app["pages"]["live"])
+    for f in (os.path.join(folder, name), os.path.join(folder, "dist", name)):
         if os.path.isfile(f):
             return f
     return None
 
 
-async def page(request: web.Request) -> web.StreamResponse:
-    if request.app["dev_reload"]:                   # preview: the same page plus the reload script
-        with open(request.app["page"]) as f:
-            html = f.read().replace("</body>", DEV_RELOAD_JS + "</body>", 1)
-        return web.Response(text=html, content_type="text/html", headers=NO_CACHE)
-    return web.FileResponse(request.app["page"], headers=NO_CACHE)   # read on every request: edit + F5 is enough
+def page_handler(key: str):
+    """GET handler for one page of the lab site: "home" (/), "live" (/liveview/), "users" (/users/)."""
+    async def page(request: web.Request) -> web.StreamResponse:
+        file = request.app["pages"][key]
+        if request.app["dev_reload"]:               # preview: the same page plus the reload script
+            with open(file) as f:
+                html = f.read().replace("</body>", DEV_RELOAD_JS + "</body>", 1)
+            return web.Response(text=html, content_type="text/html", headers=NO_CACHE)
+        return web.FileResponse(file, headers=NO_CACHE)   # read on every request: edit + F5 is enough
+    return page
 
 
-async def script(request: web.Request) -> web.FileResponse:
-    f = script_file(request.app)
-    if f is None:
-        raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
-    return web.FileResponse(f, headers=NO_CACHE)
+def script_handler(name: str):
+    async def script(request: web.Request) -> web.FileResponse:
+        f = script_file(request.app, name)
+        if f is None:
+            raise web.HTTPNotFound(text=f"{name} not built yet: run `npm run build` in services/live-view/web\n")
+        return web.FileResponse(f, headers=NO_CACHE)
+    return script
+
+
+def redirect_to(path: str):
+    async def redirect(request: web.Request) -> web.Response:
+        raise web.HTTPFound(path)
+    return redirect
+
+
+async def accounts(request: web.Request) -> web.Response:
+    """/users/accounts: the accounts on every server (experiment). Today only from a
+    file given with --users (the preview's fake data, dev/mock_users.json); read on
+    every request, so an edit shows on the next reload."""
+    path = request.app["users_file"]
+    if not path:
+        return web.json_response({"error": "no accounts source (web.py --users FILE)"}, status=404,
+                                 headers=NO_CACHE)
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        return web.json_response({"error": f"accounts file: {e}"}, status=500, headers=NO_CACHE)
+    return web.json_response(data, headers=NO_CACHE)
 
 
 async def dev_reload(request: web.Request) -> web.StreamResponse:
-    """Preview only: one "reload" message as soon as index.html or app.js changes on disk."""
+    """Preview only: one "reload" message as soon as a page or its script changes on disk."""
     app = request.app
 
     def stamp() -> tuple:
-        files = [app["page"], script_file(app) or ""]
+        files = [*app["pages"].values(), *(script_file(app, n) or "" for n in SCRIPTS)]
         return tuple(os.path.getmtime(f) if os.path.isfile(f) else 0 for f in files)
 
     resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
@@ -222,6 +253,9 @@ def main() -> None:
     p.add_argument("--dev-reload", action="store_true",
                    help="preview only: the page reloads itself when index.html or app.js changes "
                         "(dev/preview.sh). Never used by the service")
+    p.add_argument("--users", metavar="FILE",
+                   help="experiment: accounts shown on /users/ (JSON, e.g. dev/mock_users.json "
+                        "with fake data). Without it /users/ says there is no source")
     args = p.parse_args()
 
     sock = systemd_socket()
@@ -234,16 +268,31 @@ def main() -> None:
     if page_file is None:
         sys.exit(f"lab-live web: page not found (looked for {', '.join(PAGE_CANDIDATES)})")
 
+    folder = os.path.dirname(page_file)
     app = web.Application()
-    app["agents"], app["page"] = agents, page_file
+    app["agents"] = agents
+    app["pages"] = {"live": page_file,                                  # index.html
+                    "home": os.path.join(folder, "home.html"),
+                    "users": os.path.join(folder, "users.html")}
+    app["users_file"] = os.path.expanduser(args.users) if args.users else None
     app["state"] = State()
     app["idle_exit"] = args.idle_exit if args.idle_exit is not None else (60 if sock else 0)
-    app.router.add_get("/", page)
-    app.router.add_get("/app.js", script)
-    app.router.add_get("/events", events)
-    app.router.add_get("/info", info)
-    app.router.add_get("/graphs", graphs)
-    app.router.add_get("/history", history_view)
+    # Lab site (experiment): / home page, /liveview/ the live view, /users/ the accounts.
+    # The pages use relative links, so each one finds its data under its own path.
+    app.router.add_get("/", page_handler("home"))
+    app.router.add_get("/liveview", redirect_to("/liveview/"))
+    app.router.add_get("/liveview/", page_handler("live"))
+    app.router.add_get("/users", redirect_to("/users/"))
+    app.router.add_get("/users/", page_handler("users"))
+    app.router.add_get("/users/users.js", script_handler("users.js"))
+    app.router.add_get("/users/accounts", accounts)
+    app.router.add_get("/users/events", events)          # online state + who is active now
+    for prefix in ("/liveview", ""):                     # "": the old addresses keep working
+        app.router.add_get(f"{prefix}/app.js", script_handler("app.js"))
+        app.router.add_get(f"{prefix}/events", events)
+        app.router.add_get(f"{prefix}/info", info)
+        app.router.add_get(f"{prefix}/graphs", graphs)
+        app.router.add_get(f"{prefix}/history", history_view)
     app["prometheus"] = args.prometheus.rstrip("/")
     try:
         app["graphs"] = history.load_graphs(args.graphs)
