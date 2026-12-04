@@ -12,6 +12,9 @@
 #   - web.py on http://127.0.0.1:8090 with the website's look from LOOK_DIR
 #     (default: the last website deploy). The website files are only read, never changed.
 #
+# /users/ as a member sees it (no keys, homes, login addresses): ROLE=view services/live-view/dev/preview.sh
+# (the preview has no Tailscale: --auth off gives every visitor this role, default admin).
+#
 # Other ports: PAGE_PORT=8091 PI_PORT=9211 JETSON_PORT=9212 PROM_PORT=9291 services/live-view/dev/preview.sh
 #
 # Edit web/index.html or web/src/*.ts: the page reloads itself (web.py --dev-reload).
@@ -65,4 +68,5 @@ python3 "$LV/app/web.py" \
   --agent "nvidia-jetson-orin-nx=127.0.0.1:$JETSON_PORT" \
   --look "$LOOK" \
   --users "$HERE/mock_users.json" \
+  --auth off --dev-role "${ROLE:-admin}" \
   --dev-reload

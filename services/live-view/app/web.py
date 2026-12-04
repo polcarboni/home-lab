@@ -11,6 +11,7 @@ it again on the next visit. Started by hand (development), it keeps running.
 """
 import argparse
 import asyncio
+import ipaddress
 import json
 import os
 import signal
@@ -120,10 +121,108 @@ def redirect_to(path: str):
     return redirect
 
 
+# ---- Roles for the users page (ADR 0019): who may see what, from Tailscale ----
+#
+# The Tailscale policy gives each person a role for the lab site as an app
+# capability ("grant"): {"users": "admin"} or {"users": "view"}. `tailscale whois`
+# on the visitor's Tailscale address returns it. No role = 403 (default deny).
+
+LAB_CAP = "polcarboni.dev/cap/lab"
+GUARDED = ("/users", "/auth")           # paths that need a role (prefixes)
+WHOIS_CACHE_S = 30                       # a role change shows within this time
+WHOIS_TIMEOUT_S = 3
+
+
+def client_ip(request: web.Request):
+    """The visitor's address. Behind Caddy (connection from localhost) it is the
+    last X-Forwarded-For entry, which Caddy sets itself (no trusted_proxies, so a
+    value sent by the browser is replaced). None if missing or not an address."""
+    remote = request.remote or ""
+    if remote in ("127.0.0.1", "::1"):
+        remote = request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+    try:
+        return str(ipaddress.ip_address(remote))
+    except ValueError:
+        return None
+
+
+async def whois_role(app: web.Application, ip: str) -> tuple:
+    """(role, login) of a Tailscale address: role "admin", "view" or None."""
+    cache, now = app["whois_cache"], time.monotonic()
+    hit = cache.get(ip)
+    if hit and now - hit[0] < WHOIS_CACHE_S:
+        return hit[1], hit[2]
+    role, login = None, "?"
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "tailscale", "whois", "--json", ip,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), WHOIS_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            proc.kill()
+            raise
+        if proc.returncode == 0:
+            who = json.loads(out)
+            login = (who.get("UserProfile") or {}).get("LoginName", "?")
+            values = {c.get("users") for c in (who.get("CapMap") or {}).get(LAB_CAP) or []
+                      if isinstance(c, dict)}
+            role = "admin" if "admin" in values else "view" if "view" in values else None
+    except (OSError, ValueError, asyncio.TimeoutError) as e:
+        log(f"whois {ip} failed: {e}")
+    cache[ip] = (now, role, login)
+    return role, login
+
+
+async def role_of(request: web.Request) -> tuple:
+    app = request.app
+    if app["auth"] == "off":                         # preview only (dev/preview.sh)
+        return app["dev_role"], "preview"
+    ip = client_ip(request)
+    if ip is None:
+        return None, "?"
+    return await whois_role(app, ip)
+
+
+@web.middleware
+async def role_guard(request: web.Request, handler):
+    """Every /users… and /auth request needs a role; the role is kept for the handler."""
+    if any(request.path == p or request.path.startswith(p + "/") for p in GUARDED):
+        role, login = await role_of(request)
+        if role is None:
+            log(f"refused {request.path} for {login}")
+            raise web.HTTPForbidden(text="403: no role for this lab page (Tailscale policy, ADR 0019)\n")
+        request["role"] = role
+    return await handler(request)
+
+
+async def auth(request: web.Request) -> web.Response:
+    """Caddy's forward_auth asks here before any /users/ request (ADR 0019).
+    Reached only with a role (role_guard answers 403 otherwise)."""
+    return web.Response(text="ok\n", headers={"X-Lab-Role": request["role"], **NO_CACHE})
+
+
+def for_role(data: dict, role: str) -> dict:
+    """What the role may see. "view": no keys, no homes, no login addresses,
+    no leftover homes or service accounts (removed here, not only hidden)."""
+    if role == "admin":
+        return {**data, "role": "admin"}
+    hosts = {}
+    for name, host in (data.get("hosts") or {}).items():
+        accounts = []
+        for a in host.get("accounts", []):
+            a = {k: v for k, v in a.items() if k not in ("keys", "home")}
+            if a.get("last_login"):
+                a["last_login"] = {"at": a["last_login"].get("at")}
+            accounts.append(a)
+        hosts[name] = {"accounts": accounts}
+    return {**data, "hosts": hosts, "role": "view"}
+
+
 async def accounts(request: web.Request) -> web.Response:
-    """/users/accounts: the accounts on every server (experiment). Today only from a
-    file given with --users (the preview's fake data, dev/mock_users.json); read on
-    every request, so an edit shows on the next reload."""
+    """/users/accounts: the accounts on every server, as the visitor's role may see
+    them. From the file given with --users (fake data in the preview and the demo;
+    the Ansible snapshot later); read on every request."""
     path = request.app["users_file"]
     if not path:
         return web.json_response({"error": "no accounts source (web.py --users FILE)"}, status=404,
@@ -133,7 +232,7 @@ async def accounts(request: web.Request) -> web.Response:
             data = json.load(f)
     except (OSError, ValueError) as e:
         return web.json_response({"error": f"accounts file: {e}"}, status=500, headers=NO_CACHE)
-    return web.json_response(data, headers=NO_CACHE)
+    return web.json_response(for_role(data, request["role"]), headers=NO_CACHE)
 
 
 async def dev_reload(request: web.Request) -> web.StreamResponse:
@@ -254,8 +353,13 @@ def main() -> None:
                    help="preview only: the page reloads itself when index.html or app.js changes "
                         "(dev/preview.sh). Never used by the service")
     p.add_argument("--users", metavar="FILE",
-                   help="experiment: accounts shown on /users/ (JSON, e.g. dev/mock_users.json "
-                        "with fake data). Without it /users/ says there is no source")
+                   help="accounts shown on /users/ (JSON: dev/mock_users.json with fake data, "
+                        "or the Ansible snapshot). Without it /users/ says there is no source")
+    p.add_argument("--auth", choices=("tailscale", "off"), default="tailscale",
+                   help="who may open /users/: 'tailscale' = the role from `tailscale whois` "
+                        "(default; no role = 403), 'off' = everyone gets --dev-role (preview only)")
+    p.add_argument("--dev-role", choices=("admin", "view"), default="admin",
+                   help="with --auth off: the role every visitor gets (default: %(default)s)")
     args = p.parse_args()
 
     sock = systemd_socket()
@@ -269,8 +373,10 @@ def main() -> None:
         sys.exit(f"lab-live web: page not found (looked for {', '.join(PAGE_CANDIDATES)})")
 
     folder = os.path.dirname(page_file)
-    app = web.Application()
+    app = web.Application(middlewares=[role_guard])
     app["agents"] = agents
+    app["auth"], app["dev_role"] = args.auth, args.dev_role
+    app["whois_cache"] = {}                                             # ip -> (when, role, login)
     app["pages"] = {"live": page_file,                                  # index.html
                     "home": os.path.join(folder, "home.html"),
                     "users": os.path.join(folder, "users.html")}
@@ -287,6 +393,7 @@ def main() -> None:
     app.router.add_get("/users/users.js", script_handler("users.js"))
     app.router.add_get("/users/accounts", accounts)
     app.router.add_get("/users/events", events)          # online state + who is active now
+    app.router.add_get("/auth", auth)                    # Caddy forward_auth (ADR 0019)
     for prefix in ("/liveview", ""):                     # "": the old addresses keep working
         app.router.add_get(f"{prefix}/app.js", script_handler("app.js"))
         app.router.add_get(f"{prefix}/events", events)
