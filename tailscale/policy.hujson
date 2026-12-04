@@ -28,9 +28,9 @@
 		// reaching members would make the owner's devices visible to them.
 		{"src": ["group:admins"], "dst": ["group:admins", "autogroup:tagged"], "ip": ["*"]},
 
-		// Level 2 (VPN): web services through the Pi
-		// 8090 = live view (ADR 0009), until it moves behind HTTPS on 443
-		{"src": ["autogroup:member"], "dst": ["tag:gateway"], "ip": ["tcp:443", "tcp:8090"]},
+		// Level 2 (VPN): web services through the Pi, HTTPS only (the lab
+		// site). 8090 (live view) is localhost only since ADR 0019 phase 1.
+		{"src": ["autogroup:member"], "dst": ["tag:gateway"], "ip": ["tcp:443"]},
 
 		// Level 3 (SSH): port open to every tailnet user, Linux decides who
 		// gets a shell (key-only, AllowGroups ssh-users).
@@ -61,8 +61,8 @@
 		// member@example.com → a real member login in the console (never commit it)
 		{
 			"src":    "member@example.com",
-			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443", "tag:gateway:8090"],
-			"deny":   ["owner@github:22", "tag:gpu:8000", "tag:gpu:9101", "tag:gateway:3000", "tag:gateway:9090"],
+			"accept": ["tag:gateway:22", "tag:gpu:22", "tag:gateway:443"],
+			"deny":   ["owner@github:22", "tag:gateway:8090", "tag:gpu:8000", "tag:gpu:9101", "tag:gateway:3000", "tag:gateway:9090"],
 		},
 		// Pi: only the Jetson's service ports, no SSH
 		{
