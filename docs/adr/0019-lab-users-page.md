@@ -1,6 +1,6 @@
 # ADR 0019: Lab users page: Linux accounts, access by Tailscale role
 
-- **Status:** Proposed (demo with fake data on branch `feat/lab-users`)
+- **Status:** Proposed (branch `feat/lab-users`: phase 0 deployed, phases 1–3 ready)
 - **Date:** 2026-12-04
 
 ## Context
@@ -210,17 +210,30 @@ After that, only `users.yml` changes.
 
 ### Phases
 
-| Phase | What | Real account data? |
-|---|---|---|
-| **0. Demo (now, branch `feat/lab-users`)** | Home page, `/liveview/`, `/users/` with **fake** accounts (`dev/mock_users.json`) and a "Simulation" banner; the "active now" column is real | No |
-| 1 | The live view listens on `127.0.0.1:8090` only; the direct `:8090` firewall and policy rules are removed (otherwise Caddy can be bypassed) | No |
-| 2 | Grants in the Tailscale policy + `forward_auth` in Caddy + `/auth` in `web.py` (ADR 0016 phase 2) | No |
-| 3 | Snapshot play, then real account data on the page (view only) | Yes |
-| 4 | "Confirm changes", the pending list and the laptop helper | Yes |
-| 5 | Limits for all roles in the playbook, then editing limits on the page | Yes |
+| Phase | What | Real account data? | State |
+|---|---|---|---|
+| **0. Demo** | Home page, `/liveview/`, `/users/` with **fake** accounts (`dev/mock_users.json`) and a "Simulation" banner; the "active now" column is real | No | Deployed 2026-12-04 |
+| 1 | The live view listens on `127.0.0.1:8090` only; the direct `:8090` firewall and policy rules are removed (otherwise Caddy can be bypassed) | No | Ready |
+| 2 | Grants in the Tailscale policy + `forward_auth` in Caddy + `/auth` in `web.py` (ADR 0016 phase 2) | No | Ready |
+| 3 | Snapshot play (`users-snapshot.yml`), then real account data on the page (view only) | Yes | Ready |
+| 4 | "Confirm changes", the pending list and the laptop helper | Yes | — |
+| 5 | Limits for all roles in the playbook, then editing limits on the page | Yes | — |
 
 Phase 0 is safe to show to every VPN user because the accounts are fake.
-Deploy, tests and revert: [lab users runbook](../runbooks/lab-users.md).
+Each phase is deployed from its own commit, and reverted by deploying the
+previous one. Deploy, tests and revert: [lab users runbook](../runbooks/lab-users.md).
+
+Implementation notes (phases 1–3):
+
+- The role check runs `tailscale whois --json <visitor>` (no root needed) and
+  caches the answer for 30 s, so a role removed in the policy stops working
+  within 30 s.
+- `accounts.json` is `root:lab-live 0640`; `web.py` (a `DynamicUser`) reads it
+  through `SupplementaryGroups=lab-live`.
+- "Locked" is the lab's way of locking (`usermod -L -e 1`, runbook); a
+  password-less account with keys is not "locked".
+- The snapshot shows the limits **in force** (from the user slices). Editing
+  them is phase 5.
 
 ## Alternatives considered
 
@@ -282,5 +295,8 @@ Deploy, tests and revert: [lab users runbook](../runbooks/lab-users.md).
   tests with a real member account.
 - Portfolio write-up: the Jetson limit tests and the demo deploy, with real output.
 - Cleanup: the locked account `user` on the Jetson is still in `video` and `render`.
+- The live view's own users table (`/liveview/`, ADR 0009) shows where SSH
+  sessions come from (Tailscale addresses) to every visitor; the users page
+  shows them to admins only. Align: hide them in the live view for `view`.
 - Later: a timer for the snapshot; disk quotas (ADR 0003 follow-up); Grafana and
   other admin pages behind the same `admin` role.
