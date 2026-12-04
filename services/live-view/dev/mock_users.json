@@ -2,90 +2,329 @@
   "_comment": "FAKE data for the preview of /users/ (web.py --users). Made-up people, 100.64.0.x addresses and invented, truncated key fingerprints. Roles and groups as in docs/runbooks/user-management.md.",
   "source": "simulation",
   "read_at": "2026-12-04T10:00:00",
-
   "roles": {
-    "admin":  ["ssh-users", "lab-admins", "gpu", "lab-shared"],
-    "member": ["ssh-users", "gpu", "lab-shared"],
-    "guest":  ["ssh-users", "ssh-restricted"]
+    "admin": [
+      "ssh-users",
+      "lab-admins",
+      "gpu",
+      "lab-shared"
+    ],
+    "member": [
+      "ssh-users",
+      "gpu",
+      "lab-shared"
+    ],
+    "guest": [
+      "ssh-users",
+      "ssh-restricted"
+    ]
   },
-
   "desired": [
-    { "name": "polcarboni", "role": "admin" },
-    { "name": "anna",       "role": "member", "uid": 5001 },
-    { "name": "marco",      "role": "member", "uid": 5002 },
-    { "name": "oldfriend",  "role": "member", "uid": 5003, "state": "absent" },
-    { "name": "guest1",     "role": "guest",  "uid": 5101, "expires_on": "2026-12-09" }
+    {
+      "name": "polcarboni",
+      "role": "admin"
+    },
+    {
+      "name": "anna",
+      "role": "member",
+      "uid": 5001
+    },
+    {
+      "name": "marco",
+      "role": "member",
+      "uid": 5002
+    },
+    {
+      "name": "oldfriend",
+      "role": "member",
+      "uid": 5003,
+      "state": "absent"
+    },
+    {
+      "name": "guest1",
+      "role": "guest",
+      "uid": 5101,
+      "expires_on": "2026-12-09"
+    }
   ],
-
   "hosts": {
     "raspberrypi": {
       "accounts": [
-        { "name": "polcarboni", "uid": 1000, "shell": "/bin/bash", "locked": false, "expires_on": null,
-          "groups": ["ssh-users", "lab-admins", "gpu", "lab-shared"],
-          "keys": [ { "type": "ED25519", "fp": "SHA256:q7Lm2v…", "comment": "laptop" },
-                    { "type": "ED25519", "fp": "SHA256:Zt4kP1…", "comment": "phone" } ],
-          "last_login": { "at": "2026-12-04T09:12:00", "from": "100.64.0.3" },
-          "home": { "mode": "0700", "size_mb": 2460 } },
-
-        { "name": "anna", "uid": 5001, "shell": "/bin/bash", "locked": false, "expires_on": null,
-          "groups": ["ssh-users", "gpu", "lab-shared"],
-          "keys": [ { "type": "ED25519", "fp": "SHA256:aN9xR3…", "comment": "anna-laptop" } ],
-          "last_login": { "at": "2026-12-01T20:40:00", "from": "100.64.0.7" },
-          "home": { "mode": "0700", "size_mb": 310 } },
-
-        { "name": "marco", "uid": 5002, "shell": "/bin/bash", "locked": false, "expires_on": null,
-          "groups": ["ssh-users", "gpu", "lab-shared"],
-          "keys": [ { "type": "ED25519", "fp": "SHA256:mC0bT8…", "comment": "marco-pc" } ],
+        {
+          "name": "polcarboni",
+          "uid": 1000,
+          "shell": "/bin/bash",
+          "locked": false,
+          "expires_on": null,
+          "groups": [
+            "ssh-users",
+            "lab-admins",
+            "gpu",
+            "lab-shared"
+          ],
+          "keys": [
+            {
+              "type": "ED25519",
+              "fp": "SHA256:q7Lm2v…",
+              "comment": "laptop"
+            },
+            {
+              "type": "ED25519",
+              "fp": "SHA256:Zt4kP1…",
+              "comment": "phone"
+            }
+          ],
+          "last_login": {
+            "at": "2026-12-04T09:12:00",
+            "from": "100.64.0.3"
+          },
+          "home": {
+            "mode": "0700",
+            "size_mb": 2460
+          },
+          "limits": {
+            "cores": null,
+            "memory_mb": null
+          }
+        },
+        {
+          "name": "anna",
+          "uid": 5001,
+          "shell": "/bin/bash",
+          "locked": false,
+          "expires_on": null,
+          "groups": [
+            "ssh-users",
+            "gpu",
+            "lab-shared"
+          ],
+          "keys": [
+            {
+              "type": "ED25519",
+              "fp": "SHA256:aN9xR3…",
+              "comment": "anna-laptop"
+            }
+          ],
+          "last_login": {
+            "at": "2026-12-01T20:40:00",
+            "from": "100.64.0.7"
+          },
+          "home": {
+            "mode": "0700",
+            "size_mb": 310
+          },
+          "limits": {
+            "cores": null,
+            "memory_mb": null
+          }
+        },
+        {
+          "name": "marco",
+          "uid": 5002,
+          "shell": "/bin/bash",
+          "locked": false,
+          "expires_on": null,
+          "groups": [
+            "ssh-users",
+            "gpu",
+            "lab-shared"
+          ],
+          "keys": [
+            {
+              "type": "ED25519",
+              "fp": "SHA256:mC0bT8…",
+              "comment": "marco-pc"
+            }
+          ],
           "last_login": null,
-          "home": { "mode": "0700", "size_mb": 4 } },
-
-        { "name": "guest1", "uid": 5101, "shell": "/bin/bash", "locked": false, "expires_on": "2026-12-09",
-          "groups": ["ssh-users", "ssh-restricted"],
-          "keys": [ { "type": "ED25519", "fp": "SHA256:gU5sW2…", "comment": "visitor" } ],
-          "last_login": { "at": "2026-12-04T09:50:00", "from": "100.64.0.9" },
-          "home": { "mode": "0700", "size_mb": 12 } }
+          "home": {
+            "mode": "0700",
+            "size_mb": 4
+          },
+          "limits": {
+            "cores": null,
+            "memory_mb": null
+          }
+        },
+        {
+          "name": "guest1",
+          "uid": 5101,
+          "shell": "/bin/bash",
+          "locked": false,
+          "expires_on": "2026-12-09",
+          "groups": [
+            "ssh-users",
+            "ssh-restricted"
+          ],
+          "keys": [
+            {
+              "type": "ED25519",
+              "fp": "SHA256:gU5sW2…",
+              "comment": "visitor"
+            }
+          ],
+          "last_login": {
+            "at": "2026-12-04T09:50:00",
+            "from": "100.64.0.9"
+          },
+          "home": {
+            "mode": "0700",
+            "size_mb": 12
+          },
+          "limits": {
+            "cores": 0.5,
+            "memory_mb": 2048
+          }
+        }
       ],
       "leftover_homes": [
-        { "name": "oldfriend", "uid": 5003, "size_mb": 1230 }
+        {
+          "name": "oldfriend",
+          "uid": 5003,
+          "size_mb": 1230
+        }
       ],
       "service_accounts": [
-        { "name": "lab-live", "note": "live view agent and page" },
-        { "name": "prometheus", "note": "monitoring" },
-        { "name": "caddy", "note": "lab site, HTTPS" }
+        {
+          "name": "lab-live",
+          "note": "live view agent and page"
+        },
+        {
+          "name": "prometheus",
+          "note": "monitoring"
+        },
+        {
+          "name": "caddy",
+          "note": "lab site, HTTPS"
+        }
       ]
     },
-
     "nvidia-jetson-orin-nx": {
       "accounts": [
-        { "name": "polcarboni", "uid": 1000, "shell": "/bin/bash", "locked": false, "expires_on": null,
-          "groups": ["ssh-users", "lab-admins", "gpu", "lab-shared"],
-          "keys": [ { "type": "ED25519", "fp": "SHA256:q7Lm2v…", "comment": "laptop" },
-                    { "type": "ED25519", "fp": "SHA256:Zt4kP1…", "comment": "phone" } ],
-          "last_login": { "at": "2026-12-03T22:05:00", "from": "100.64.0.3" },
-          "home": { "mode": "0700", "size_mb": 48200 } },
-
-        { "name": "anna", "uid": 5001, "shell": "/bin/bash", "locked": false, "expires_on": null,
-          "groups": ["ssh-users", "gpu", "lab-shared"],
-          "keys": [ { "type": "ED25519", "fp": "SHA256:aN9xR3…", "comment": "anna-laptop" } ],
-          "last_login": { "at": "2026-12-04T08:30:00", "from": "100.64.0.7" },
-          "home": { "mode": "0700", "size_mb": 18600 } },
-
-        { "name": "guest1", "uid": 5101, "shell": "/bin/bash", "locked": false, "expires_on": "2026-12-09",
-          "groups": ["ssh-users"],
-          "keys": [ { "type": "ED25519", "fp": "SHA256:gU5sW2…", "comment": "visitor" } ],
+        {
+          "name": "polcarboni",
+          "uid": 1000,
+          "shell": "/bin/bash",
+          "locked": false,
+          "expires_on": null,
+          "groups": [
+            "ssh-users",
+            "lab-admins",
+            "gpu",
+            "lab-shared"
+          ],
+          "keys": [
+            {
+              "type": "ED25519",
+              "fp": "SHA256:q7Lm2v…",
+              "comment": "laptop"
+            },
+            {
+              "type": "ED25519",
+              "fp": "SHA256:Zt4kP1…",
+              "comment": "phone"
+            }
+          ],
+          "last_login": {
+            "at": "2026-12-03T22:05:00",
+            "from": "100.64.0.3"
+          },
+          "home": {
+            "mode": "0700",
+            "size_mb": 48200
+          },
+          "limits": {
+            "cores": null,
+            "memory_mb": null
+          }
+        },
+        {
+          "name": "anna",
+          "uid": 5001,
+          "shell": "/bin/bash",
+          "locked": false,
+          "expires_on": null,
+          "groups": [
+            "ssh-users",
+            "gpu",
+            "lab-shared"
+          ],
+          "keys": [
+            {
+              "type": "ED25519",
+              "fp": "SHA256:aN9xR3…",
+              "comment": "anna-laptop"
+            }
+          ],
+          "last_login": {
+            "at": "2026-12-04T08:30:00",
+            "from": "100.64.0.7"
+          },
+          "home": {
+            "mode": "0700",
+            "size_mb": 18600
+          },
+          "limits": {
+            "cores": null,
+            "memory_mb": null
+          }
+        },
+        {
+          "name": "guest1",
+          "uid": 5101,
+          "shell": "/bin/bash",
+          "locked": false,
+          "expires_on": "2026-12-09",
+          "groups": [
+            "ssh-users"
+          ],
+          "keys": [
+            {
+              "type": "ED25519",
+              "fp": "SHA256:gU5sW2…",
+              "comment": "visitor"
+            }
+          ],
           "last_login": null,
-          "home": { "mode": "0700", "size_mb": 1 } },
-
-        { "name": "user", "uid": 1001, "shell": "/bin/bash", "locked": true, "expires_on": null,
+          "home": {
+            "mode": "0700",
+            "size_mb": 1
+          },
+          "limits": {
+            "cores": 0.5,
+            "memory_mb": 2048
+          }
+        },
+        {
+          "name": "user",
+          "uid": 1001,
+          "shell": "/bin/bash",
+          "locked": true,
+          "expires_on": null,
           "groups": [],
           "keys": [],
           "last_login": null,
-          "home": { "mode": "0755", "size_mb": 1 } }
+          "home": {
+            "mode": "0755",
+            "size_mb": 1
+          },
+          "limits": {
+            "cores": null,
+            "memory_mb": null
+          }
+        }
       ],
       "leftover_homes": [],
       "service_accounts": [
-        { "name": "lab-live", "note": "live view agent" },
-        { "name": "NVIDIA services", "uid": "2000–2009", "note": "vst, emdx, ingress, redis, deepstream, genai, … (nologin)" }
+        {
+          "name": "lab-live",
+          "note": "live view agent"
+        },
+        {
+          "name": "NVIDIA services",
+          "uid": "2000–2009",
+          "note": "vst, emdx, ingress, redis, deepstream, genai, … (nologin)"
+        }
       ]
     }
   }
