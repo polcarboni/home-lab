@@ -18,7 +18,7 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 | 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
 | 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
 | 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
-| 3. Real accounts | [8](#8-phase-3-real-accounts) | `39e4eb7` | Ready, not applied |
+| 3. Real accounts | [8](#8-phase-3-real-accounts) | `39e4eb7` | Applied 2026-12-04 ([result](#85-result-2026-12-04)) |
 
 **Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
 socket and the service file together, so the branch tip would bring every
@@ -572,6 +572,19 @@ Expected in the diff: `ExecStart=… --users /etc/lab-live/accounts.json`,
 `SupplementaryGroups=lab-live`, `users.js`; the demo file removed. If the play
 stops with "No /etc/lab-live/accounts.json yet", step 1 wasn't applied.
 
+**Close the lab tabs first, then stop the running page on the Pi:**
+
+```bash
+sudo systemctl stop lab-live-web.service     # the socket starts it again, with the new settings
+systemctl show lab-live-web.service -p ExecStart -p SupplementaryGroups | cut -c1-120
+```
+
+A page that was already running keeps its old settings (the demo file, which
+this step deletes) until it exits. The stop can take **90 s** while a viewer
+is connected: `web.py` doesn't exit on SIGTERM then, and systemd kills it
+after its timeout (bug, see [8.5](#85-result-2026-12-04)). Requests wait
+meanwhile; use `curl -m 10` so a test doesn't hang.
+
 ### 8.3 Tests
 
 | Test | Expected | Kind |
@@ -584,7 +597,66 @@ stops with "No /etc/lab-live/accounts.json yet", step 1 wasn't applied.
 | Pi: `sudo -u nobody cat /etc/lab-live/accounts.json` | `Permission denied` | negative: file readable only by root and `lab-live` |
 
 Refresh the data whenever accounts change: run `users-snapshot.yml` again.
-The page shows when the data was read.
+The page shows when the data was read. Your own last login is always "just
+now" after a snapshot: Ansible logs in over SSH to read the machines.
+
+### 8.5 Result (2026-12-04)
+
+**First snapshot dry run** (from `2034c64`): both collectors ran, Jetson
+`changed=0`, the Pi `changed=1` (the new file). Accounts, groups, keys,
+homes, limits and service accounts right, but **no last login for anyone**.
+Cause: `/var/log/lastlog` has 296-byte records on 64-bit ARM (8-byte time),
+the collector read 292 (x86). Checked on both machines: the file is
+1 510 192 bytes = 5102 × 296 (UID 0…5101). Fixed in `39e4eb7`; the second
+dry run showed the last logins.
+
+**Applied** (from `39e4eb7`):
+
+```
+$ sudo ls -l /etc/lab-live/accounts.json                 # Pi
+-rw-r----- 1 root lab-live 9121 Dec  4 23:09 /etc/lab-live/accounts.json
+$ sudo -u nobody cat /etc/lab-live/accounts.json
+cat: /etc/lab-live/accounts.json: Permission denied
+```
+
+`live-view.yml` dry run `changed=3`: `users.js` (LIMITS column), the demo
+file removed, the service file (`--users /etc/lab-live/accounts.json`,
+`SupplementaryGroups=lab-live`). Applied, then `systemctl stop` on the Pi
+with two tabs open:
+
+```
+23:10:44 systemd: Stopping lab-live-web.service …
+23:12:14 systemd: State 'stop-sigterm' timed out. Killing.
+23:12:14 systemd: Started lab-live-web.service …
+23:12:14 lab-live web: started on systemd socket ('127.0.0.1', 8090), 2 servers, …
+```
+
+**Tests:**
+
+```
+$ curl -s -m 10 $L/users/accounts | python3 -c '… print(d["source"], d["role"], sorted(d["hosts"]))'
+snapshot admin ['nvidia-jetson-orin-nx', 'raspberrypi']
+$ curl -s -m 10 -o /dev/null -w '%{http_code}\n' --resolve … /users/accounts      # Pi, no role
+403
+```
+
+| Test | Result |
+|---|---|
+| Owner gets the real data | ✅ `snapshot admin`, both machines |
+| Device without a role | ✅ `403` |
+| File readable only by root and `lab-live` | ✅ `Permission denied` for `nobody` |
+| Member device (reduced view) | Not tested yet |
+
+**Findings in the real data:**
+
+| Finding | Action |
+|---|---|
+| Guest `labtest` expired on 2026-11-26, still on both machines (2 keys) | Decide: `state: absent` or a new date in `users.yml` |
+| Jetson: account `user` (UID 1001), locked, not in `users.yml`, home `0750` | Known (ADR 0019 follow-ups) |
+
+**Bug found:** `web.py` ignores SIGTERM while viewers are connected
+(`systemctl stop` waits 90 s, then kills). Also in the live view; fix
+separately.
 
 ### 8.4 Revert phase 3
 
