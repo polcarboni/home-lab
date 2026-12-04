@@ -37,6 +37,12 @@
 		// Possible improvement (ADR 0007): limit this to a group:ssh-users.
 		{"src": ["autogroup:member"], "dst": ["tag:gateway", "tag:gpu"], "ip": ["tcp:22"]},
 
+		// Lab site roles (ADR 0019): not network access, a label the Pi reads
+		// with `tailscale whois`. /users/: admins see everything, members a
+		// reduced view; no role = 403. Must come with the tcp:443 grant above.
+		{"src": ["group:admins"],     "dst": ["tag:gateway"], "app": {"polcarboni.dev/cap/lab": [{"users": "admin"}]}},
+		{"src": ["autogroup:member"], "dst": ["tag:gateway"], "app": {"polcarboni.dev/cap/lab": [{"users": "view"}]}},
+
 		// Pi → Jetson: the Pi's web app calls the translation API (8000) and
 		// monitoring reads node_exporter (9100). VPN users never reach the
 		// Jetson directly (except SSH): they go through the Pi.
