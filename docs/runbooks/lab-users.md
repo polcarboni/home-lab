@@ -667,6 +667,25 @@ immediate (before: `real 0m55.517s`).
 on the Jetson once. Afterwards: no processes, no crontab, no log entries for
 UID 1001 today: a one-off.
 
+### 8.6 Home page: who you are (2026-12-04)
+
+`/me` (`93a3772`) returns the visitor's own role, login, display name and
+device, from the same `tailscale whois` as the role check. It is open to every
+visitor: it only describes the visitor. The home page (`ce6fc48`) shows it
+between the text and the cards (role badge, what the role can see; the Users
+card dimmed without a role). Deploy: `live-view.yml --tags viewer` from
+`ce6fc48` (`web.py`, `home.html`); no Caddy change.
+
+```
+$ curl -s -m 10 https://lab.polcarboni.dev/me | python3 -c '… print(d["role"], bool(d["login"]), d["device"])'
+admin True hp-probook-450-g7                                   # laptop (owner)
+$ curl -s -m 10 --resolve lab.polcarboni.dev:443:$TS https://lab.polcarboni.dev/me      # Pi, no role
+{"role": null, "login": "raspberrypi.tailXXXXXX.ts.net", "name": "raspberrypi", "device": "raspberrypi"}
+```
+
+A tagged device has no person: Tailscale gives its full device name as the
+login. Revert: deploy `9cf507c` the same way.
+
 ### 8.4 Revert phase 3
 
 ```bash
