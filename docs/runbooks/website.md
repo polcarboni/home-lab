@@ -175,8 +175,10 @@ The tensor-lib "Try it" demo runs the library as WebAssembly in the visitor's
 browser. The site CSP blocks that, so the grids never get numbers (the
 console says: "… violates … script-src … 'wasm-unsafe-eval' …").
 
-Status: dry run 2026-12-05 OK (diff: only the new `location` block);
-apply and tests pending.
+Status: applied 2026-12-05 (dry run diff: only the new `location` block;
+`nginx -t` ok; a second run from `main`: `changed=0`). The four curl tests
+pass; the two browser tests are not recorded yet. Write-up:
+[portfolio 06](../portfolio/06-csp-webassembly.md).
 
 Only this page gets its own CSP (`wasm_csp` in the template):
 
