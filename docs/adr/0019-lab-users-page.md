@@ -1,6 +1,6 @@
 # ADR 0019: Lab users page: Linux accounts, access by Tailscale role
 
-- **Status:** Proposed (branch `feat/lab-users`: phases 0–3 deployed and verified on 2026-12-04, phases 4–5 not started)
+- **Status:** Proposed (phases 0–3 deployed and verified on 2026-12-04; merged into `main` 2026-12-05; phases 4–5 not started)
 - **Date:** 2026-12-04
 
 ## Context

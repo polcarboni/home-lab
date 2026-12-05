@@ -5,10 +5,11 @@ The lab site's users page, `https://lab.polcarboni.dev/users/`
 accounts of each lab machine. The lab site also gets a home page at `/`, and
 the live view moves to `/liveview/`.
 
-**Status:** phase 0, demo. The accounts on the page are **fake**
-(`services/live-view/dev/mock_users.json`, yellow "Simulation" banner). Only
-the "NOW" column (who is active) is real, from the live view agents. Code on
-branch `feat/lab-users`, not merged into `main`.
+**Status:** phases 0–3 applied 2026-12-04 (table below): real accounts, access
+by Tailscale role. Code merged into `main` 2026-12-05 (branch `feat/lab-users`
+deleted; the phase commits below are kept in `main`'s history). Phase 0
+showed **fake** accounts (`services/live-view/dev/mock_users.json`, yellow
+"Simulation" banner), with only the "NOW" column real.
 
 Why fake: every VPN user can still open every lab page (ADR 0016 phase 1).
 Real account data comes only after per-page access (ADR 0019 phases 1–3).
@@ -25,9 +26,9 @@ socket and the service file together, so the branch tip would bring every
 phase at once. Each phase is deployed from its commit
 (`git switch --detach <commit>`), in order, with its tests in between.
 **Reverting a phase = deploying the previous phase's commit** (plus the
-console change, if any). While detached, read this runbook from the branch:
-`git show feat/lab-users:docs/runbooks/lab-users.md | less`. Back to the
-branch afterwards: `git switch feat/lab-users`.
+console change, if any). While detached, read this runbook from `main`:
+`git show main:docs/runbooks/lab-users.md | less`. Back afterwards:
+`git switch main`.
 
 | What | Where |
 |---|---|
@@ -50,13 +51,13 @@ services/live-view/dev/preview.sh
 Open `http://127.0.0.1:8090/`. The preview passes `--users dev/mock_users.json`
 to `web.py` and rebuilds `users.js` on every change of `web/src/users.ts`.
 
-## 2. Deploy (from the branch)
+## 2. Deploy (phase 0)
 
 Rollback first: [section 4](#4-revert).
 
 ```bash
 cd ~/home-lab
-git switch feat/lab-users
+git switch --detach 2bbf05e   # phase 0 (was the branch tip then)
 git status --short            # nothing staged or modified in services/ or ansible/
 cd ansible
 ansible-playbook live-view.yml --tags viewer --check --diff -K
