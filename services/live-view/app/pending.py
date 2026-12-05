@@ -124,6 +124,15 @@ def key_fingerprint(key: str) -> str:
     return f"{kind} SHA256:{fp[:8]}…"
 
 
+def role_move_ok(old: str, new: str) -> bool:
+    """Role changes that keep the UID and need no end date removed. Members (5001–5099)
+    and guests (5101–5199) have their own UID ranges (lab_uid_ranges): moving between
+    them would change the UID and the file ownership. Admin has no range, so member →
+    admin keeps the UID; guest → admin is refused too, because the playbook never
+    removes an end date (that would also undo manual locks, usermod -L -e 1)."""
+    return new == old or (old == "member" and new == "admin")
+
+
 def check(req, accounts: dict, limits_bounds: dict) -> dict:
     """The request, checked and described as a list of changes (old -> new), or RequestError."""
     if not isinstance(req, dict) or req.get("kind") not in ("change", "add"):
@@ -149,6 +158,9 @@ def check(req, accounts: dict, limits_bounds: dict) -> dict:
     if role not in roles:
         raise RequestError(f"unknown role {role!r}")
     if role != current.get("role"):
+        if not adding and not role_move_ok(current.get("role"), role):
+            raise RequestError(f"{name}: {current.get('role')} → {role} needs a new UID (each role has its own "
+                               "UID range): remove the person and add them again")
         changes.append({"field": "role", "old": current.get("role"), "new": role})
 
     old_date = current.get("expires_on")
