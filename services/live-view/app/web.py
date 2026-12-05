@@ -256,7 +256,7 @@ async def accounts(request: web.Request) -> web.Response:
             data = json.load(f)
     except (OSError, ValueError) as e:
         return web.json_response({"error": f"accounts file: {e}"}, status=500, headers=NO_CACHE)
-    return web.json_response(for_role(data, request["role"]), headers=NO_CACHE)
+    return web.json_response(for_role(pending.for_page(data), request["role"]), headers=NO_CACHE)
 
 
 # ---- Actions on processes and services (ADR 0020), phase 0: simulation ----
@@ -348,7 +348,7 @@ async def requests_add(request: web.Request) -> web.Response:
         body = await request.json()
         with open(app["users_file"]) as f:
             data = json.load(f)
-        req = pending.check(body, data, pending.bounds(app["agents"]))
+        req = pending.check(body, pending.for_page(data), pending.bounds(app["agents"]))
         entry = pending.add(app["requests_file"], req, login)
     except (ValueError, OSError) as e:
         raise web.HTTPBadRequest(text=f"bad request: {e}\n")

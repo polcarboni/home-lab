@@ -124,6 +124,36 @@ def key_fingerprint(key: str) -> str:
     return f"{kind} SHA256:{fp[:8]}…"
 
 
+def page_limits(ansible: dict) -> dict:
+    """users.yml limits ({host: {cpu_quota: "150%", memory_max: "4G"}}) as the page uses them
+    ({host: {cores: 1.5, memory_mb: 4096}}). Unknown or broken values are left out."""
+    out = {}
+    for host, v in (ansible or {}).items():
+        if not isinstance(v, dict):
+            continue
+        entry = {}
+        try:
+            if v.get("cpu_quota") is not None:
+                entry["cores"] = round(float(str(v["cpu_quota"]).rstrip("%")) / 100, 2)
+            mem = v.get("memory_max")
+            if mem is not None:
+                text = str(mem).strip().upper()
+                unit = {"K": 1 / 1024, "M": 1, "G": 1024, "T": 1024 * 1024}.get(text[-1:])
+                entry["memory_mb"] = int(float(text[:-1]) * unit) if unit else int(int(text) / 2**20)
+        except ValueError:
+            continue
+        if entry:
+            out[host] = entry
+    return out
+
+
+def for_page(accounts: dict) -> dict:
+    """The accounts data with every wanted person's limits in the page's form."""
+    desired = [dict(w, limits=page_limits(w["limits"])) if w.get("limits") else w
+               for w in accounts.get("desired", [])]
+    return {**accounts, "desired": desired}
+
+
 def role_move_ok(old: str, new: str) -> bool:
     """Role changes that keep the UID and need no end date removed. Members (5001–5099)
     and guests (5101–5199) have their own UID ranges (lab_uid_ranges): moving between
