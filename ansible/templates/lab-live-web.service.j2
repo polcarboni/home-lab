@@ -8,7 +8,7 @@ After=lab-live-web.socket
 
 [Service]
 {% set users_file = {'snapshot': '/etc/lab-live/accounts.json', 'demo': '/etc/lab-live/users-demo.json'}.get(lab_live_users_source | default('none')) %}
-ExecStart=/usr/bin/python3 /opt/lab-live/app/web.py{% if users_file %} --users {{ users_file }}{% endif %}
+ExecStart=/usr/bin/python3 /opt/lab-live/app/web.py{% if users_file %} --users {{ users_file }}{% endif %}{% if lab_live_requests | default(false) %} --requests /var/lib/lab-live-web/requests.json{% endif %}
 
 # Exits by itself (code 0) after 60 s without viewers; no restart: the socket
 # starts it again on the next visit.
@@ -28,4 +28,13 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateDevices=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+{% if lab_live_requests | default(false) %}
+
+# The only writable place: change requests (ADR 0019 phase 4), kept until the
+# owner applies them. systemd creates /var/lib/private/lab-live-web (root-only
+# parent) and hands it to the throw-away user on each start; it survives
+# restarts. Read by the owner: sudo cat /var/lib/lab-live-web/requests.json
+StateDirectory=lab-live-web
+StateDirectoryMode=0700
+{% endif %}
 MemoryMax=256M
