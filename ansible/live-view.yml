@@ -147,6 +147,7 @@
         - web.py
         - history.py
         - actions.py      # ADR 0020; off unless --simulate-actions (preview only)
+        - pending.py      # ADR 0019 phase 4; off unless --requests
       notify: Restart web page if running
 
     # The page is TypeScript: built here on the laptop (control node), the Pi

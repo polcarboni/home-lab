@@ -25,6 +25,7 @@ from aiohttp import web
 from agents import from_args, from_config, parse_address
 import actions
 import history
+import pending
 
 DEFAULT_CONFIG = "/etc/lab-live/agents.json"
 IDLE_CHECK_S = 5
@@ -315,6 +316,63 @@ async def action(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "message": result}, headers=NO_CACHE)
 
 
+# ---- Change requests from the users page (ADR 0019, phase 4) ----
+
+async def requests_admin(request: web.Request, write: bool) -> str:
+    """Admin login for the requests routes, or 403. Writes must also come from the lab page."""
+    who = await visitor(request)
+    if who["role"] != "admin":
+        log(f"requests refused for {who['login']}: not an admin ({request.method})")
+        raise web.HTTPForbidden(text="403: admins only (ADR 0019)\n")
+    if not request.app["requests_file"]:
+        raise web.HTTPNotFound(text="no requests file (web.py --requests FILE)\n")
+    if write and (not actions.same_origin(request)
+                  or (request.method == "POST" and request.content_type != "application/json")):
+        log(f"requests refused for {who['login']}: not from the lab page (Origin / Content-Type)")
+        raise web.HTTPForbidden(text="403: changes only from the lab page\n")
+    return who["login"]
+
+
+async def requests_list(request: web.Request) -> web.Response:
+    """The pending requests, and the bounds the page may offer for limits."""
+    await requests_admin(request, write=False)
+    return web.json_response({"pending": pending.load(request.app["requests_file"]),
+                              "bounds": pending.bounds(request.app["agents"])}, headers=NO_CACHE)
+
+
+async def requests_add(request: web.Request) -> web.Response:
+    """Check one request against users.yml (the accounts file) and the bounds; store it."""
+    login = await requests_admin(request, write=True)
+    app = request.app
+    try:
+        body = await request.json()
+        with open(app["users_file"]) as f:
+            data = json.load(f)
+        req = pending.check(body, data, pending.bounds(app["agents"]))
+        entry = pending.add(app["requests_file"], req, login)
+    except (ValueError, OSError) as e:
+        raise web.HTTPBadRequest(text=f"bad request: {e}\n")
+    except pending.RequestError as e:
+        log(f"change request REFUSED from {login}: {e}")
+        return web.json_response({"ok": False, "message": str(e)}, status=409, headers=NO_CACHE)
+    what = "; ".join(f"{c['field']}{' ' + c['machine'] if c.get('machine') else ''}: {c['old']} -> {c['new']}"
+                     for c in entry["changes"])
+    log(f"change request {entry['id']} from {login}: {entry['kind']} {entry['name']}"
+        f"{' key ' + entry['key_fp'] if entry.get('key_fp') else ''}{': ' + what if what else ''}")
+    return web.json_response({"ok": True, "message": "Sent: pending until the owner applies it"},
+                             headers=NO_CACHE)
+
+
+async def requests_withdraw(request: web.Request) -> web.Response:
+    login = await requests_admin(request, write=True)
+    try:
+        gone = pending.withdraw(request.app["requests_file"], request.match_info["id"])
+    except pending.RequestError as e:
+        return web.json_response({"ok": False, "message": str(e)}, status=409, headers=NO_CACHE)
+    log(f"change request {gone['id']} withdrawn by {login}")
+    return web.json_response({"ok": True, "message": "withdrawn"}, headers=NO_CACHE)
+
+
 async def dev_reload(request: web.Request) -> web.StreamResponse:
     """Preview only: one "reload" message as soon as a page or its script changes on disk."""
     app = request.app
@@ -452,6 +510,9 @@ def main() -> None:
                         "(default; no role = 403), 'off' = everyone gets --dev-role (preview only)")
     p.add_argument("--dev-role", choices=("admin", "view"), default="admin",
                    help="with --auth off: the role every visitor gets (default: %(default)s)")
+    p.add_argument("--requests", metavar="FILE",
+                   help="where the users page keeps change requests until the owner applies them "
+                        "(ADR 0019 phase 4). Without it the page offers no changes")
     p.add_argument("--simulate-actions", action="store_true",
                    help="preview only: admins can stop, kill, renice processes and restart services "
                         "on made-up data (ADR 0020, phase 0). Nothing on any machine changes")
@@ -478,6 +539,7 @@ def main() -> None:
                     "home": os.path.join(folder, "home.html"),
                     "users": os.path.join(folder, "users.html")}
     app["users_file"] = os.path.expanduser(args.users) if args.users else None
+    app["requests_file"] = os.path.expanduser(args.requests) if args.requests else None
     app["state"] = State()
     app["idle_exit"] = args.idle_exit if args.idle_exit is not None else (60 if sock else 0)
     # Lab site (experiment): / home page, /liveview/ the live view, /users/ the accounts.
@@ -490,6 +552,9 @@ def main() -> None:
     app.router.add_get("/users/users.js", script_handler("users.js"))
     app.router.add_get("/users/accounts", accounts)
     app.router.add_get("/users/events", events)          # online state + who is active now
+    app.router.add_get("/users/requests", requests_list)            # change requests (ADR 0019 phase 4)
+    app.router.add_post("/users/requests", requests_add)
+    app.router.add_delete("/users/requests/{id}", requests_withdraw)
     app.router.add_get("/auth", auth)                    # Caddy forward_auth (ADR 0019)
     app.router.add_get("/me", me)                        # who you are, for the home page
     for prefix in ("/liveview", ""):                     # "": the old addresses keep working
