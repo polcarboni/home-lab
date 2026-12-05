@@ -325,9 +325,11 @@ sudo userdel caddy
 sudo rm /etc/caddy/cloudflare.env && sudo rmdir /etc/caddy
 ```
 
-Then: firewall rule 10 out (section 3), the `lab` DNS record deleted, the
-split DNS entries removed (section 2.5), and the token **revoked** in Cloudflare (API Tokens → … → Delete). The live view stays
-reachable as before (`:8090`).
+Then: firewall rule 10 out (section 3; rule 9 since ADR 0019 phase 1), the `lab` DNS record deleted, the
+split DNS entries removed (section 2.5), and the token **revoked** in Cloudflare (API Tokens → … → Delete).
+Since [ADR 0019](../adr/0019-lab-users-page.md) phase 1 the live view listens
+on `127.0.0.1:8090` only, so without Caddy **it is unreachable**: revert that
+phase first ([lab users runbook](lab-users.md)) to reach it directly again.
 
 ## 9. Troubleshooting
 

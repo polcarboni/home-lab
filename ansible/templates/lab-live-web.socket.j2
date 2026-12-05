@@ -2,12 +2,14 @@
 # lab-live web page: systemd listens; the first visit starts lab-live-web.service
 # (ONE web.py for all visitors). web.py exits by itself 60 s after the last
 # viewer left; systemd keeps listening and starts it again on the next visit.
-# Reachable only over Tailscale (Pi firewall: tailscale0 only).
+# Localhost only: visitors come through Caddy (https://lab.polcarboni.dev,
+# ADR 0016), which checks who they are for the admin pages (ADR 0019). A direct
+# port would let anyone on the VPN skip that check.
 [Unit]
 Description=lab-live web page socket (ADR 0009)
 
 [Socket]
-ListenStream={{ lab_live_web_listen }}
+ListenStream=127.0.0.1:{{ lab_live_web_listen }}
 # Accept=no (default): hand the listening socket to one long-running web.py.
 Service=lab-live-web.service
 

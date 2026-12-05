@@ -50,11 +50,12 @@ In the Tailscale app, look at the list of devices. You should see:
 Then open the phone's browser and go to:
 
 ```
-http://raspberrypi:8090
+https://lab.polcarboni.dev
 ```
 
-**Expected:** the **live view** page, with one card per lab computer and
-numbers that change every second. The first visit can take a few seconds.
+**Expected:** the lab's home page. Tap **Live view**: one card per lab
+computer, with numbers that change every second. The first visit can take a
+few seconds.
 
 > If both work, you're done. You can send the lab owner a screenshot of the
 > device list and the live view page.
@@ -73,9 +74,9 @@ numbers that change every second. The first visit can take a few seconds.
 |---|---|---|
 | The lab's computers aren't in the list | Invite not accepted, or signed in with another account | Check 1; sign out and in with the right account |
 | The page doesn't load ("site can't be reached") | Tailscale is off | Turn the switch on in the app, then reload |
-| Still doesn't load with Tailscale on | The browser uses its own "secure DNS" and ignores the lab's short names | Use the full name from the app (tap `raspberrypi`, like `raspberrypi.tailXXXXXX.ts.net`): `http://raspberrypi.tailXXXXXX.ts.net:8090` |
+| Still doesn't load with Tailscale on ("DNS_PROBE_FINISHED_NXDOMAIN" or similar) | The name isn't found through your network | Turn Tailscale off and on again; if it persists, tell the lab owner (the fix is on the lab's side) |
 | A card says **offline** | That lab computer is off | Nothing to do on your side; tell the lab owner |
-| The browser warns "Not secure" | The page uses `http`, not `https` | Normal for now: the traffic is already encrypted by the VPN |
+| An old bookmark `http://raspberrypi:8090` doesn't load | That address was closed (the pages are now only at `https://lab.polcarboni.dev`) | Use the new address |
 
 ---
 

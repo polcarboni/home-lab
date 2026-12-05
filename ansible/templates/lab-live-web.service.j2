@@ -7,16 +7,23 @@ Requires=lab-live-web.socket
 After=lab-live-web.socket
 
 [Service]
-ExecStart=/usr/bin/python3 /opt/lab-live/app/web.py
+{% set users_file = {'snapshot': '/etc/lab-live/accounts.json', 'demo': '/etc/lab-live/users-demo.json'}.get(lab_live_users_source | default('none')) %}
+ExecStart=/usr/bin/python3 /opt/lab-live/app/web.py{% if users_file %} --users {{ users_file }}{% endif %}
+
 # Exits by itself (code 0) after 60 s without viewers; no restart: the socket
 # starts it again on the next visit.
 Restart=no
 
 # Throw-away system user, created only while the page runs.
 DynamicUser=yes
+# Reads /etc/lab-live/accounts.json (root:lab-live 0640, users-snapshot.yml):
+# real account data, readable by nobody else (ADR 0019).
+SupplementaryGroups=lab-live
 
 # Read-only view of the system; it only reads /opt/lab-live and
-# /etc/lab-live/agents.json and connects to the agents (TCP).
+# /etc/lab-live/agents.json (and accounts.json or users-demo.json for
+# /users/, ADR 0019), runs `tailscale whois` for the role check, and
+# connects to the agents (TCP).
 ProtectSystem=strict
 ProtectHome=yes
 PrivateDevices=yes

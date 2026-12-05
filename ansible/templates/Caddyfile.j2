@@ -5,7 +5,9 @@
 #   - Certificate: Let's Encrypt, DNS-01 through the Cloudflare API (token from
 #     {{ caddy_token_file }}, read by systemd). No port opened to the internet.
 #   - /css/, /js/, /img/: the website's look, copied from its build ({{ lab_site_root }}).
-#   - Everything else: the live view page ({{ lab_site_backend }}).
+#   - /users/: only with a lab role from the Tailscale policy (ADR 0019):
+#     forward_auth asks web.py /auth first (tailscale whois); no role = 403.
+#   - Everything else: the lab pages in web.py ({{ lab_site_backend }}).
 
 {
 	# No config API: through it any local user could change Caddy.
@@ -39,7 +41,19 @@ https://{{ lab_site_domain }} {
 		file_server
 	}
 
-	# Everything else: the live view (web.py). Its /events stream
+	# Users page (ADR 0019): ask web.py /auth first. 2xx = go on, anything
+	# else (403) goes back to the browser. web.py checks the role again on
+	# every /users request. X-Forwarded-For is set by Caddy itself (no
+	# trusted_proxies), so a browser can't fake its address.
+	@users path /users /users/*
+	handle @users {
+		forward_auth {{ lab_site_backend }} {
+			uri /auth
+		}
+		reverse_proxy {{ lab_site_backend }}
+	}
+
+	# Everything else: the live view and home page (web.py). Its /events stream
 	# (text/event-stream) is passed on at once, not buffered.
 	handle {
 		reverse_proxy {{ lab_site_backend }}

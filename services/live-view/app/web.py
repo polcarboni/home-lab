@@ -11,6 +11,7 @@ it again on the next visit. Started by hand (development), it keeps running.
 """
 import argparse
 import asyncio
+import ipaddress
 import json
 import os
 import signal
@@ -81,36 +82,187 @@ DEV_RELOAD_JS = """<script>
 """
 
 
-def script_file(app: web.Application):
+SCRIPTS = ("app.js", "users.js")                    # built page logic (npm run build)
+
+
+def script_file(app: web.Application, name: str = "app.js"):
     """The built page logic: next to index.html (installed) or in dist/ (repo, npm run build)."""
-    folder = os.path.dirname(app["page"])
-    for f in (os.path.join(folder, "app.js"), os.path.join(folder, "dist", "app.js")):
+    folder = os.path.dirname(app["pages"]["live"])
+    for f in (os.path.join(folder, name), os.path.join(folder, "dist", name)):
         if os.path.isfile(f):
             return f
     return None
 
 
-async def page(request: web.Request) -> web.StreamResponse:
-    if request.app["dev_reload"]:                   # preview: the same page plus the reload script
-        with open(request.app["page"]) as f:
-            html = f.read().replace("</body>", DEV_RELOAD_JS + "</body>", 1)
-        return web.Response(text=html, content_type="text/html", headers=NO_CACHE)
-    return web.FileResponse(request.app["page"], headers=NO_CACHE)   # read on every request: edit + F5 is enough
+def page_handler(key: str):
+    """GET handler for one page of the lab site: "home" (/), "live" (/liveview/), "users" (/users/)."""
+    async def page(request: web.Request) -> web.StreamResponse:
+        file = request.app["pages"][key]
+        if request.app["dev_reload"]:               # preview: the same page plus the reload script
+            with open(file) as f:
+                html = f.read().replace("</body>", DEV_RELOAD_JS + "</body>", 1)
+            return web.Response(text=html, content_type="text/html", headers=NO_CACHE)
+        return web.FileResponse(file, headers=NO_CACHE)   # read on every request: edit + F5 is enough
+    return page
 
 
-async def script(request: web.Request) -> web.FileResponse:
-    f = script_file(request.app)
-    if f is None:
-        raise web.HTTPNotFound(text="app.js not built yet: run `npm run build` in services/live-view/web\n")
-    return web.FileResponse(f, headers=NO_CACHE)
+def script_handler(name: str):
+    async def script(request: web.Request) -> web.FileResponse:
+        f = script_file(request.app, name)
+        if f is None:
+            raise web.HTTPNotFound(text=f"{name} not built yet: run `npm run build` in services/live-view/web\n")
+        return web.FileResponse(f, headers=NO_CACHE)
+    return script
+
+
+def redirect_to(path: str):
+    async def redirect(request: web.Request) -> web.Response:
+        raise web.HTTPFound(path)
+    return redirect
+
+
+# ---- Roles for the users page (ADR 0019): who may see what, from Tailscale ----
+#
+# The Tailscale policy gives each person a role for the lab site as an app
+# capability ("grant"): {"users": "admin"} or {"users": "view"}. `tailscale whois`
+# on the visitor's Tailscale address returns it. No role = 403 (default deny).
+
+LAB_CAP = "polcarboni.dev/cap/lab"
+GUARDED = ("/users", "/auth")           # paths that need a role (prefixes)
+WHOIS_CACHE_S = 30                       # a role change shows within this time
+WHOIS_TIMEOUT_S = 3
+
+
+def client_ip(request: web.Request):
+    """The visitor's address. Behind Caddy (connection from localhost) it is the
+    last X-Forwarded-For entry, which Caddy sets itself (no trusted_proxies, so a
+    value sent by the browser is replaced). None if missing or not an address."""
+    remote = request.remote or ""
+    if remote in ("127.0.0.1", "::1"):
+        remote = request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+    try:
+        return str(ipaddress.ip_address(remote))
+    except ValueError:
+        return None
+
+
+async def whois(app: web.Application, ip: str) -> dict:
+    """Who a Tailscale address is: {"role": "admin" | "view" | None, "login",
+    "name" (display name), "device", "kind": "computer" | "mobile"}.
+    Cached for WHOIS_CACHE_S."""
+    cache, now = app["whois_cache"], time.monotonic()
+    hit = cache.get(ip)
+    if hit and now - hit[0] < WHOIS_CACHE_S:
+        return hit[1]
+    role, login, name, device, kind = None, "?", "", "", "computer"
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "tailscale", "whois", "--json", ip,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), WHOIS_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            proc.kill()
+            raise
+        if proc.returncode == 0:
+            who = json.loads(out)
+            profile, node = who.get("UserProfile") or {}, who.get("Node") or {}
+            login = profile.get("LoginName", "?")
+            name = profile.get("DisplayName", "")
+            device = node.get("ComputedName") or (node.get("Name") or "").split(".")[0]
+            # Phones and tablets: the OS Tailscale reports (iPads say "iOS" too)
+            os_name = ((node.get("Hostinfo") or {}).get("OS") or "").lower()
+            kind = "mobile" if os_name in ("ios", "ipados", "android") else "computer"
+            values = {c.get("users") for c in (who.get("CapMap") or {}).get(LAB_CAP) or []
+                      if isinstance(c, dict)}
+            role = "admin" if "admin" in values else "view" if "view" in values else None
+    except (OSError, ValueError, asyncio.TimeoutError) as e:
+        log(f"whois {ip} failed: {e}")
+    info = {"role": role, "login": login, "name": name, "device": device, "kind": kind}
+    cache[ip] = (now, info)
+    return info
+
+
+async def visitor(request: web.Request) -> dict:
+    """The visitor as whois() describes it (fixed values in the preview)."""
+    app = request.app
+    if app["auth"] == "off":                         # preview only (dev/preview.sh)
+        return {"role": app["dev_role"], "login": "preview", "name": "Preview visitor",
+                "device": "this laptop", "kind": app["dev_kind"]}
+    ip = client_ip(request)
+    if ip is None:
+        return {"role": None, "login": "?", "name": "", "device": "", "kind": "computer"}
+    return await whois(app, ip)
+
+
+async def role_of(request: web.Request) -> tuple:
+    who = await visitor(request)
+    return who["role"], who["login"]
+
+
+async def me(request: web.Request) -> web.Response:
+    """/me: the visitor's own identity and role, for the home page. Open to every
+    visitor (no role needed): it only tells you about yourself."""
+    return web.json_response(await visitor(request), headers=NO_CACHE)
+
+
+@web.middleware
+async def role_guard(request: web.Request, handler):
+    """Every /users… and /auth request needs a role; the role is kept for the handler."""
+    if any(request.path == p or request.path.startswith(p + "/") for p in GUARDED):
+        role, login = await role_of(request)
+        if role is None:
+            log(f"refused {request.path} for {login}")
+            raise web.HTTPForbidden(text="403: no role for this lab page (Tailscale policy, ADR 0019)\n")
+        request["role"] = role
+    return await handler(request)
+
+
+async def auth(request: web.Request) -> web.Response:
+    """Caddy's forward_auth asks here before any /users/ request (ADR 0019).
+    Reached only with a role (role_guard answers 403 otherwise)."""
+    return web.Response(text="ok\n", headers={"X-Lab-Role": request["role"], **NO_CACHE})
+
+
+def for_role(data: dict, role: str) -> dict:
+    """What the role may see. "view": no keys, no homes, no login addresses,
+    no leftover homes or service accounts (removed here, not only hidden)."""
+    if role == "admin":
+        return {**data, "role": "admin"}
+    hosts = {}
+    for name, host in (data.get("hosts") or {}).items():
+        accounts = []
+        for a in host.get("accounts", []):
+            a = {k: v for k, v in a.items() if k not in ("keys", "home")}
+            if a.get("last_login"):
+                a["last_login"] = {"at": a["last_login"].get("at")}
+            accounts.append(a)
+        hosts[name] = {"accounts": accounts}
+    return {**data, "hosts": hosts, "role": "view"}
+
+
+async def accounts(request: web.Request) -> web.Response:
+    """/users/accounts: the accounts on every server, as the visitor's role may see
+    them. From the file given with --users (fake data in the preview and the demo;
+    the Ansible snapshot later); read on every request."""
+    path = request.app["users_file"]
+    if not path:
+        return web.json_response({"error": "no accounts source (web.py --users FILE)"}, status=404,
+                                 headers=NO_CACHE)
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        return web.json_response({"error": f"accounts file: {e}"}, status=500, headers=NO_CACHE)
+    return web.json_response(for_role(data, request["role"]), headers=NO_CACHE)
 
 
 async def dev_reload(request: web.Request) -> web.StreamResponse:
-    """Preview only: one "reload" message as soon as index.html or app.js changes on disk."""
+    """Preview only: one "reload" message as soon as a page or its script changes on disk."""
     app = request.app
 
     def stamp() -> tuple:
-        files = [app["page"], script_file(app) or ""]
+        files = [*app["pages"].values(), *(script_file(app, n) or "" for n in SCRIPTS)]
         return tuple(os.path.getmtime(f) if os.path.isfile(f) else 0 for f in files)
 
     resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
@@ -163,13 +315,18 @@ async def events(request: web.Request) -> web.StreamResponse:
     await resp.prepare(request)
     state.viewers += 1
     log(f"viewer connected ({state.viewers} watching)")
+    stream = asyncio.current_task()
+    app["streams"].add(stream)                     # closed by close_streams on shutdown
     try:
         while True:
             await resp.write(f"data: {json.dumps(snapshot(app))}\n\n".encode())
             await asyncio.sleep(1)
-    except (ConnectionResetError, asyncio.CancelledError):    # page closed
+    except ConnectionResetError:                   # page closed
         pass
+    # CancelledError (page closed, or shutdown) is NOT caught: swallowing it kept
+    # web.py running after SIGTERM until systemd killed it (90 s).
     finally:
+        app["streams"].discard(stream)
         state.viewers -= 1
         if state.viewers == 0:
             state.idle_since = time.monotonic()
@@ -192,6 +349,13 @@ async def start_background(app: web.Application) -> None:
     app["tasks"] = [asyncio.create_task(a.run()) for a in app["agents"]]
     if app["idle_exit"] > 0:
         app["tasks"].append(asyncio.create_task(idle_watch(app)))
+
+
+async def close_streams(app: web.Application) -> None:
+    """On SIGTERM (systemctl stop, idle exit): end the open /events streams at once.
+    They never end by themselves, and aiohttp would wait for them first."""
+    for t in list(app["streams"]):
+        t.cancel()
 
 
 async def stop_background(app: web.Application) -> None:
@@ -222,6 +386,16 @@ def main() -> None:
     p.add_argument("--dev-reload", action="store_true",
                    help="preview only: the page reloads itself when index.html or app.js changes "
                         "(dev/preview.sh). Never used by the service")
+    p.add_argument("--users", metavar="FILE",
+                   help="accounts shown on /users/ (JSON: dev/mock_users.json with fake data, "
+                        "or the Ansible snapshot). Without it /users/ says there is no source")
+    p.add_argument("--auth", choices=("tailscale", "off"), default="tailscale",
+                   help="who may open /users/: 'tailscale' = the role from `tailscale whois` "
+                        "(default; no role = 403), 'off' = everyone gets --dev-role (preview only)")
+    p.add_argument("--dev-role", choices=("admin", "view"), default="admin",
+                   help="with --auth off: the role every visitor gets (default: %(default)s)")
+    p.add_argument("--dev-kind", choices=("computer", "mobile"), default="computer",
+                   help="with --auth off: the device kind /me reports (default: %(default)s)")
     args = p.parse_args()
 
     sock = systemd_socket()
@@ -234,16 +408,35 @@ def main() -> None:
     if page_file is None:
         sys.exit(f"lab-live web: page not found (looked for {', '.join(PAGE_CANDIDATES)})")
 
-    app = web.Application()
-    app["agents"], app["page"] = agents, page_file
+    folder = os.path.dirname(page_file)
+    app = web.Application(middlewares=[role_guard])
+    app["agents"] = agents
+    app["auth"], app["dev_role"], app["dev_kind"] = args.auth, args.dev_role, args.dev_kind
+    app["whois_cache"] = {}                                             # ip -> (when, whois info)
+    app["pages"] = {"live": page_file,                                  # index.html
+                    "home": os.path.join(folder, "home.html"),
+                    "users": os.path.join(folder, "users.html")}
+    app["users_file"] = os.path.expanduser(args.users) if args.users else None
     app["state"] = State()
     app["idle_exit"] = args.idle_exit if args.idle_exit is not None else (60 if sock else 0)
-    app.router.add_get("/", page)
-    app.router.add_get("/app.js", script)
-    app.router.add_get("/events", events)
-    app.router.add_get("/info", info)
-    app.router.add_get("/graphs", graphs)
-    app.router.add_get("/history", history_view)
+    # Lab site (experiment): / home page, /liveview/ the live view, /users/ the accounts.
+    # The pages use relative links, so each one finds its data under its own path.
+    app.router.add_get("/", page_handler("home"))
+    app.router.add_get("/liveview", redirect_to("/liveview/"))
+    app.router.add_get("/liveview/", page_handler("live"))
+    app.router.add_get("/users", redirect_to("/users/"))
+    app.router.add_get("/users/", page_handler("users"))
+    app.router.add_get("/users/users.js", script_handler("users.js"))
+    app.router.add_get("/users/accounts", accounts)
+    app.router.add_get("/users/events", events)          # online state + who is active now
+    app.router.add_get("/auth", auth)                    # Caddy forward_auth (ADR 0019)
+    app.router.add_get("/me", me)                        # who you are, for the home page
+    for prefix in ("/liveview", ""):                     # "": the old addresses keep working
+        app.router.add_get(f"{prefix}/app.js", script_handler("app.js"))
+        app.router.add_get(f"{prefix}/events", events)
+        app.router.add_get(f"{prefix}/info", info)
+        app.router.add_get(f"{prefix}/graphs", graphs)
+        app.router.add_get(f"{prefix}/history", history_view)
     app["prometheus"] = args.prometheus.rstrip("/")
     try:
         app["graphs"] = history.load_graphs(args.graphs)
@@ -255,7 +448,9 @@ def main() -> None:
     if args.look:
         for part in ("css", "js", "img"):
             app.router.add_static(f"/{part}/", os.path.join(os.path.expanduser(args.look), part))
+    app["streams"] = set()                                              # open /events tasks
     app.on_startup.append(start_background)
+    app.on_shutdown.append(close_streams)
     app.on_cleanup.append(stop_background)
 
     where = f"systemd socket {sock.getsockname()}" if sock else f"http://{host}:{port}/"

@@ -42,7 +42,8 @@ are added over time._
 |---|---|---|---|---|
 | Grafana: dashboards | Pi | `http://raspberrypi:3000` | Owner (login required) | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Prometheus: stats, 30 days | Pi | `http://raspberrypi:9090` | Owner | [Monitoring runbook](docs/runbooks/monitoring.md) |
-| Live view page | Pi | `https://lab.polcarboni.dev` (through the lab site; starts on demand). Still also `http://raspberrypi:8090` until that port is closed | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Live view page | Pi | `https://lab.polcarboni.dev/liveview/` (through the lab site; starts on demand; `/` is the lab site's home page). `web.py` listens on `127.0.0.1:8090` only | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
+| Lab users page: the Linux accounts of each machine | Pi (same `web.py` as the live view; accounts from `users-snapshot.yml`) | `https://lab.polcarboni.dev/users/` | Role from the Tailscale policy: admins see everything, members a reduced view, no role = 403 | [Lab users runbook](docs/runbooks/lab-users.md), [ADR 0019](docs/adr/0019-lab-users-page.md) |
 | Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; split DNS in the Tailscale console for members) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
 | Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md) |
 | pol-tube: channel video page | Pi | **Public:** `https://polcarboni.dev/tube/` (same nginx and tunnel; list rebuilt 07:00 / 18:00 by `tube-build.timer`) | Everyone (level 1) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md) |
@@ -94,6 +95,8 @@ no port is open. A new or removed service updates this table.
   servers to the live usage view (`lab-live`).
   [Lab site runbook](docs/runbooks/lab-site.md): `lab.polcarboni.dev`, VPN
   only (Caddy, certificate, the website's look on lab pages).
+  [Lab users runbook](docs/runbooks/lab-users.md): the users page (demo with
+  fake accounts): deploy, verify, revert; per-user limits checked on the Jetson.
   [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
   updates, updates by hand with `upgrade.yml`, reboots.
 
@@ -135,6 +138,7 @@ read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
 | [0016](docs/adr/0016-vpn-only-lab-site.md) | VPN-only lab site at lab.polcarboni.dev (Proposed) |
 | [0017](docs/adr/0017-live-view-agent-fixed-user.md) | Live view agent runs as a fixed system user |
 | [0018](docs/adr/0018-live-view-graphs.md) | Graphs in the live view, from Prometheus history (Proposed) |
+| [0019](docs/adr/0019-lab-users-page.md) | Lab users page: Linux accounts, access by Tailscale role (Proposed) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).

@@ -1,0 +1,72 @@
+# Snapshot of the Linux accounts for the lab users page (ADR 0019, phase 3).
+#
+#   ansible-playbook users-snapshot.yml --check --diff -K    # reads everything, shows the file
+#   ansible-playbook users-snapshot.yml -K                   # writes it on the Pi
+#
+# 1. On every machine in [live_view] (the machines on the page): run
+#    files/lab-users-snapshot.py as root. READ-ONLY: it reads passwd, group,
+#    shadow, lastlog, authorized_keys (fingerprints only, truncated), homes
+#    (mode, size) and the user slices' limits. Runs in a dry run too.
+# 2. On the laptop: add the wanted state from users.yml (lab_users) and the
+#    roles' groups (lab_roles).
+# 3. On [live_view_viewer] (the Pi): write /etc/lab-live/accounts.json,
+#    root:lab-live 0640. Only web.py (SupplementaryGroups=lab-live) reads it.
+#
+# The file holds real names, login addresses and key fingerprints: it stays on
+# the Pi, never in the repo. Run again whenever accounts change; the page shows
+# when it was read.
+
+- name: Read the accounts on every lab machine (read-only)
+  hosts: live_view
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Account snapshot (lab-users-snapshot.py, changes nothing)
+      ansible.builtin.script:
+        cmd: >-
+          files/lab-users-snapshot.py
+          --groups {{ lab_groups.keys() | join(',') }}
+          --services {{ lab_users_snapshot_services | join(',') }}
+        executable: /usr/bin/python3
+      vars:
+        lab_users_snapshot_services: [lab-live, caddy, prometheus, grafana, cloudflared, translate-web]
+      register: lab_users_raw
+      changed_when: false
+      check_mode: false            # read-only: also in a dry run, so --diff shows the real file
+
+    - name: Keep the result
+      ansible.builtin.set_fact:
+        lab_users_host: "{{ lab_users_raw.stdout | from_json }}"
+
+- name: Accounts file for the lab users page
+  hosts: live_view_viewer
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Wanted state from users.yml (only the fields the page uses)
+      ansible.builtin.set_fact:
+        lab_users_desired: >-
+          {{ lab_users_desired | default([]) + [dict(
+               name=item.name, role=item.role, uid=item.uid | default(omit),
+               expires_on=item.expires_on | default(omit), state=item.state | default(omit),
+               limits=item.limits | default(omit))
+             | dict2items | rejectattr('value', 'equalto', omit) | items2dict] }}
+      loop: "{{ lab_users }}"
+      loop_control: { label: "{{ item.name }}" }
+
+    - name: /etc/lab-live/accounts.json (root:lab-live 0640)
+      ansible.builtin.copy:
+        dest: /etc/lab-live/accounts.json
+        owner: root
+        group: lab-live
+        mode: "0640"
+        content: "{{ lab_users_file | to_nice_json }}\n"
+      vars:
+        lab_users_file:
+          source: snapshot
+          read_at: "{{ now().strftime('%Y-%m-%dT%H:%M:%S') }}"
+          roles: "{{ dict(lab_roles.keys() | zip(lab_roles.values() | map(attribute='groups'))) }}"
+          desired: "{{ lab_users_desired }}"
+          hosts: "{{ dict(groups['live_view'] | zip(groups['live_view'] | map('extract', hostvars, 'lab_users_host'))) }}"

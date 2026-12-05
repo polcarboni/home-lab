@@ -95,6 +95,13 @@
   hosts: live_view_viewer
   become: true
   tags: viewer
+  vars:
+    # Where the /users/ page's accounts come from (ADR 0019):
+    #   snapshot  /etc/lab-live/accounts.json, written by users-snapshot.yml (run it first)
+    #   demo      the FAKE accounts of services/live-view/dev/mock_users.json
+    #   none      no source: /users/ says so
+    # Real data only behind the role check (phases 1 and 2 applied).
+    lab_live_users_source: snapshot
 
   tasks:
     # Read-only, also in a dry run. Keeps Tailscale addresses out of the repo.
@@ -167,7 +174,42 @@
       loop:
         - { src: index.html, dest: index.html }
         - { src: dist/app.js, dest: app.js }
+        - { src: home.html, dest: home.html }       # / (ADR 0019)
+        - { src: users.html, dest: users.html }     # /users/
+        - { src: dist/users.js, dest: users.js }
       loop_control: { label: "{{ item.dest }}" }
+
+    - name: The users page's source is one of snapshot, demo, none
+      ansible.builtin.assert:
+        that: lab_live_users_source in ['snapshot', 'demo', 'none']
+        quiet: true
+
+    - name: Accounts snapshot is there (users-snapshot.yml)
+      ansible.builtin.stat:
+        path: /etc/lab-live/accounts.json
+      register: lab_live_accounts_file
+      when: lab_live_users_source == 'snapshot'
+
+    - name: Stop if the snapshot is missing
+      ansible.builtin.assert:
+        that: lab_live_accounts_file.stat.exists
+        fail_msg: "No /etc/lab-live/accounts.json yet: run users-snapshot.yml first (or lab_live_users_source: demo)"
+        quiet: true
+      when: lab_live_users_source == 'snapshot'
+
+    # Read by web.py on every request: no restart needed after a change.
+    - name: Users page demo data (fake accounts, ADR 0019)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/live-view/dev/mock_users.json"
+        dest: /etc/lab-live/users-demo.json
+        mode: "0644"
+      when: lab_live_users_source == 'demo'
+
+    - name: No users page demo data
+      ansible.builtin.file:
+        path: /etc/lab-live/users-demo.json
+        state: absent
+      when: lab_live_users_source != 'demo'
 
     - name: List of agents (generated from [live_view], checked as JSON)
       ansible.builtin.template:
