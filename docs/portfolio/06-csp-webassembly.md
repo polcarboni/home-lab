@@ -98,6 +98,22 @@ $ curl -sI https://polcarboni.dev/ | grep -i wasm-unsafe-eval
 $
 ```
 
+✅ In the browser (Firefox, Ctrl+F5) the demo fills the grids, and the sum
+matches the program output in the page's terminal window
+(`2.04 4.46 5.15 / 6.20 7.95 -5.69 / -10.90 6.32 1.64`).
+
+❌ `eval` is still refused on the demo page (Firefox console):
+
+```console
+>> eval('1+1')
+Content-Security-Policy: The page's settings blocked a JavaScript eval (script-src) from being executed because it violates the following directive: "script-src 'self' 'wasm-unsafe-eval'" (Missing 'unsafe-eval')
+Uncaught EvalError: call to eval() blocked by CSP
+```
+
+A first try with `eval(1+1)` (no quotes) printed `2`: the browser adds
+`1+1` first and `eval` returns a number unchanged, running no code. The
+test needs a string.
+
 ## What I learned
 
 - A CSP without `script-src` uses `default-src` for scripts, and
