@@ -9,6 +9,8 @@ lab_users:
   - name: anna                  # friend / family
     role: member
     uid: 5001
+    limits:                     # optional, per machine (inventory name); on top of the role default
+      nvidia-jetson-orin-nx: { cpu_quota: "400%", memory_max: "10G" }   # 400% = 4 cores; RAM + GPU memory
 
   - name: recruiter1
     role: guest
