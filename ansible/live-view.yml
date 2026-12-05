@@ -146,6 +146,7 @@
         - cli.py
         - web.py
         - history.py
+        - actions.py      # ADR 0020; off unless --simulate-actions (preview only)
       notify: Restart web page if running
 
     # The page is TypeScript: built here on the laptop (control node), the Pi

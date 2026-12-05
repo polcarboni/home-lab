@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from aiohttp import web
 
 from agents import from_args, from_config, parse_address
+import actions
 import history
 
 DEFAULT_CONFIG = "/etc/lab-live/agents.json"
@@ -257,6 +258,63 @@ async def accounts(request: web.Request) -> web.Response:
     return web.json_response(for_role(data, request["role"]), headers=NO_CACHE)
 
 
+# ---- Actions on processes and services (ADR 0020), phase 0: simulation ----
+
+async def admin_login(request: web.Request) -> str:
+    """The admin's login, or 403. Checked on every action request, not only by hiding buttons."""
+    who = await visitor(request)
+    if who["role"] != "admin":
+        log(f"action refused for {who['login']}: not an admin ({request.method} {request.path})")
+        raise web.HTTPForbidden(text="403: admins only (ADR 0020)\n")
+    return who["login"]
+
+
+def agent_named(app: web.Application, name: str):
+    agent = next((a for a in app["agents"] if a.name == name), None)
+    if agent is None:
+        raise web.HTTPBadRequest(text="unknown server\n")
+    return agent
+
+
+async def actions_info(request: web.Request) -> web.Response:
+    """What the page may offer: the services on the restart list."""
+    await admin_login(request)
+    return web.json_response({"simulated": True, "restartable": list(actions.RESTARTABLE),
+                              "nice_max": actions.NICE_MAX}, headers=NO_CACHE)
+
+
+async def processes(request: web.Request) -> web.Response:
+    """/processes?server=NAME&user=NAME: one person's processes (simulated in phase 0)."""
+    await admin_login(request)
+    agent = agent_named(request.app, request.query.get("server", ""))
+    user = request.query.get("user", "")
+    if user not in actions.people(agent) or user in actions.PROTECTED_USERS:
+        raise web.HTTPBadRequest(text="not a person active on this server\n")
+    procs = request.app["simulation"].processes(agent.name, user)
+    return web.json_response({"server": agent.name, "user": user, "simulated": True,
+                              "processes": procs}, headers=NO_CACHE)
+
+
+async def action(request: web.Request) -> web.Response:
+    """POST /action: one action, checked and logged (allowed or refused)."""
+    login = await admin_login(request)
+    if not actions.same_origin(request) or request.content_type != "application/json":
+        log(f"action refused for {login}: not from the lab page (Origin / Content-Type)")
+        raise web.HTTPForbidden(text="403: actions only from the lab page\n")
+    try:
+        body = await request.json()
+        agent = agent_named(request.app, str(body.get("server", "")))
+        req = actions.check(body, agent)
+        result = request.app["simulation"].apply(agent.name, req)
+    except (ValueError, AttributeError):
+        raise web.HTTPBadRequest(text="JSON object expected\n")
+    except actions.ActionError as e:
+        log(f"action REFUSED by {login} on {body.get('server')}: {body.get('action')} -> {e}")
+        return web.json_response({"ok": False, "message": str(e)}, status=409, headers=NO_CACHE)
+    log(f"action by {login} on {agent.name}: {req} -> {result}")
+    return web.json_response({"ok": True, "message": result}, headers=NO_CACHE)
+
+
 async def dev_reload(request: web.Request) -> web.StreamResponse:
     """Preview only: one "reload" message as soon as a page or its script changes on disk."""
     app = request.app
@@ -394,6 +452,9 @@ def main() -> None:
                         "(default; no role = 403), 'off' = everyone gets --dev-role (preview only)")
     p.add_argument("--dev-role", choices=("admin", "view"), default="admin",
                    help="with --auth off: the role every visitor gets (default: %(default)s)")
+    p.add_argument("--simulate-actions", action="store_true",
+                   help="preview only: admins can stop, kill, renice processes and restart services "
+                        "on made-up data (ADR 0020, phase 0). Nothing on any machine changes")
     p.add_argument("--dev-kind", choices=("computer", "mobile"), default="computer",
                    help="with --auth off: the device kind /me reports (default: %(default)s)")
     args = p.parse_args()
@@ -437,6 +498,11 @@ def main() -> None:
         app.router.add_get(f"{prefix}/info", info)
         app.router.add_get(f"{prefix}/graphs", graphs)
         app.router.add_get(f"{prefix}/history", history_view)
+    if args.simulate_actions:                            # ADR 0020 phase 0: made-up processes
+        app["simulation"] = actions.Simulation()
+        app.router.add_get("/liveview/actions", actions_info)
+        app.router.add_get("/liveview/processes", processes)
+        app.router.add_post("/liveview/action", action)
     app["prometheus"] = args.prometheus.rstrip("/")
     try:
         app["graphs"] = history.load_graphs(args.graphs)
