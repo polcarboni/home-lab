@@ -9,6 +9,9 @@ Status: terminal viewer installed and checked 2026-11-22 (Pi + Jetson, section 3
 Web page live since 2026-12-02 at `https://lab.polcarboni.dev`, VPN only
 (section 2.5; [lab site runbook](lab-site.md)). Agents v2 (users table) as the
 fixed user `lab-live` ([ADR 0017](../adr/0017-live-view-agent-fixed-user.md)).
+Admin tools on the page since 2026-12-05 (section 8): commands pop-ups and
+admin guides live; process actions only as a simulation in the preview
+([ADR 0020](../adr/0020-live-view-process-actions.md)).
 
 ## 1. How it works
 
@@ -265,3 +268,28 @@ No policy change (`autogroup:tagged`), no code change: it appears in `lab-live`.
 | (i) panel: "No device info yet", or a Jetson without JetPack / L4T / CUDA | The agent on that server is older than the page: `grep -c device_info /opt/lab-live/agent.py` (expected `2` or more), else `--tags agent`. Running agents keep the old code: `sudo systemctl stop 'lab-live-agent@*'` there, the page reconnects within ~5 s and fetches the new info. Jetson extras appear only once jtop is ready (up to 30 s after a boot) |
 | `lab-live: can't read the list of agents` | `/etc/lab-live/agents.json` missing: run the playbook |
 | Playbook stops at "The jtop group exists" | jetson-stats missing on that server, or `lab_live_jtop=true` on the wrong host |
+
+## 8. Admin tools on the page
+
+Only for the `admin` role (from the Tailscale policy, [lab users runbook §7](lab-users.md#7-phase-2-roles-from-tailscale)).
+Members see the same pages without them.
+
+| Tool | Where | What it does | State |
+|---|---|---|---|
+| **Commands** pop-up | Terminal button in the corner of each card (live view and users page) | The shell commands that give the same data as the card, ready to copy. Marks the ones the page's code runs itself | Live |
+| **Admin guide** | One button above the cards (live view: processes and services; users page: accounts) | General commands for working by hand on a machine. CAPITALS (`NAME`, `PID`, …) are placeholders; commands that change the system are marked | Live |
+| **Manage** pop-up | Button on a machine card | A person's processes with Stop / Kill / Lower priority, and Restart for the services on the restart list. Every action asks to confirm; `web.py` checks role, `Origin`, allow-list and that the PID is still the same process, and logs it | **Simulation only** ([ADR 0020](../adr/0020-live-view-process-actions.md) phase 0): `web.py --simulate-actions`, made-up processes, preview only. The Pi runs without the flag, so the button isn't there |
+
+The commands are no secret (they are in this repo, `web/src/commands.ts`
+and `web/src/guides.ts`); admins only keeps the members' pages simple. The
+runbooks stay the full reference.
+
+**Try the simulation** (laptop, nothing touches the Pi):
+
+```bash
+services/live-view/dev/preview.sh          # admin view, with --simulate-actions
+ROLE=view services/live-view/dev/preview.sh   # member view: no admin tools
+```
+
+Open `http://127.0.0.1:8090/liveview/`, then **Manage** on a card. Real
+actions on the machines (ADR 0020 phases 1–2) are not built.
