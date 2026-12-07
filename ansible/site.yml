@@ -6,6 +6,10 @@
   hosts: lab
   become: true
 
+  vars:
+    _present_users: "{{ lab_users | rejectattr('state', 'defined') | list
+                        + lab_users | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}"
+
   pre_tasks:
     - name: Validate the user list
       ansible.builtin.assert:
@@ -25,6 +29,11 @@
     - name: Read existing groups
       ansible.builtin.getent:
         database: group
+
+    # UIDs of accounts without a uid in users.yml (the admin), for their limits.
+    - name: Read existing accounts
+      ansible.builtin.getent:
+        database: passwd
 
   tasks:
     - name: Capability groups
@@ -78,34 +87,78 @@
       loop_control: { label: "{{ item.name }}" }
       ignore_errors: "{{ ansible_check_mode }}"
 
-    - name: Guest resource limits - folder for the drop-in
+    # Resource limits per user (ADR 0019 phase 5): role default (lab_roles.<role>.limits)
+    # with the person's override for THIS machine from users.yml on top:
+    #   limits: { raspberrypi: { cpu_quota: "100%", memory_max: "2048M" } }
+    # One drop-in per UID; none (and an old one removed) when nothing applies.
+    - name: Resource limits are within this machine's bounds
+      ansible.builtin.assert:
+        that:
+          - _lim.cpu_quota is not defined or (_cpu | float >= 50 and _cpu | float <= ansible_facts.processor_vcpus * 100)
+          - _lim.memory_max is not defined or (_mem | int >= 512 * 2**20 and _mem | int <= (ansible_facts.memtotal_mb - 1024) * 2**20)
+        fail_msg: >-
+          Limits of {{ item.name }} on {{ inventory_hostname }}: {{ _lim }}. Allowed: cpu_quota 50% to
+          {{ ansible_facts.processor_vcpus * 100 }}%, memory_max 512M to {{ ansible_facts.memtotal_mb - 1024 }}M
+        quiet: true
+      loop: "{{ _present_users }}"
+      loop_control: { label: "{{ item.name }}" }
+      vars:
+        _lim: "{{ lab_roles[item.role].limits | default({}) | combine((item.limits | default({}))[inventory_hostname] | default({})) }}"
+        _cpu: "{{ (_lim.cpu_quota | default('0%')) | regex_replace('%$', '') | float }}"
+        _mem: "{{ (_lim.memory_max | default('0')) | human_to_bytes }}"
+
+    - name: Resource limits - folder for the drop-in
       ansible.builtin.file:
-        path: "/etc/systemd/system/user-{{ item.uid }}.slice.d"
+        path: "/etc/systemd/system/user-{{ _uid }}.slice.d"
         state: directory
         mode: "0755"
-      loop: "{{ lab_users | selectattr('role', 'equalto', 'guest') | rejectattr('state', 'defined') | list
-                + lab_users | selectattr('role', 'equalto', 'guest') | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}"
+      loop: "{{ _present_users }}"
       loop_control: { label: "{{ item.name }}" }
+      when: _lim | length > 0
+      vars:
+        _uid: "{{ item.uid | default(ansible_facts.getent_passwd[item.name][1]) }}"
+        _lim: "{{ lab_roles[item.role].limits | default({}) | combine((item.limits | default({}))[inventory_hostname] | default({})) }}"
 
-    - name: Guest resource limits (systemd slice per UID)
+    - name: Resource limits (systemd slice per UID)
       ansible.builtin.copy:
-        dest: "/etc/systemd/system/user-{{ item.uid }}.slice.d/50-lab-limits.conf"
+        dest: "/etc/systemd/system/user-{{ _uid }}.slice.d/50-lab-limits.conf"
         content: |
-          # Managed by Ansible (home-lab)
+          # Managed by Ansible (home-lab, ADR 0019): role {{ item.role }}{{ ' + override for ' ~ inventory_hostname if _over else ' default' }}
           [Slice]
-          CPUQuota={{ lab_roles.guest.limits.cpu_quota }}
-          MemoryMax={{ lab_roles.guest.limits.memory_max }}
+          {% if _lim.cpu_quota is defined %}
+          CPUQuota={{ _lim.cpu_quota }}
+          {% endif %}
+          {% if _lim.memory_max is defined %}
+          MemoryMax={{ _lim.memory_max }}
+          MemorySwapMax={{ _lim.memory_swap_max | default('0') }}
+          {% endif %}
         mode: "0644"
-      loop: "{{ lab_users | selectattr('role', 'equalto', 'guest') | rejectattr('state', 'defined') | list
-                + lab_users | selectattr('role', 'equalto', 'guest') | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}"
+      loop: "{{ _present_users }}"
       loop_control: { label: "{{ item.name }}" }
+      when: _lim | length > 0
+      vars:
+        _uid: "{{ item.uid | default(ansible_facts.getent_passwd[item.name][1]) }}"
+        _over: "{{ (item.limits | default({}))[inventory_hostname] | default({}) }}"
+        _lim: "{{ lab_roles[item.role].limits | default({}) | combine(_over) }}"
       notify: Reload systemd
 
-    - name: Remove resource limits of removed guests
+    - name: No resource limits where none apply (override removed)
+      ansible.builtin.file:
+        path: "/etc/systemd/system/user-{{ _uid }}.slice.d/50-lab-limits.conf"
+        state: absent
+      loop: "{{ _present_users }}"
+      loop_control: { label: "{{ item.name }}" }
+      when: _lim | length == 0 and item.name in ansible_facts.getent_passwd
+      vars:
+        _uid: "{{ item.uid | default(ansible_facts.getent_passwd[item.name][1]) }}"
+        _lim: "{{ lab_roles[item.role].limits | default({}) | combine((item.limits | default({}))[inventory_hostname] | default({})) }}"
+      notify: Reload systemd
+
+    - name: Remove resource limits of removed users
       ansible.builtin.file:
         path: "/etc/systemd/system/user-{{ item.uid }}.slice.d"
         state: absent
-      loop: "{{ lab_users | selectattr('role', 'equalto', 'guest') | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"
+      loop: "{{ lab_users | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | selectattr('uid', 'defined') | list }}"
       loop_control: { label: "{{ item.name }}" }
       notify: Reload systemd
 

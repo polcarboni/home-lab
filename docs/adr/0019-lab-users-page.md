@@ -123,7 +123,7 @@ change on the laptop, as today.
 
 | # | Where | Who | What |
 |---|---|---|---|
-| 1 | Page | Admin | Edits rows. The **"Confirm changes"** button (bottom right) is faint and disabled while nothing is edited, solid when there is something to confirm ("Confirm 2 changes"). **"Discard"** next to it drops the edits |
+| 1 | Page | Admin | **"Edit"** on a person's row (or **"+ Add person"**) opens a form: role, end date (guests), limits per machine (and name + SSH key for a new person). **"Send request"** sends **one request per person** with all of its changes, so it is withdrawn as a whole. (Changed 2026-12-05 from the first idea, editable rows + one "Confirm changes" button: too small to use, no way to add people) |
 | 2 | Page → Pi | Admin | `web.py` checks the changes (allowed names, roles, dates, key format, limit bounds, size limit) and stores them as **pending** in `requests.json`. The rows show "⏳ pending" |
 | 3 | Laptop | Owner | A helper command fetches the pending changes, writes them into `users.yml` (and `keys/`), and shows the diff. The owner accepts or refuses each change |
 | 4 | Laptop | Owner | `ansible-playbook site.yml --check --diff -K`, then apply |
@@ -216,7 +216,7 @@ After that, only `users.yml` changes.
 | 1 | The live view listens on `127.0.0.1:8090` only; the direct `:8090` firewall and policy rules are removed (otherwise Caddy can be bypassed) | No | Deployed 2026-12-04 |
 | 2 | Grants in the Tailscale policy + `forward_auth` in Caddy + `/auth` in `web.py` (ADR 0016 phase 2) | No | Deployed 2026-12-04 |
 | 3 | Snapshot play (`users-snapshot.yml`), then real account data on the page (view only) | Yes | Deployed 2026-12-04 |
-| 4 | "Confirm changes", the pending list and the laptop helper | Yes | — |
+| 4 | "Confirm changes", the pending list and the laptop helper | Yes | Page + `web.py` part in the preview (2026-12-05: add a person, role, end date, limits; `web.py --requests`); laptop helper not started |
 | 5 | Limits for all roles in the playbook, then editing limits on the page | Yes | — |
 
 Phase 0 is safe to show to every VPN user because the accounts are fake.

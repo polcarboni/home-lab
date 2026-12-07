@@ -17,6 +17,7 @@ secrets/
 
 # Ansible: real user list and public keys stay private (public repo)
 ansible/group_vars/all/users.yml
+ansible/group_vars/all/users.yml.bak
 ansible/keys/*.pub
 
 # Tailscale policy with real logins (redacted copy: tailscale/policy.hujson)

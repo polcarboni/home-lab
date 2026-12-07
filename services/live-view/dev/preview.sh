@@ -70,4 +70,6 @@ python3 "$LV/app/web.py" \
   --look "$LOOK" \
   --users "$HERE/mock_users.json" \
   --auth off --dev-role "${ROLE:-admin}" --dev-kind "${KIND:-computer}" \
+  --requests "${XDG_RUNTIME_DIR:-/tmp}/lab-live-preview-requests.json" \
+  --simulate-actions \
   --dev-reload
