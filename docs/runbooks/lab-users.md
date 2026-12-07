@@ -1,13 +1,16 @@
-# Runbook: lab users page (demo)
+# Runbook: lab users page
 
 The lab site's users page, `https://lab.polcarboni.dev/users/`
 ([ADR 0019](../adr/0019-lab-users-page.md), Proposed). It shows the Linux
 accounts of each lab machine. The lab site also gets a home page at `/`, and
 the live view moves to `/liveview/`.
 
-**Status:** phases 0–3 applied 2026-12-04 (table below): real accounts, access
-by Tailscale role. Code merged into `main` 2026-12-05 (branch `feat/lab-users`
-deleted; the phase commits below are kept in `main`'s history). Phase 0
+**Status:** phases 0–5 applied (table below): real accounts, access by
+Tailscale role, change requests from the page (applied by the owner with
+`scripts/lab-requests.py`), resource limits per user and machine. Phases 0–3
+merged into `main` 2026-12-05 (branch `feat/lab-users`), phases 4–5 on
+2026-12-07 (branch `feat/card-commands`); the phase commits are kept in
+`main`'s history. Phase 0
 showed **fake** accounts (`services/live-view/dev/mock_users.json`, yellow
 "Simulation" banner), with only the "NOW" column real.
 
@@ -20,6 +23,8 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 | 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
 | 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
 | 3. Real accounts | [8](#8-phase-3-real-accounts) | `90a3b6c` | Applied 2026-12-04 ([result](#84-result-2026-12-04)) |
+| 4. Change requests | [10](#10-phase-4-change-requests) | `5a91e58` | Page 2026-12-05; helper first real use 2026-12-07 ([result](#102-result-2026-12-07)) |
+| 5. Limits per user and machine | [11](#11-phase-5-limits-per-user-and-machine) | `5ac2ac7` (`site.yml`) | Applied 2026-12-05, Pi and Jetson ([result](#111-result-2026-12-05)) |
 
 **Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
 socket and the service file together, so the branch tip would bring every
@@ -843,3 +848,155 @@ takes about 0.5 GB before any model.
 | zram swap (7.6 GiB) | Always set `MemorySwapMax`, or the memory limit is soft |
 | GPU compute can't be split per user | GPU access stays yes/no (`gpu` capability) |
 | The locked account `user` is still in `video` and `render` | Cleanup follow-up |
+
+## 10. Phase 4: change requests
+
+Admins ask for changes on the page; only the owner applies them, on the
+laptop, through `users.yml` and Ansible. The page never changes an account
+(ADR 0019).
+
+| # | Where | Who | What |
+|---|---|---|---|
+| 1 | Page, **People** card | Admin | **Edit** (or **+ Add person**): role, end date, limits per machine (new person: name + SSH key). **Send request**: one request per person |
+| 2 | Pi, `web.py --requests` | — | Checks the request (names, roles, dates, key, limit bounds) and keeps it in `/var/lib/lab-live-web/requests.json` (`0700`). The row shows "⏳ pending" |
+| 3 | Laptop, `scripts/lab-requests.py` | Owner | Checks again, asks y / n / s, writes `users.yml` (+ `keys/NAME.pub`), removes handled requests from the Pi |
+| 4 | Laptop, Ansible | Owner | `site.yml` dry run, apply, then `users-snapshot.yml` |
+
+**Who can send:** admins only (role from the Tailscale policy, phase 2).
+Members and guests don't see the card; `web.py` answers their requests with
+`403` and also checks the `Origin` header, so another site can't send one
+through an admin's browser.
+
+**Role moves:** only member → admin is allowed (admin has no UID range, so
+the UID stays). Every other move is refused on the page and by the helper:
+members and guests have their own UID ranges, and a new UID would change who
+owns the person's files. Guest → admin is refused too, because the playbook
+never removes an end date.
+
+Switch: `lab_live_requests` in `ansible/live-view.yml` (`false` = no People
+card, `web.py` without `--requests`).
+
+### 10.1 Apply a request
+
+```bash
+cd ~/home-lab
+scripts/lab-requests.py --list        # read-only
+scripts/lab-requests.py               # y = apply, n = refuse, s = keep pending
+cd ansible
+ansible-playbook site.yml --check --diff -K
+ansible-playbook site.yml -K
+ansible-playbook users-snapshot.yml -K   # the page shows the new state
+```
+
+The helper asks for the Pi's sudo password (passed to `sudo` only, never
+stored). The old file stays as `users.yml.bak` (gitignored). Nothing on the
+machines changes until `site.yml` runs.
+
+### 10.2 Result (2026-12-07)
+
+A request whose end date has already passed is refused (negative test):
+
+```
+1/1. labtest (guest)   [id 983767c7, asked by owner@example, 2026-12-05 15:22:28]
+     end date: 2026-11-26 → 2026-12-06
+   !! cannot be applied: end date '2026-12-06' is not a date from today on
+   Refuse it (n) or keep it pending (s)? [n/s] n
+
+Removed 1 handled request(s) from the Pi's list.
+
+Applied 0, refused 1, still pending 0.
+```
+
+A new request from the page, applied (positive test). Only one line of
+`users.yml` changes:
+
+```
+1/1. labtest (guest)   [id 89fccc84, asked by owner@example, 2026-12-07 11:37:47]
+     end date: 2026-11-26 → 2026-12-09
+   Apply to users.yml? [y/n/s] y
+
+users.yml changed (old version: users.yml.bak):
+@@ -4,4 +4,4 @@ lab_users:
+     - name: labtest
+       role: guest
+       uid: 5101
+-      expires_on: "2026-11-26"
++      expires_on: "2026-12-09"
+Removed 1 handled request(s) from the Pi's list.
+
+Applied 1, refused 0, still pending 0.
+```
+
+After `site.yml`, on the Pi and the Jetson (`sudo chage -l labtest`), same on both:
+
+```
+Password expires                    : never
+Account expires                        : Dec 09, 2026
+```
+
+After `users-snapshot.yml`, the page shows `labtest` as an active guest
+with end date 2026-12-09; the "1 guest expired" note is gone.
+
+### 10.3 Revert phase 4
+
+1. `lab_live_requests: false` in `ansible/live-view.yml`, then
+   `ansible-playbook live-view.yml --tags viewer --check --diff -K` and apply.
+2. Pending requests: `ssh raspberrypi 'sudo rm -rf /var/lib/private/lab-live-web'`.
+3. A change already applied: `cp users.yml.bak users.yml`, run `site.yml` again.
+
+## 11. Phase 5: limits per user and machine
+
+Each role can have default limits (`lab_roles.<role>.limits` in
+`ansible/group_vars/all/main.yml`; today only guests: `cpu_quota: "50%"`,
+`memory_max: "2G"`). A person can have an override per machine in
+`users.yml`:
+
+```yaml
+- name: anna
+  role: member
+  uid: 5001
+  limits:
+    nvidia-jetson-orin-nx: { cpu_quota: "400%", memory_max: "10G" }   # 400% = 4 cores; RAM + GPU memory
+```
+
+`site.yml` writes one systemd drop-in per user:
+`/etc/systemd/system/user-<UID>.slice.d/50-lab-limits.conf`, with
+`CPUQuota`, `MemoryMax` and `MemorySwapMax=0` (otherwise zram swap makes the
+memory limit soft, see the Jetson checks above). No limits for a person on a
+machine = no file; an old one is removed.
+
+**Bounds check**, before anything is written: `cpu_quota` from 50 % to
+cores × 100 %, `memory_max` from 512 MB to the machine's RAM minus 1 GB.
+Outside them, `site.yml` stops and prints the allowed range. The page uses
+the same bounds when an admin edits limits (phase 4).
+
+### 11.1 Result (2026-12-05)
+
+Applied with `site.yml` on the Pi and the Jetson. The guest `labtest`
+(UID 5101), with the role default, on both machines:
+
+```bash
+systemctl show user-5101.slice -p CPUQuotaPerSecUSec -p MemoryMax -p MemorySwapMax
+```
+
+```
+CPUQuotaPerSecUSec=500ms      # 50 % of one core
+MemoryMax=2147483648          # 2 GiB
+MemorySwapMax=0
+```
+
+First line of the drop-in: `# Managed by Ansible (home-lab, ADR 0019): role guest default`.
+
+### 11.2 Revert phase 5
+
+Not tested. Deploy the `site.yml` from before phase 5:
+
+```bash
+cd ~/home-lab && git switch --detach 5ac2ac7~1 && cd ansible
+ansible-playbook site.yml --check --diff -K     # only the limits drop-ins change
+ansible-playbook site.yml -K
+cd .. && git switch main
+```
+
+Only guests keep a limit (the old behaviour), without `MemorySwapMax`. Check
+with `systemctl show` as above.
