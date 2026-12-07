@@ -70,6 +70,9 @@ server {
     location /projects/tensor-lib/ {
         try_files $uri $uri/ =404;
 {{ security_headers(wasm_csp, "        ") }}    }
+    location /projects/sternensturm/ {
+        try_files $uri $uri/ =404;
+{{ security_headers(wasm_csp, "        ") }}    }
 
     # pol-tube (ADR 0012). Page: /srv/tube/public (copied by Ansible);
     # list: /srv/tube/data/videos.json (written twice a day by tube-build.timer).
