@@ -1,0 +1,6 @@
+# Only app/ and requirements.txt are needed in the image.
+# Keep data (videos!), settings with the key, tests and dev tools out of the build.
+*
+!app/
+!requirements.txt
+**/__pycache__

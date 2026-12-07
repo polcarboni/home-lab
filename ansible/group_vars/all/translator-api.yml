@@ -1,0 +1,17 @@
+# Translator API (ADR 0013). Used by translator-api.yml.
+
+# The shared key, on the laptop (gitignored, no Ansible Vault yet). Make it once:
+#   (umask 077; openssl rand -hex 32 > ansible/secrets/translator-api-key)
+translator_api_key_file: "{{ playbook_dir }}/secrets/translator-api-key"
+
+translator_api_port: 8000
+translator_api_languages: de,it   # each needs a Piper voice already in the translator's models
+translator_api_max_waiting: 15    # jobs waiting, plus the one running; more → 429 busy
+translator_api_timeout: 300       # a job is stopped after 5 min (a 30 s clip takes ~20-40 s)
+translator_api_keep: 3600         # finished jobs nobody collected are deleted after 1 h
+
+# On the GPU node
+translator_api_dir: /opt/translator-api        # compose file, Dockerfile, code
+translator_api_data: /var/lib/translator-api   # videos/ (work), jobs/ (results), logs/
+translator_api_base_image: youtube-translator:stable   # the released translator (its scripts/release.sh)
+translator_api_translator_repo: /home/polcarboni/youtube-translator   # models (read-only) + settings

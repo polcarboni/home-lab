@@ -1,0 +1,181 @@
+# Translator API (ADR 0013):
+#   1. [translator_api] (Jetson): files in /opt/translator-api, data in
+#      /var/lib/translator-api, image built FROM youtube-translator:stable,
+#      container always running, listening on the Tailscale address only.
+#   2. [translator_api_client] (Pi): /etc/translator-api/key (+ url) for the
+#      programs that call the API. Same key as on the Jetson.
+# Settings: group_vars/all/translator-api.yml. Key: ansible/secrets/translator-api-key.
+#   Dry run:  ansible-playbook translator-api.yml --check --diff -K
+#   Apply:    ansible-playbook translator-api.yml --diff -K
+# See services/translator-api/README.md
+
+- name: Translator API on the GPU node
+  hosts: translator_api
+  become: true
+
+  pre_tasks:
+    - name: The key file exists on the laptop
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.file', translator_api_key_file, errors='ignore')
+              | default('', true) | trim is match('^[A-Za-z0-9_-]{32,}$')
+        fail_msg: >-
+          Missing or bad {{ translator_api_key_file }} (at least 32 letters/digits).
+          Make it: (umask 077; openssl rand -hex 32 > ansible/secrets/translator-api-key)
+        quiet: true
+      run_once: true
+
+    # Read-only, also in a dry run.
+    - name: The released translator image is there
+      ansible.builtin.command: docker image inspect --format '{{ "{{" }}.Id{{ "}}" }}' {{ translator_api_base_image }}
+      register: translator_api_base
+      changed_when: false
+      check_mode: false
+      failed_when: translator_api_base.rc != 0
+
+    - name: Tailscale address (the API listens only there)
+      ansible.builtin.command: tailscale ip -4
+      register: translator_api_ts_ip
+      changed_when: false
+      check_mode: false
+
+  tasks:
+    - name: Folders
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ translator_api_dir }}", mode: "0755" }
+        - { path: "{{ translator_api_dir }}/app", mode: "0755" }
+        # Results and the private log: root only (the container runs as root)
+        - { path: "{{ translator_api_data }}", mode: "0700" }
+      loop_control: { label: "{{ item.path }}" }
+
+    # Only what the image needs (no tests, dev tools, __pycache__). A change
+    # here rebuilds the image.
+    - name: Build files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/translator-api/{{ item }}"
+        dest: "{{ translator_api_dir }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [Dockerfile, .dockerignore, compose.yml, requirements.txt]
+      notify: Rebuild and restart
+
+    - name: API code
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ translator_api_dir }}/app/"
+        owner: root
+        group: root
+        mode: "0644"
+      with_fileglob: "{{ playbook_dir }}/../services/translator-api/app/*.py"
+      notify: Rebuild and restart
+
+    # The ID of the released translator image the API image is built on. A new
+    # release (scripts/release.sh moves :stable) changes it → rebuild.
+    - name: Translator release the image is built on
+      ansible.builtin.copy:
+        dest: "{{ translator_api_dir }}/base-image-id"
+        owner: root
+        group: root
+        mode: "0644"
+        content: "{{ translator_api_base_image }} {{ translator_api_base.stdout | trim }}\n"
+      notify: Rebuild and restart
+
+    - name: Paths for docker compose (.env)
+      ansible.builtin.copy:
+        dest: "{{ translator_api_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Managed by Ansible (translator-api.yml)
+          TRANSLATOR_REPO={{ translator_api_translator_repo }}
+          API_DATA={{ translator_api_data }}
+
+    # Holds the key: root only, never shown (no_log, no diff).
+    - name: Settings for the container (api.env)
+      ansible.builtin.copy:
+        dest: "{{ translator_api_dir }}/api.env"
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          # Managed by Ansible (translator-api.yml)
+          TRANSLATOR_API_KEY={{ lookup('ansible.builtin.file', translator_api_key_file) | trim }}
+          TRANSLATOR_LANGUAGES={{ translator_api_languages }}
+          TRANSLATOR_BIND={{ translator_api_ts_ip.stdout | trim }}
+          TRANSLATOR_PORT={{ translator_api_port }}
+          TRANSLATOR_MAX_WAITING={{ translator_api_max_waiting }}
+          TRANSLATOR_TIMEOUT_SECONDS={{ translator_api_timeout }}
+          TRANSLATOR_KEEP_SECONDS={{ translator_api_keep }}
+      no_log: true
+      diff: false
+
+    # Builds the image if it doesn't exist yet; recreates the container when
+    # api.env or compose.yml changed.
+    - name: Container is running
+      community.docker.docker_compose_v2:
+        project_src: "{{ translator_api_dir }}"
+        state: present
+        build: policy
+      ignore_errors: "{{ ansible_check_mode }}"   # nothing copied yet during a first dry run
+
+  handlers:
+    - name: Rebuild and restart
+      community.docker.docker_compose_v2:
+        project_src: "{{ translator_api_dir }}"
+        state: present
+        build: always
+        recreate: always
+      ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Translator API key on its callers
+  hosts: translator_api_client
+  become: true
+
+  tasks:
+    # Read-only, also in a dry run. Keeps the address out of the repo.
+    - name: Tailscale address of the API node
+      ansible.builtin.command: tailscale ip -4 {{ groups['translator_api'][0] }}
+      register: translator_api_node_ip
+      changed_when: false
+      check_mode: false
+
+    # Programs that call the API run as a user in this group (none yet:
+    # the Pi backend joins it later). Admins read the key with sudo.
+    - name: Group that may read the key
+      ansible.builtin.group:
+        name: translator-client
+        system: true
+
+    - name: Folder
+      ansible.builtin.file:
+        path: /etc/translator-api
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Key
+      ansible.builtin.copy:
+        dest: /etc/translator-api/key
+        owner: root
+        group: translator-client
+        mode: "0640"
+        content: "{{ lookup('ansible.builtin.file', translator_api_key_file) | trim }}\n"
+      no_log: true
+      diff: false
+      ignore_errors: "{{ ansible_check_mode }}"   # group doesn't exist yet during a first dry run
+
+    - name: Address of the API
+      ansible.builtin.copy:
+        dest: /etc/translator-api/url
+        owner: root
+        group: root
+        mode: "0644"
+        content: "http://{{ translator_api_node_ip.stdout | trim }}:{{ translator_api_port }}\n"

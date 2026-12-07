@@ -51,6 +51,7 @@ are added over time._
 | Live view agents | Pi, Jetson | `9101` | The Pi's live view only | [Live view runbook](docs/runbooks/live-view.md) |
 | SSH | Pi, Jetson | `ssh raspberrypi`, `ssh nvidia-jetson-orin-nx` | Users with an account (level 3) | [SSH runbook](docs/runbooks/ssh-access.md) |
 | Translate page: dub the first 30 s of a YouTube video (testing) | Pi (page + backend `translate-web` on `127.0.0.1:8095`), Jetson (translator) | **Public:** `https://polcarboni.dev/translate/` (same nginx and tunnel; not in the menu) | Everyone (level 1) | [Translate page runbook](docs/runbooks/translate-page.md), [ADR 0014](docs/adr/0014-public-translate-page.md) |
+| Translator API: dubs a video, one job at a time | Jetson (container) | Tailscale address `:8000`, API key required | The Pi's translate backend; owner's devices with the key | [Translator API runbook](docs/runbooks/translator-api.md), [ADR 0013](docs/adr/0013-translator-api.md) |
 
 Everything above except the **Public** rows is reachable only through
 Tailscale: the host firewalls accept these ports on `tailscale0` only, and the
@@ -132,7 +133,7 @@ read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
 | [0010](docs/adr/0010-automatic-updates.md) | Automatic Debian / Ubuntu updates, other sources by hand |
 | [0011](docs/adr/0011-public-website-cloudflare-tunnel.md) | Public website on the Pi through a Cloudflare Tunnel |
 | [0012](docs/adr/0012-public-tube-page.md) | Public pol-tube page at polcarboni.dev/tube/ |
-| [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson (Proposed) |
+| [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson |
 | [0014](docs/adr/0014-public-translate-page.md) | Public translate page at polcarboni.dev/translate/ (testing) |
 | [0015](docs/adr/0015-website-from-private-repo.md) | Website deployed from its private repository |
 | [0016](docs/adr/0016-vpn-only-lab-site.md) | VPN-only lab site at lab.polcarboni.dev (Proposed) |
