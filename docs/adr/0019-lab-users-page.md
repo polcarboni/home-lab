@@ -1,6 +1,6 @@
 # ADR 0019: Lab users page: Linux accounts, access by Tailscale role
 
-- **Status:** Proposed (phases 0–3 deployed and verified on 2026-12-04; merged into `main` 2026-12-05; phases 4–5 not started)
+- **Status:** Accepted (all phases deployed and verified: 0–3 on 2026-12-04, 4–5 on 2026-12-05; first real change request applied 2026-12-07)
 - **Date:** 2026-12-04
 
 ## Context
@@ -216,14 +216,14 @@ After that, only `users.yml` changes.
 | 1 | The live view listens on `127.0.0.1:8090` only; the direct `:8090` firewall and policy rules are removed (otherwise Caddy can be bypassed) | No | Deployed 2026-12-04 |
 | 2 | Grants in the Tailscale policy + `forward_auth` in Caddy + `/auth` in `web.py` (ADR 0016 phase 2) | No | Deployed 2026-12-04 |
 | 3 | Snapshot play (`users-snapshot.yml`), then real account data on the page (view only) | Yes | Deployed 2026-12-04 |
-| 4 | "Confirm changes", the pending list and the laptop helper | Yes | Page + `web.py` part in the preview (2026-12-05: add a person, role, end date, limits; `web.py --requests`); laptop helper not started |
-| 5 | Limits for all roles in the playbook, then editing limits on the page | Yes | — |
+| 4 | Change requests on the page (People card), the pending list and the laptop helper (`scripts/lab-requests.py`) | Yes | Deployed 2026-12-05; helper first used on real data 2026-12-07 |
+| 5 | Limits for all roles in the playbook, then editing limits on the page | Yes | Deployed 2026-12-05 (Pi and Jetson) |
 
 Phase 0 is safe to show to every VPN user because the accounts are fake.
 Each phase is deployed from its own commit, and reverted by deploying the
 previous one. Deploy, tests and revert: [lab users runbook](../runbooks/lab-users.md).
 
-Implementation notes (phases 1–3):
+Implementation notes (phases 1–5):
 
 - The role check runs `tailscale whois --json <visitor>` (no root needed) and
   caches the answer for 30 s, so a role removed in the policy stops working
@@ -232,8 +232,11 @@ Implementation notes (phases 1–3):
   through `SupplementaryGroups=lab-live`.
 - "Locked" is the lab's way of locking (`usermod -L -e 1`, runbook); a
   password-less account with keys is not "locked".
-- The snapshot shows the limits **in force** (from the user slices). Editing
-  them is phase 5.
+- The snapshot shows the limits **in force** (from the user slices). Admins
+  edit them through a change request (phase 4); `site.yml` checks them against
+  the machine's bounds before writing the drop-in (phase 5).
+- Only member → admin is allowed as a role move: every other move would
+  need a new UID (or removing an end date) and is refused.
 
 ## Alternatives considered
 
