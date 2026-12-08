@@ -22,10 +22,21 @@ Usage (from ~/home-lab, Tailscale on):
     scripts/lab-requests.py --list          # only show them (read-only)
     scripts/lab-requests.py --json          # the raw list, as JSON (read-only)
     scripts/lab-requests.py --host NAME     # another host than raspberrypi
+
+Add a person from the terminal, without the page (no Pi, no password needed):
+    scripts/lab-requests.py --add           # asks name, role, key, days; ? = help
+    scripts/lab-requests.py --add anna      # asks role, key, days (again after a typo)
+    scripts/lab-requests.py --add bob --role guest --key bob.pub --days 30
+--key takes a .pub file or the pasted key line. --role admin asks to type the
+name again. A question stops the script after 3 wrong answers (? = help). The same checks and the same
+edits as for a page request: next free UID for the role, end date = today +
+DAYS (required for guests, at most 366), the diff is shown before anything is
+written.
 """
 import argparse
 import copy
 import datetime
+import difflib
 import getpass
 import json
 import os
@@ -48,6 +59,7 @@ REQUESTS_FILE = "/var/lib/lab-live-web/requests.json"
 SSH_TIMEOUT_S = 20
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+MAX_DAYS = 366                       # guest end date at most this far ahead (as on the page)
 
 
 class Refused(Exception):
@@ -370,15 +382,7 @@ def review(host: str, password: str, pending: list) -> None:
         print()
 
     if text != original:
-        shutil.copy2(USERS_FILE, USERS_FILE + ".bak")
-        with open(USERS_FILE, "w") as f:
-            f.write(text)
-        for name, key in new_keys:
-            path = os.path.join(KEYS_DIR, f"{name}.pub")
-            with open(path, "w") as f:
-                f.write(key.strip() + "\n")
-            os.chmod(path, 0o644)
-            print(f"Wrote keys/{name}.pub")
+        save(text, new_keys)
         print(f"\nusers.yml changed (old version: users.yml.bak):\n")
         subprocess.run(["git", "--no-pager", "diff", "--no-index", "--color=always",
                         USERS_FILE + ".bak", USERS_FILE])
@@ -386,17 +390,228 @@ def review(host: str, password: str, pending: list) -> None:
     print(f"\nApplied {len(applied)}, refused {len(refused)}, "
           f"still pending {len(pending) - len(applied) - len(refused)}.")
     if applied:
-        print("Next, nothing has changed on the machines yet:\n"
+        print(NEXT_STEPS)
+
+
+NEXT_STEPS = ("Next, nothing has changed on the machines yet:\n"
               "  cd ~/home-lab/ansible && ansible-playbook site.yml --check --diff -K\n"
               "  then without --check, and refresh the page: ansible-playbook users-snapshot.yml -K")
 
 
+def save(text: str, new_keys: list) -> None:
+    """Write users.yml (old one kept as users.yml.bak) and keys/NAME.pub for new people."""
+    shutil.copy2(USERS_FILE, USERS_FILE + ".bak")
+    with open(USERS_FILE, "w") as f:
+        f.write(text)
+    for name, key in new_keys:
+        path = os.path.join(KEYS_DIR, f"{name}.pub")
+        with open(path, "w") as f:
+            f.write(key.strip() + "\n")
+        os.chmod(path, 0o644)
+        print(f"Wrote keys/{name}.pub")
+
+
+KEY_PREFIXES = ("ssh-", "sk-", "ecdsa-")
+
+
+def read_key(value: str) -> str:
+    """A pasted key line, or the path of a .pub file. ValueError if it isn't one valid public key."""
+    value = value.strip()
+    if value.startswith(KEY_PREFIXES):
+        key = value
+    else:
+        try:
+            with open(os.path.expanduser(value)) as f:
+                key = f.read().strip()
+        except OSError as e:
+            raise ValueError(f"not a key and not a readable file ({e.strerror})")
+    r = subprocess.run(["ssh-keygen", "-l", "-f", "-"], input=key, capture_output=True, text=True)
+    if r.returncode != 0 or "\n" in key:
+        raise ValueError("not one valid public key (one line starting with ssh-ed25519 …)")
+    return key
+
+
+ADD_ROLES = ("member", "guest", "admin")
+
+
+def parse_role(value: str) -> str:
+    if value.strip() not in ADD_ROLES:
+        raise ValueError("member, guest or admin")
+    return value.strip()
+
+
+def parse_days(value: str, required: bool):
+    value = value.strip()
+    if not value and not required:
+        return None
+    if not value.isdigit() or not 1 <= int(value) <= MAX_DAYS:
+        raise ValueError(f"a number from 1 to {MAX_DAYS}" + ("" if required else ", or empty for no end date"))
+    return int(value)
+
+
+def one_of(options, message: str):
+    """A parse function for ask_until(): the answer must be one of options."""
+    def parse(value: str) -> str:
+        if value.strip() not in options:
+            raise ValueError(message)
+        return value.strip()
+    return parse
+
+
+MAX_TRIES = 3                        # wrong answers to one question before the script stops
+
+
+def ask_until(question: str, parse, help_text: str):
+    """Ask again until parse() accepts the answer; stop after MAX_TRIES wrong answers.
+    '?' or 'help' shows help_text and doesn't count as a wrong answer."""
+    wrong = 0
+    while True:
+        try:
+            answer = input(question)
+        except EOFError:
+            sys.exit("\nno answer: nothing written")
+        if answer.strip().lower() in ("?", "help", "--help", "-h"):
+            print("  " + help_text.replace("\n", "\n  "))
+            continue
+        try:
+            return parse(answer)
+        except ValueError as e:
+            wrong += 1
+            if wrong >= MAX_TRIES:
+                sys.exit(f"  {e}\n{MAX_TRIES} wrong answers: stopped, nothing written")
+            print(f"  {e}   (? = help, {MAX_TRIES - wrong} {'try' if MAX_TRIES - wrong == 1 else 'tries'} left)")
+
+
+HELP_NAME = "The Linux user name: lowercase letters, digits and -, starting with a letter (e.g. anna)."
+HELP_ROLE = ("member: trusted, real work: GPU, shared folder, containers; no sudo.\n"
+             "guest:  short visit: no tunnels, 50% CPU, 2 GB memory, the account ends on a date.\n"
+             "admin:  full control of every machine (sudo, docker): only for someone you trust\n"
+             "        as much as yourself. Asks for an extra confirmation.")
+HELP_KEY = ("The person's PUBLIC key: one line starting with ssh-ed25519, from their\n"
+            "~/.ssh/id_ed25519.pub. Paste the line, or give the path of the .pub file they sent.")
+HELP_DAYS = (f"How many days from today the account works (1–{MAX_DAYS}); then it is disabled.\n"
+             "Required for guests; for members, empty = no end date.")
+
+
+def add_local(name: str, role, key_value, days) -> None:
+    """--add: the owner's own 'add' request, from the terminal. Same checks and edits as review().
+    What is missing from the command line is asked, one question at a time."""
+    with open(MAIN_VARS) as f:
+        main_vars = yaml.safe_load(f)
+    roles, ranges = main_vars["lab_roles"], main_vars["lab_uid_ranges"]
+    with open(USERS_FILE) as f:
+        text = f.read()
+    users = (yaml.safe_load(text) or {}).get("lab_users") or []
+    def parse_name(value: str) -> str:
+        value = value.strip()
+        if not NAME_RE.match(value):
+            raise ValueError("lowercase letters, digits and -, starting with a letter")
+        if any(u.get("name") == value for u in users):
+            raise ValueError(f"{value} is already in users.yml")
+        return value
+
+    asking = not name or role is None or key_value is None
+    if asking:
+        print("Adding a person. Type ? at any question for help.")
+    if not name:
+        name = ask_until("Name: ", parse_name, HELP_NAME)
+    else:
+        try:                                       # before any question: no point answering them
+            parse_name(name)
+        except ValueError as e:
+            sys.exit(f"cannot add {name}: {e}")
+    if role is None:
+        role = ask_until("Role [member/guest/admin]: ", parse_role, HELP_ROLE)
+    if key_value is None:
+        key = ask_until("Public key (paste the line, or a .pub file): ", read_key, HELP_KEY)
+    else:
+        try:
+            key = read_key(key_value)
+        except ValueError as e:
+            sys.exit(f"--key: {e}")
+    if days is None and (role == "guest" or asking):
+        days = ask_until(f"Days until the account ends (1–{MAX_DAYS}"
+                         + ("): " if role == "guest" else ", empty = no end date): "),
+                         lambda v: parse_days(v, required=role == "guest"), HELP_DAYS)
+
+    p = {"kind": "add", "name": name, "role": role, "key": key,
+         "changes": [{"field": "role", "old": None, "new": role}]}
+    end = None
+    if days is not None:
+        if not 1 <= days <= MAX_DAYS:
+            sys.exit(f"--days must be 1–{MAX_DAYS}")
+        end = (datetime.date.today() + datetime.timedelta(days=days)).isoformat()
+        p["changes"].append({"field": "expires_on", "old": None, "new": end})
+    try:
+        check_again(p, users, roles)
+        # admin has no UID range of its own: a new admin takes the member range, as a
+        # member promoted to admin on the page keeps its member UID.
+        uid = next_uid(users, "member" if role == "admin" else role, ranges)
+        after = apply_data(users, p, uid)
+        new_text = apply_text(text, users, after, p)
+        if (yaml.safe_load(new_text) or {}).get("lab_users") != after:
+            raise Refused("the text edit does not give the expected result (users.yml layout?)")
+    except Refused as e:
+        sys.exit(f"cannot add {name}: {e}")
+
+    fp = subprocess.run(["ssh-keygen", "-l", "-f", "-"], input=key, capture_output=True, text=True).stdout.strip()
+    print(f"New person: {name}, {role}, UID {uid} (next free)"
+          + (f", ends {end} (in {days} days)" if end else ", no end date"))
+    print(f"Key: {fp}")
+    print("     compare this fingerprint with the one the person sees (ssh-keygen -lf their .pub)\n")
+    added = [x for x in difflib.unified_diff(text.splitlines(), new_text.splitlines(), lineterm="", n=0)
+             if x.startswith("+") and not x.startswith("+++")]
+    print("users.yml would get:\n" + "\n".join(added) + "\n")
+    if role == "admin":
+        print("!! ADMIN: sudo and docker on every machine, the same power as you.\n"
+              "   sudo will ask for their own password, which a new account doesn't have:\n"
+              "   set it on each machine (sudo passwd NAME). docker works without it.\n"
+              "   The lab pages' admin role is separate: group:admins in the Tailscale policy.\n")
+        a = ask_until(f"Type the name again to confirm ({name}), or n to cancel: ",
+                      one_of((name, "n"), f"type {name} or n"),
+                      "Typing the name makes an admin harder to add by mistake.")
+        a = "y" if a == name else "n"
+    else:
+        a = ask_until(f"Write users.yml and keys/{name}.pub? [y/n] ",
+                      one_of(("y", "n"), "y or n"),
+                      "y = write the two files (nothing changes on the machines yet), n = cancel.")
+    if a == "n":
+        print("Nothing written.")
+        return
+    save(new_text, [(name, key)])
+    print("Wrote users.yml (old version: users.yml.bak)\n")
+    print(NEXT_STEPS)
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Lab people in users.yml, two ways (nothing changes on the machines until\n"
+                    "you run the Ansible playbook):\n"
+                    "  - no arguments: review the change requests sent from the lab users page\n"
+                    "    (asks for the Pi's sudo password);\n"
+                    "  - --add NAME: add a person from the terminal (no Pi, no password).",
+        epilog="examples:\n"
+               "  scripts/lab-requests.py                      review the page's requests\n"
+               "  scripts/lab-requests.py --list               only show them\n"
+               "  scripts/lab-requests.py --add                asks name, role, key and days (? = help)\n"
+               "  scripts/lab-requests.py --add anna           asks role, key and days\n"
+               "  scripts/lab-requests.py --add bob --role guest --days 30 \\\n"
+               "      --key 'ssh-ed25519 AAAA… bob@laptop'     all in one line (or --key bob.pub)")
     ap.add_argument("--host", default="raspberrypi", help="where web.py runs (default: %(default)s)")
-    ap.add_argument("--list", action="store_true", help="only show the requests (read-only)")
-    ap.add_argument("--json", action="store_true", help="print the raw list as JSON (read-only)")
+    ap.add_argument("--list", action="store_true", help="only show the page's requests (read-only)")
+    ap.add_argument("--json", action="store_true", help="print the page's requests as JSON (read-only)")
+    ap.add_argument("--add", metavar="NAME", nargs="?", const="",
+                    help="add a person from the terminal; what is missing is asked (also the name)")
+    ap.add_argument("--role", choices=ADD_ROLES, help="with --add (admin: asks for an extra confirmation)")
+    ap.add_argument("--key", metavar="KEY", help="with --add: the pasted public key line, or a .pub file")
+    ap.add_argument("--days", type=int, help=f"with --add: account ends in DAYS (1–{MAX_DAYS}); required for guests")
     args = ap.parse_args()
+    if args.add is not None:
+        add_local(args.add, args.role, args.key, args.days)
+        return
+    if args.role or args.key or args.days is not None:
+        ap.error("--role, --key and --days go with --add")
     password = getpass.getpass(f"sudo password on {args.host}: ")
     pending = fetch(args.host, password)
     if args.json:
