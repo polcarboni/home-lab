@@ -109,6 +109,14 @@ class Jetson:
 
     # --- talking to the Jetson ---
 
+    def online(self, timeout: float = 2.0) -> bool:
+        """Does the Jetson API answer its health check within `timeout` seconds?"""
+        try:
+            r = self._client.get(f"{self.url}/v1/health", headers=self._auth, timeout=timeout)
+        except httpx.HTTPError:
+            return False
+        return r.status_code == 200
+
     def _submit(self, job: Job, stop: threading.Event) -> str | None:
         """→ the Jetson's job id; None if cancelled meanwhile. Busy there → wait, retry."""
         body = {"video_id": job.video_id, "target": job.target, "client": CLIENT_TAG}

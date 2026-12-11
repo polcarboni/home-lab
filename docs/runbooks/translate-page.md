@@ -58,6 +58,10 @@ Quick, by hand on the Pi: `sudo systemctl disable --now translate-web` (off),
 
 Turning off the Jetson alone stops the translations, but the backend still
 answers (title lookups, jobs that fail after ~60 s).
+`GET /translate/api/status` tells whether the Jetson is up: the backend asks
+the Jetson's `/v1/health` (gives up after 2 s) and answers `{"online": true}`
+or `{"online": false}`. The answer is reused for 10 s, so many visitors cause
+one check, not one each.
 
 ## 4. Checks
 
@@ -65,6 +69,8 @@ answers (title lookups, jobs that fail after ~60 s).
 |---|---|---|---|
 | Service | Pi | `systemctl status translate-web --no-pager \| head -3` | `active (running)` (or `inactive` when off) |
 | Backend | Pi | `curl -s http://127.0.0.1:8095/translate/api/languages` | `{"languages":["de","it"]}` |
+| Jetson on | Pi | `curl -s http://127.0.0.1:8095/translate/api/status` | `{"online":true}` |
+| Jetson off | Pi | same, 10 s or more after the last check | `{"online":false}` (after ~2 s) |
 | Not reachable from outside directly | Pi | `ss -ltn 'sport = :8095'` | only `127.0.0.1:8095` |
 | Page | phone, mobile data | `https://polcarboni.dev/translate/` | thumbnail + title after pasting a link |
 | Job limit | laptop | 8 quick `curl -s -X POST -H 'Content-Type: application/json' -d '{"url":"jNQXAC9IVRw","target":"de"}' https://polcarboni.dev/translate/api/jobs` | after a few: `{"detail":"busy"}` (or `already_running`) |

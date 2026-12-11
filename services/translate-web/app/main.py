@@ -9,6 +9,7 @@ The page talks ONLY to this service; it never knows the Jetson.
                                                &subtitles=1 → the video with subtitles inside
   GET    /translate/api/video?url=<link>       title and channel (for the preview card)
   GET    /translate/api/languages              the target languages offered now
+  GET    /translate/api/status                 {"online": true/false}: does the Jetson answer?
 Each browser gets a random visitor cookie; a visitor only ever sees their own jobs.
 Errors are short codes; the page turns them into text.
 
@@ -18,6 +19,7 @@ Start: uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8095
 import os
 import secrets
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -34,6 +36,7 @@ from app.results import PackagingFailed, Results, with_subtitles
 COOKIE = "translate_visitor"
 COOKIE_DAYS = 1
 API = "/translate/api"
+STATUS_KEEP = 10.0  # seconds one Jetson check is reused for all visitors
 
 
 class NewJob(BaseModel):
@@ -123,6 +126,20 @@ def create_app(
     @app.get(f"{API}/languages")
     def offered_languages() -> dict:
         return {"languages": sorted(allowed)}
+
+    checked = {"at": None, "online": False}
+    check_lock = threading.Lock()
+
+    @app.get(f"{API}/status")
+    def jetson_status() -> dict:
+        # One check at a time: visitors arriving meanwhile wait (at most ~2 s)
+        # and then get the same answer, without asking the Jetson again.
+        with check_lock:
+            now = time.monotonic()
+            if checked["at"] is None or now - checked["at"] > STATUS_KEEP:
+                checked["online"] = jetson.online(timeout=2.0)
+                checked["at"] = time.monotonic()
+            return {"online": checked["online"]}
 
     @app.get(f"{API}/video")
     def video(url: str = Query(max_length=300)) -> dict:
