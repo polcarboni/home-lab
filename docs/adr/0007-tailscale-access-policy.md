@@ -79,9 +79,10 @@ Anything not listed is blocked.
   rule allows it. No rule has `tag:gateway` or `tag:gpu` as source, so the Pi
   can't reach the Jetson (or the laptop) over Tailscale. Replies to connections
   that others started still work. Add a rule when the Pi needs the Jetson.
-- Tagging didn't turn off login key expiry (keys expire in May 2027).
-  Check in **Machines**; turn it off there (**Disable key expiry**) before then,
-  or re-authenticate the machine.
+- Tagging didn't turn off login key expiry (keys were due to expire in May 2027).
+  **Turned off for the Pi and the Jetson on 2026-12-12** (section at the end). Personal
+  devices (laptop, phone) keep expiry on: a lost device drops off by itself, and
+  logging in again there is one click.
 
 **Negative / accepted for ease of use**
 
@@ -151,3 +152,14 @@ This ADR replaces the "default policy stays" part of ADR 0004.
 - **Lesson:** in Tailscale, *visibility follows access in both directions*.
   To hide devices from someone, they must not be reachable **from** your
   devices either, not just block them from reaching yours.
+
+## Key expiry off for the lab machines (2026-12-12)
+
+- Admin console → **Machines** → `...` → **Disable key expiry**, for
+  `raspberrypi` and `nvidia-jetson-orin-nx`. Both rows now show
+  **Expiry disabled**.
+- Why: both are headless. An expired key drops them off the tailnet (no SSH,
+  the Pi's pages can't reach the Jetson), and logging in again needs a local
+  session (`sudo tailscale up` over the Jetson's USB cable) plus a browser.
+  This matters most when the Jetson travels.
+- Rollback: same menu → **Enable key expiry**.
