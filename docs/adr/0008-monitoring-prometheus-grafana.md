@@ -1,6 +1,7 @@
 # ADR 0008: Monitoring with Prometheus and Grafana on the Pi
 
-- **Status:** Accepted (phases 1 and 2 applied 2026-11-21)
+- **Status:** Accepted. Phases 1 and 2 applied 2026-11-21; phase 3 replaced by the
+  lab site; phases 4 and 5 📝 planned (see Phases).
 - **Date:** 2026-11-21
 
 ## Context
@@ -50,9 +51,9 @@ infrastructure node), installed from **apt with Ansible** (`ansible/monitoring.y
 |---|---|
 | 1 | node_exporter on Pi + Jetson, Prometheus on the Pi |
 | 2 | Grafana: owner dashboards + the "Lab status" dashboard |
-| 3 | Status page for VPN users on `https://` `443` (needs HTTPS: domain + Let's Encrypt DNS-01) |
-| 4 | blackbox checks, Alertmanager, alert channel (decided then), "Pi is alive" signal |
-| 5 | Jetson GPU stats (from `jtop`) |
+| 3 | Status page for VPN users on `https://` `443` (needs HTTPS: domain + Let's Encrypt DNS-01). *Replaced by the lab site: live view and graphs from Prometheus ([ADR 0016](0016-vpn-only-lab-site.md), [ADR 0018](0018-live-view-graphs.md)). Grafana stays, owner only.* 📝 *Idea: start Grafana only when someone opens it (systemd socket in front of it; first load ~5–10 s). Prometheus keeps running, so no data is lost* |
+| 4 | 📝 blackbox checks, Alertmanager, alert channel (decided then), "Pi is alive" signal. Also alerts for critical situations, for example: the Jetson unreachable for 5 minutes, or the Pi's SD card over 90 % full |
+| 5 | 📝 Jetson GPU stats (from `jtop`). *The live view shows them live, not in Prometheus* |
 
 **Details**
 

@@ -62,12 +62,16 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
   ```
 
   A viewer without the capability sees nothing.
+  *Since ADR 0019: one capability `polcarboni.dev/cap/lab` with the roles
+  `admin` and `view`; no role = 403.*
 - **Ports:** web app on the Pi `8090`, `tailscale0` only. Since 2026-11-23
   **every VPN user** may reach it (policy grant `autogroup:member` →
   `tag:gateway:8090`; was admin only). Traffic inside the tailnet is already
   encrypted (WireGuard), so HTTPS isn't needed for privacy; later the page
   moves behind HTTPS on `443` with the other web services, and `8090` is
-  removed from the grant. Agent `9101`: on the Pi localhost only; on the other servers
+  removed from the grant. *Done 2026-12-02: the page is behind HTTPS on `443`
+  (lab site, [ADR 0016](0016-vpn-only-lab-site.md)); `8090` listens on
+  `127.0.0.1` only and is no longer in the policy.* Agent `9101`: on the Pi localhost only; on the other servers
   (the Jetson, later more) `tailscale0` only, and the policy lets only the
   Pi (and the admin, who reaches every port on tagged servers) reach it
   (`tag:gateway` → `autogroup:tagged`, so new tagged servers need no policy
@@ -75,7 +79,8 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
 - **Code** in `services/live-view/` (`agent/`, `app/`, `web/` for the
   TypeScript page), installed with Ansible
   (`ansible/live-view.yml`); agent addresses looked up at deploy time
-  (`tailscale ip -4`), like Prometheus.
+  (`tailscale ip -4`), like Prometheus. 📝 *The page code moves to the website's
+  private repository; the agent and web app stay here.*
 
 ## Alternatives considered
 
@@ -105,6 +110,7 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
 - New code to maintain (agent + web app + page), and a build step for the
   TypeScript page (Node.js on the laptop only).
 - One more port (`9101`) in the policy and on the Jetson's firewall.
-- Until e5 (access from the policy) is done, every viewer sees every card
+- ✅ *Done (e5):* access comes from the policy.
+  Until e5 (access from the policy) is done, every viewer sees every card
   (today the Pi and the Jetson, which VPN users may see anyway). A machine
   only the owner should see must wait for e5.

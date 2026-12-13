@@ -79,6 +79,8 @@ Anything not listed is blocked.
   rule allows it. No rule has `tag:gateway` or `tag:gpu` as source, so the Pi
   can't reach the Jetson (or the laptop) over Tailscale. Replies to connections
   that others started still work. Add a rule when the Pi needs the Jetson.
+  *Added the same day: Pi → Jetson `:8000` / `:9100` (see Applied), later `:9101`
+  for the live view.*
 - Tagging didn't turn off login key expiry (keys were due to expire in May 2027).
   **Turned off for the Pi and the Jetson on 2026-12-12** (section at the end). Personal
   devices (laptop, phone) keep expiry on: a lost device drops off by itself, and
@@ -96,17 +98,19 @@ Anything not listed is blocked.
 
 **Follow-ups**
 
-- **Possible improvement:** add `group:ssh-users` to the policy and limit
-  `:22` to it. One group and one line; then giving SSH needs both Tailscale and
+- **Considered, not planned (2026-12-13):** add `group:ssh-users` to the policy
+  and limit `:22` to it. One group and one line; then giving SSH needs both Tailscale and
   Linux. Do it **before inviting anyone who isn't fully trusted, or who stays
   long-term without needing a shell.**
-- Pi → Jetson `:8000` / `:9100` is open **before** the services exist, so they
+- ✅ Pi → Jetson `:8000` / `:9100` is open **before** the services exist, so they
   work when deployed. Same ports opened on the Jetson's host firewall
   (`tailscale0` only). If a service ends up on another port, change both.
-- **Docker on the Jetson:** a port published by Docker (`-p 8000:8000`) skips
+  *Both in use: monitoring (`9100`) and the translator API (`8000`).*
+- ✅ **Docker on the Jetson:** a port published by Docker (`-p 8000:8000`) skips
   the host firewall's INPUT chain and listens on every interface (also the home
   Wi-Fi). Publish it on the Tailscale address only, or use host networking, so
-  the rules above still apply.
+  the rules above still apply. *The translator API uses host networking
+  ([ADR 0013](0013-translator-api.md)).*
 
 This ADR replaces the "default policy stays" part of ADR 0004.
 

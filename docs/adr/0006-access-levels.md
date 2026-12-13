@@ -34,6 +34,13 @@ before it, and each has its own gate:
 | **2. VPN** | People invited to the tailnet | The lab's web services through the Pi (HTTPS `:443`): status page, translation previews; full videos after logging in to the web app | Tailscale invite ([ADR 0004](0004-access-for-others-via-tailnet-invite.md)) |
 | **3. SSH** | VPN users who also get a Linux account | A shell on the Pi and the Jetson, with the rights of their role | Linux account + SSH key, managed with Ansible ([ADR 0002](0002-ssh-key-only-authentication.md), [ADR 0003](0003-central-user-management-ansible.md)) |
 
+*Today (2026-12-13):* level 1 is the website `polcarboni.dev` through a Cloudflare
+Tunnel ([ADR 0011](0011-public-website-cloudflare-tunnel.md)); level 2 is the lab
+site `lab.polcarboni.dev` with the live view, graphs and users page
+([ADR 0016](0016-vpn-only-lab-site.md)). 📝 *Proposed:* a login on the lab's web
+app that unlocks more of the lab's APIs for a person, for example full videos
+from the translator or more personal requests.
+
 Inside level 3, the role decides what a person may do:
 
 | Role | Who | Can do |
@@ -64,7 +71,8 @@ Rules that hold for every level:
 | 3. SSH | Port 22 on `tailscale0` only, **for every tailnet user** | Only users in `ssh-users` with a known key (`AllowGroups ssh-users`, key-only) |
 
 So today a VPN-only user **can reach** port 22, but has no account and is
-refused (`Permission denied (publickey)`).
+refused (`Permission denied (publickey)`). *Since 2026-12-02 the Pi also accepts
+`443` on `tailscale0` (lab site).*
 
 ## Alternatives considered
 
@@ -94,16 +102,20 @@ refused (`Permission denied (publickey)`).
 - **Level 2 has nothing to offer yet.** The web services on the Pi (DNS, reverse
   proxy, HTTPS) are the next steps of the
   [gateway plan](../plans/pi-gateway-and-translation-service.md).
+  *Solved on 2026-12-02: the lab site (ADR 0016).*
 
 **Follow-ups**
 
-- **Domain:** once bought, use it for the internal service names too (for example
+- ✅ **Domain:** once bought, use it for the internal service names too (for example
   `status.lab.<domain>`, resolved only inside the VPN). Then Let's Encrypt
   (DNS-01) can issue certificates that every browser trusts, with no port opened
   and nothing to install on users' Windows or Linux computers. So decide the
   DNS names (gateway plan Step 3) **after** the domain is bought.
-- Tailscale access policy (ACL): see [ADR 0007](0007-tailscale-access-policy.md).
+  *Done: `polcarboni.dev` (2026-11-23); `lab.polcarboni.dev` resolves only
+  inside the VPN, with a Let's Encrypt DNS-01 certificate (ADR 0016).*
+- ✅ Tailscale access policy (ACL): see [ADR 0007](0007-tailscale-access-policy.md).
   Changed from the first idea (VPN users → `:443` only): for ease of use, **every
   tailnet user reaches `:22`** and Linux alone decides who gets a shell. Limiting
-  `:22` to SSH users is left as a possible improvement.
-- Separate ADR for the public level (where it's hosted, what it shows).
+  `:22` to SSH users is left as a possible improvement (considered, not planned:
+  see ADR 0007).
+- ✅ Separate ADR for the public level: [ADR 0011](0011-public-website-cloudflare-tunnel.md).
