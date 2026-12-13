@@ -1,17 +1,36 @@
 # homelab
 
-Personal home lab for self-hosting and a portfolio of sysadmin and data/AI/ML work.
+Personal home lab for remote working, self-hosted services and a portfolio of
+sysadmin and data/AI/ML work. A place to learn, hands-on, how access and user
+control, VPNs and web hosting work, and to show my interests and software
+projects.
 
-## How it works
+More about the project, and about me: [polcarboni.dev/projects/home-lab](https://polcarboni.dev/projects/home-lab/).
 
-Three small computers at home work together as a private system, like the
-internal network of a small company. Access comes in three levels; each level
-needs the one before it:
+
+## Overview
+
+### Architecture
+
+Three small computers at home work together as one private network, run with
+the same practices as production systems: access levels, configuration as
+code, decision records and runbooks.
+
+| Node | Role |
+|---|---|
+| HP ProBook 450 G7 | Control node: Ansible, builds and deploys |
+| Jetson Orin NX 16 GB | AI/ML: GPU containers, AI-based translation service |
+| Raspberry Pi 5 | Always-on gateway: reverse proxy (nginx, Caddy), website + Cloudflare Tunnel, lab site, monitoring |
+
+### Access
+
+Access to the services and the machines comes in three levels; each level
+needs the one before it.
 
 | Level | Who | What they can reach | How they get in |
 |---|---|---|---|
-| **1. Public** | anyone on the internet | the website `polcarboni.dev` and its public pages | a browser |
-| **2. VPN** | invited people | the lab's web pages: status, video translation | invitation to the lab's private network (Tailscale) |
+| **1. Public** | anyone on the internet | the website `polcarboni.dev` and its public pages (videos, translate demo) | a browser |
+| **2. VPN** | invited people | the lab site `lab.polcarboni.dev`: live usage, graphs, users page | invitation to the lab's private network (Tailscale) |
 | **3. SSH** | invited people with an account | a terminal on the lab computers, with the rights of their role | Linux account + SSH key, managed with Ansible |
 
 The Raspberry Pi is the only front door for web pages: every request goes to
@@ -27,18 +46,8 @@ applied with Ansible
   (Windows and Linux) or [from a phone](docs/runbooks/joining-the-lab-phone.md).
 - **Owner:** [give, check and remove access](docs/runbooks/access-levels.md).
 
-_Status: being built. All three levels work today; more pages and services
-are added over time._
-
-## Nodes
-| Node | Role |
-|---|---|
-| HP ProBook 450 G7 | Compute: VMs, containers, databases |
-| Jetson Orin NX 16 GB | AI/ML: LLM inference, GPU containers |
-| Raspberry Pi 5 | Always-on infra: DNS, reverse proxy, monitoring |
-
 ## Services
-| Service | Runs on | Address (VPN) | Who can reach it | Docs |
+| Service | Runs on | Address | Who can reach it | Docs |
 |---|---|---|---|---|
 | Grafana: dashboards | Pi | `http://raspberrypi:3000` | Owner (login required) | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Prometheus: stats, 30 days | Pi | `http://raspberrypi:9090` | Owner | [Monitoring runbook](docs/runbooks/monitoring.md) |
