@@ -55,12 +55,12 @@ applied with Ansible
 | Lab users page: the Linux accounts of each machine | Pi (same `web.py` as the live view; accounts from `users-snapshot.yml`) | `https://lab.polcarboni.dev/users/` | Role from the Tailscale policy: admins see everything and send change requests (applied by the owner with Ansible), members a reduced view, no role = 403 | [Lab users runbook](docs/runbooks/lab-users.md), [ADR 0019](docs/adr/0019-lab-users-page.md) |
 | Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; split DNS in the Tailscale console for members) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
 | Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md) |
-| pol-tube: channel video page | Pi | **Public:** `https://polcarboni.dev/tube/` (same nginx and tunnel; list rebuilt 07:00 / 18:00 by `tube-build.timer`) | Everyone (level 1) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md) |
+| pol-tube list builder: newest videos of chosen channels | Pi (`tube-build.timer`, 07:00 / 18:00, system user `tube`) | Writes `videos.json`; **Public:** served at `https://polcarboni.dev/projects/youtube-tools/tube/videos.json` | Everyone (level 1, read only) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md), [ADR 0012](docs/adr/0012-public-tube-page.md) |
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Live view agents | Pi, Jetson | `9101` | The Pi's live view only | [Live view runbook](docs/runbooks/live-view.md) |
 | SSH | Pi, Jetson | `ssh raspberrypi`, `ssh nvidia-jetson-orin-nx` | Users with an account (level 3) | [SSH runbook](docs/runbooks/ssh-access.md) |
-| Translate page: dub the first 30 s of a YouTube video (testing) | Pi (page + backend `translate-web` on `127.0.0.1:8095`), Jetson (translator) | **Public:** `https://polcarboni.dev/translate/` (same nginx and tunnel; not in the menu) | Everyone (level 1) | [Translate page runbook](docs/runbooks/translate-page.md), [ADR 0014](docs/adr/0014-public-translate-page.md) |
-| Translator API: dubs a video, one job at a time | Jetson (container) | Tailscale address `:8000`, API key required | The Pi's translate backend; owner's devices with the key | [Translator API runbook](docs/runbooks/translator-api.md), [ADR 0013](docs/adr/0013-translator-api.md) |
+| Translate backend (`translate-web`): dubs the first 30 s of a YouTube video; the only caller of the translator API | Pi (`127.0.0.1:8095`) | **Public:** `https://polcarboni.dev/translate/api/` (same nginx and tunnel) | Everyone (level 1) | [Translate page runbook](docs/runbooks/translate-page.md), [ADR 0014](docs/adr/0014-public-translate-page.md) |
+| Translator API: dubs a video, one job at a time; wraps [youtube-translator](https://github.com/polcarboni/youtube-translator) (📝 to do: build from its latest GitHub release; today from a local release image) | Jetson (container) | Tailscale address `:8000`, API key required | The Pi's translate backend; owner's devices with the key | [Translator API runbook](docs/runbooks/translator-api.md), [ADR 0013](docs/adr/0013-translator-api.md) |
 
 Everything above except the **Public** rows is reachable only through
 Tailscale: the host firewalls accept these ports on `tailscale0` only, and the
@@ -68,6 +68,9 @@ Tailscale policy decides who may connect. None of them can be reached from the
 home LAN or the internet (checked for Grafana over IPv4 and IPv6). The Public
 rows come in only through the Cloudflare Tunnel; nginx listens on `127.0.0.1`,
 no port is open. A new or removed service updates this table.
+
+The pages that use the pol-tube and translate backends belong to the website
+project: [polcarboni.dev/projects/youtube-tools](https://polcarboni.dev/projects/youtube-tools/).
 
 ## Access & security
 - **Network:** all nodes are connected over Tailscale; no ports are exposed to the
