@@ -301,13 +301,18 @@ sudo -u tube /srv/tube/venv/bin/python /srv/tube/build_feed.py /srv/tube/channel
 
 | Test | Command | Expected |
 |---|---|---|
-| ✅ Every video dated | `curl -s https://polcarboni.dev/tube/videos.json \| grep -c '"published": ""'` | `0` |
-| ✅ Approximate dates marked | `curl -s https://polcarboni.dev/tube/videos.json \| grep -c '"approx": true'` | Thousands |
+| ✅ Every video dated | `curl -sL https://polcarboni.dev/tube/videos.json \| grep -c '"published": ""'` | `0` |
+| ✅ Approximate dates marked | `curl -sL https://polcarboni.dev/tube/videos.json \| grep -c '"approx": true'` | Thousands |
 | ✅ Titles unchanged | Open a channel with `lang:` (e.g. tagesschau) | Titles still in German |
 
 Laptop test (2026-12-13, `--full`, 19 channels, about 1 min): 12,795 videos, all with a date
 (218 exact from RSS, 12,577 approximate); before, only the RSS ones had one. A first try without
 the English listing left 8,558 videos of the 13 `lang:` channels undated.
+
+✅ Pi, 2026-12-13 (list `generated` 21:29:38 UTC): 12,795 videos, `0` without a date, 12,574
+approximate; tagesschau titles still German. Note: `curl` needs `-L`, because `/tube/` now
+redirects (`301`) to the page's new address; without it, both counts are `0` (it counts the
+redirect page, not the list).
 
 **Rollback:** `git revert` the commit, deploy with `--tags tube`, then on the Pi
 `sudo cp /srv/tube/data/videos.json.bak /srv/tube/data/videos.json`.
