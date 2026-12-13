@@ -14,6 +14,11 @@ repo (tools/tube/) and reads that file.
 - No API key: yt-dlp lists each channel's uploads playlist (flat mode, nothing
   is downloaded); the RSS feed adds the publish dates and the original titles
   of the newest videos.
+- Dates: exact from the RSS feed (15 newest), else the date saved in the last
+  run, else yt-dlp's approximate date (from YouTube's "3 weeks ago" text, so
+  the older the video, the rougher). Approximate dates get "approx": true.
+  yt-dlp reads that text only in English, so a channel with `lang:` is listed
+  a second time in English for the dates.
 - Titles: yt-dlp asks YouTube in English by default, so a channel that also
   gives its videos English titles shows those. An optional `lang:` per channel
   in channels.yml (e.g. `it`, `de`) asks in that language instead.
@@ -80,9 +85,11 @@ def fetch_uploads(channel: dict, scan: int | None) -> list[dict]:
         "playlistend": scan,
         "quiet": True,
         "no_warnings": True,
+        # A date for every entry, worked out from "3 weeks ago" (see top)
+        "extractor_args": {"youtubetab": {"approximate_date": [""]}},
     }
     if channel.get("lang"):
-        opts["extractor_args"] = {"youtube": {"lang": [channel["lang"]]}}
+        opts["extractor_args"]["youtube"] = {"lang": [channel["lang"]]}
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -99,6 +106,7 @@ def fetch_uploads(channel: dict, scan: int | None) -> list[dict]:
             "id": e["id"],
             "title": e.get("title") or "",
             "duration": int(e["duration"]) if e.get("duration") else None,
+            "timestamp": e.get("timestamp"),     # approximate, may be None
         })
     return videos
 
@@ -124,6 +132,26 @@ def fetch_feed(channel: dict) -> dict[str, dict]:
     return feed
 
 
+def set_date(video: dict, exact: str, saved: dict) -> None:
+    """Pick the video's date: exact (RSS) > saved last run > approximate.
+
+    A saved approximate date beats a new one: it was worked out when the
+    video was younger ("3 days ago" instead of "1 month ago").
+    """
+    ts = video.pop("timestamp", None)
+    if exact:
+        video["published"], approx = exact, False
+    elif saved.get("published"):
+        video["published"], approx = saved["published"], saved.get("approx", False)
+    elif ts:
+        video["published"] = datetime.fromtimestamp(ts, timezone.utc).isoformat()
+        approx = True
+    else:
+        video["published"], approx = "", False
+    if approx:
+        video["approx"] = True
+
+
 def build_channel(channel: dict, scan: int, min_seconds: int,
                   previous: dict[str, dict], full: bool) -> dict:
     prev = previous.get(channel["id"], {})
@@ -146,7 +174,14 @@ def build_channel(channel: dict, scan: int, min_seconds: int,
         # Still complete only if the saved list fits this channel's settings
         return {**channel, "videos": old, "failed": True,
                 "complete": mode == "update"}
+    if channel.get("lang"):
+        # Approximate dates only come with English listings (see top)
+        english = {v["id"]: v["timestamp"]
+                   for v in fetch_uploads({**channel, "lang": ""}, limit)}
+        for v in videos:
+            v["timestamp"] = english.get(v["id"])
     feed = fetch_feed(channel) if videos else {}
+    saved = {v["id"]: v for v in old}
     kept = []
     for v in videos:
         # Drop Shorts / short clips. Live and upcoming streams have no
@@ -154,8 +189,8 @@ def build_channel(channel: dict, scan: int, min_seconds: int,
         if v["duration"] is None or v["duration"] < min_seconds:
             continue
         f = feed.get(v["id"], {})
-        v["published"] = f.get("published", "")
         v["title"] = f.get("title") or v["title"]   # original language if known
+        set_date(v, f.get("published", ""), saved.get(v["id"], {}))
         kept.append(v)
     added = 0
     if mode == "update":

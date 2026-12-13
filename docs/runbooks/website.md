@@ -282,6 +282,36 @@ ansible-playbook website.yml --diff -K
 Leftovers that do no harm and can be removed by hand: `/srv/tube`, the
 `tube` user (`sudo userdel tube`), `/etc/systemd/system/tube-build.*`.
 
+### 6.1 A date for every video (2026-12-13)
+
+Before, only the 15 newest videos of a channel (the RSS feed) had a date. Now
+`build_feed.py` adds yt-dlp's approximate date to all the others (details in
+[services/tube](../../services/tube/README.md)). Old videos already in the list
+get a date only from a full scan, so run one once after deploying the script.
+
+```bash
+cd ~/home-lab/ansible
+ansible-playbook website.yml --check --diff -K --tags tube   # diff: build_feed.py only
+ansible-playbook website.yml --diff -K --tags tube
+# On the Pi: one full scan (about 1-3 min), as the tube user
+sudo cp /srv/tube/data/videos.json /srv/tube/data/videos.json.bak            # rollback copy
+sudo -u tube /srv/tube/venv/bin/python /srv/tube/build_feed.py /srv/tube/channels.yml \
+  -o /srv/tube/data/videos.json --full
+```
+
+| Test | Command | Expected |
+|---|---|---|
+| ✅ Every video dated | `curl -s https://polcarboni.dev/tube/videos.json \| grep -c '"published": ""'` | `0` |
+| ✅ Approximate dates marked | `curl -s https://polcarboni.dev/tube/videos.json \| grep -c '"approx": true'` | Thousands |
+| ✅ Titles unchanged | Open a channel with `lang:` (e.g. tagesschau) | Titles still in German |
+
+Laptop test (2026-12-13, `--full`, 19 channels, about 1 min): 12,795 videos, all with a date
+(218 exact from RSS, 12,577 approximate); before, only the RSS ones had one. A first try without
+the English listing left 8,558 videos of the 13 `lang:` channels undated.
+
+**Rollback:** `git revert` the commit, deploy with `--tags tube`, then on the Pi
+`sudo cp /srv/tube/data/videos.json.bak /srv/tube/data/videos.json`.
+
 ## 7. Deploy from the website repo (ADR 0015)
 
 The website lives in its own private repo (`polcarboni/website`, working copy

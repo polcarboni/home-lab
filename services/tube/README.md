@@ -7,7 +7,7 @@ no recommendations, no Shorts, no search. Live at `https://polcarboni.dev/tube/`
 | File | What |
 |---|---|
 | `channels.yml` | The channel list (public). Add a channel: name + its `UC…` id, optionally `lang:` (e.g. `it`) so titles come in that language instead of English, and `scan: N` to keep only the N newest videos |
-| `build_feed.py` | Lists each channel's uploads with `yt-dlp` (nothing downloaded), drops videos under 5 min, writes `videos.json`. Reads a channel's full list once, then only the 200 newest each run, merged with the saved ones (`--full`: read all again). A failed channel keeps its last good videos |
+| `build_feed.py` | Lists each channel's uploads with `yt-dlp` (nothing downloaded), drops videos under 5 min, writes `videos.json`. Every video has a date: exact from the RSS feed (15 newest), otherwise approximate from yt-dlp (`"approx": true`; the older the video, the rougher). A channel with `lang:` is listed twice (titles in its language, dates in English). Reads a channel's full list once, then only the 200 newest each run, merged with the saved ones (`--full`: read all again). A failed channel keeps its last good videos |
 | Page | `index.html`, `tube.css`, `tube.js` (reads `videos.json`): in the private **website repo**, `tools/tube/` (an external project, see the main README). Uses the website's stylesheet and theme scripts |
 | `requirements.txt` | Python packages for the laptop (pinned `yt-dlp`) |
 
