@@ -1,6 +1,8 @@
 # Live view (ADR 0009): an agent on every server in [live_view], the viewer
 # (`lab-live`) on [live_view_viewer] (the Pi).
 # Code from services/live-view/, settings from the inventory (lab_live_*).
+# The page (HTML + TypeScript) comes from the website repo, tools/lab/: the
+# last pushed website_version, fetched with the deploy key (group_vars/website.yml).
 #   Dry run:  ansible-playbook live-view.yml --check --diff -K
 #   Apply:    ansible-playbook live-view.yml --diff -K
 #   After a code change: the same command. Nothing to restart: the next
@@ -106,6 +108,8 @@
     # them; web.py keeps them in /var/lib/lab-live-web/requests.json until the
     # owner applies them to users.yml. false = no "People" card.
     lab_live_requests: true
+    # The website repo is fetched here (laptop) to build the page (tools/lab/).
+    lab_live_pages_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/home-lab/lab-pages"
 
   tasks:
     # Read-only, also in a dry run. Keeps Tailscale addresses out of the repo.
@@ -154,15 +158,64 @@
         - pending.py      # ADR 0019 phase 4; off unless --requests
       notify: Restart web page if running
 
-    # The page is TypeScript: built here on the laptop (control node), the Pi
-    # only gets the result. Also in a dry run, so --diff shows the real app.js.
-    # npm ci installs the exact tool versions from package-lock.json.
+    # The page is TypeScript, kept in the website repo (tools/lab/). Fetched
+    # and built here on the laptop (control node); the Pi only gets the result.
+    # Also in a dry run (only the laptop folder changes), so --diff shows the
+    # real app.js. Same repo, key and version as website.yml and lab-site.yml.
+    - name: Website settings are there (group_vars/website.yml)
+      ansible.builtin.assert:
+        that:
+          - website_repo is defined
+          - website_deploy_key is defined
+          - website_version is defined
+        fail_msg: "website_repo / website_deploy_key / website_version missing: this host must also be in [website] (group_vars/website.yml)"
+        quiet: true
+      run_once: true
+
+    - name: The deploy key is on the laptop
+      ansible.builtin.stat:
+        path: "{{ website_deploy_key }}"
+      register: lab_live_key
+      delegate_to: localhost
+      become: false
+      run_once: true
+
+    - name: Stop if the deploy key is missing
+      ansible.builtin.assert:
+        that: lab_live_key.stat.exists
+        fail_msg: "No deploy key at {{ website_deploy_key }} (see the website repo's docs)"
+        quiet: true
+      run_once: true
+
+    # GitHub's host key must already be in ~/.ssh/known_hosts (same as website.yml).
+    - name: Fetch the page source, last pushed website {{ website_version }}
+      ansible.builtin.git:
+        repo: "{{ website_repo }}"
+        dest: "{{ lab_live_pages_dir }}"
+        version: "{{ website_version }}"
+        key_file: "{{ website_deploy_key }}"
+        ssh_opts: "-o IdentitiesOnly=yes"
+        accept_hostkey: false
+        force: true
+      register: lab_live_git
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+
+    - name: Show which website version the page comes from
+      ansible.builtin.debug:
+        msg: "Page from website {{ lab_live_git.after[:7] }} ({{ website_version }}), tools/lab/"
+      run_once: true
+
+    # npm ci installs the exact tool versions from package-lock.json; no
+    # package install scripts (the code comes from another repo).
     - name: Build the page on the laptop (npm ci, npm run build)
       ansible.builtin.command: "{{ item }}"
       args:
-        chdir: "{{ playbook_dir }}/../services/live-view/web"
+        chdir: "{{ lab_live_pages_dir }}/tools/lab"
       loop:
-        - npm ci --no-audit --no-fund
+        - npm ci --ignore-scripts --no-audit --no-fund
         - npm run build
       delegate_to: localhost
       become: false
@@ -170,11 +223,23 @@
       changed_when: false
       check_mode: false
 
-    # web.py finds them in ../web/ (same layout as in the repo) and reads
-    # them on every page load: no restart needed after a change.
+    # The copy follows symbolic links on the laptop: refuse them.
+    - name: No symbolic links in the page files
+      ansible.builtin.command:
+        cmd: find {{ lab_live_pages_dir }}/tools/lab -path '*/node_modules' -prune -o -type l -print
+      register: lab_live_links
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+      failed_when: lab_live_links.stdout | length > 0
+
+    # web.py finds them in ../web/ (installed layout) and reads them on every
+    # page load: no restart needed after a change.
     - name: Web page (skeleton + built logic)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../services/live-view/web/{{ item.src }}"
+        src: "{{ lab_live_pages_dir }}/tools/lab/{{ item.src }}"
         dest: "/opt/lab-live/web/{{ item.dest }}"
         mode: "0644"
       loop:

@@ -30,8 +30,11 @@ import pending
 DEFAULT_CONFIG = "/etc/lab-live/agents.json"
 IDLE_CHECK_S = 5
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The page: next to web.py, or in the repo / installed layout (../web/).
+# The page: next to web.py, or in the installed layout (../web/). Its source is
+# in the website repo (tools/lab/); the laptop preview points LAB_LIVE_PAGES there.
 PAGE_CANDIDATES = [os.path.join(HERE, "index.html"), os.path.join(HERE, "..", "web", "index.html")]
+if os.environ.get("LAB_LIVE_PAGES"):
+    PAGE_CANDIDATES.insert(0, os.path.join(os.environ["LAB_LIVE_PAGES"], "index.html"))
 
 
 @dataclass
@@ -112,7 +115,7 @@ def script_handler(name: str):
     async def script(request: web.Request) -> web.FileResponse:
         f = script_file(request.app, name)
         if f is None:
-            raise web.HTTPNotFound(text=f"{name} not built yet: run `npm run build` in services/live-view/web\n")
+            raise web.HTTPNotFound(text=f"{name} not built yet: run `npm run build` in the website repo's tools/lab\n")
         return web.FileResponse(f, headers=NO_CACHE)
     return script
 

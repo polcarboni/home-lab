@@ -32,9 +32,8 @@ CLAUDE.local.md
 # Python cache
 __pycache__/
 
-# Live view page: npm tools and build output (built on the laptop, not committed)
+# npm tools (not committed)
 node_modules/
-services/live-view/web/dist/
 
 # Local Python envs
 services/tube/.venv/

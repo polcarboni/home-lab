@@ -8,7 +8,7 @@
 #     nvidia-jetson-orin-nx on 127.0.0.1:9202, started per connection like the
 #     real ones; each is down now and then (schedule in mock_agent.py)
 #   - a simulated Prometheus on 127.0.0.1:9290 (mock_prometheus.py): history for the graphs
-#   - esbuild in watch mode: a change in web/src/*.ts rebuilds dist/app.js at once
+#   - esbuild in watch mode: a change in the page's src/*.ts rebuilds dist/app.js at once
 #   - web.py on http://127.0.0.1:8090 with the website's look from LOOK_DIR
 #     (default: the last website deploy). The website files are only read, never changed.
 #
@@ -18,17 +18,23 @@
 #
 # Other ports: PAGE_PORT=8091 PI_PORT=9211 JETSON_PORT=9212 PROM_PORT=9291 services/live-view/dev/preview.sh
 #
-# Edit web/index.html or web/src/*.ts: the page reloads itself (web.py --dev-reload).
+# The page's source is in the website repo, tools/lab/ (default ~/website/tools/lab;
+# other copy: PAGES=/path/to/tools/lab services/live-view/dev/preview.sh).
+#
+# Edit tools/lab/index.html or tools/lab/src/*.ts: the page reloads itself (web.py --dev-reload).
 # A restart of the preview reloads it too.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 LV="$(dirname "$HERE")"                                   # services/live-view
 LOOK="${1:-$HOME/.cache/home-lab/website-deploy/_site}"
+PAGES="${PAGES:-$HOME/website/tools/lab}"
+[ -f "$PAGES/index.html" ] || { echo "No lab page source in $PAGES (index.html missing)."; \
+  echo "Point PAGES at the website repo's tools/lab: PAGES=~/website/tools/lab $0"; exit 1; }
 
 [ -f "$LOOK/css/style.css" ] || { echo "No website look in $LOOK (css/style.css missing)."; \
   echo "Give a website build: $0 ~/website/_site"; exit 1; }
-[ -d "$LV/web/node_modules" ] || (cd "$LV/web" && npm ci --no-audit --no-fund)
+[ -d "$PAGES/node_modules" ] || (cd "$PAGES" && npm ci --no-audit --no-fund)
 
 # Ports: the page and the two simulated servers. Stop before starting anything
 # if one is taken (e.g. a preview already running in another terminal).
@@ -54,15 +60,15 @@ pids+=($!)
 # Same as `npm run watch`, but --watch=forever: a background job gets no
 # terminal input, and plain --watch stops when its input closes.
 # exec: esbuild takes the subshell's place, so stopping that PID stops esbuild.
-(cd "$LV/web" && exec node_modules/.bin/esbuild src/main.ts --bundle --target=es2020 \
+(cd "$PAGES" && exec node_modules/.bin/esbuild src/main.ts --bundle --target=es2020 \
   --loader:.css=text --outfile=dist/app.js --watch=forever --log-level=warning) &
 pids+=($!)
 # Experiment: the /users/ page's script, rebuilt the same way.
-(cd "$LV/web" && exec node_modules/.bin/esbuild src/users.ts --bundle --target=es2020 \
+(cd "$PAGES" && exec node_modules/.bin/esbuild src/users.ts --bundle --target=es2020 \
   --outfile=dist/users.js --watch=forever --log-level=warning) &
 pids+=($!)
 
-python3 "$LV/app/web.py" \
+LAB_LIVE_PAGES="$PAGES" python3 "$LV/app/web.py" \
   --listen "127.0.0.1:$PAGE_PORT" \
   --prometheus "http://127.0.0.1:$PROM_PORT" \
   --agent "raspberrypi=127.0.0.1:$PI_PORT" \
