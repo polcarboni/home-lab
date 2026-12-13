@@ -7,7 +7,6 @@ projects.
 
 More about the project, and about me: [polcarboni.dev/projects/home-lab](https://polcarboni.dev/projects/home-lab/).
 
-
 ## Overview
 
 ### Architecture
@@ -149,14 +148,9 @@ How to apply, verify, roll back and recover, in [docs/runbooks](docs/runbooks/).
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
 
 ## Status
-**Works today:** key-only SSH, users and limits with Ansible, host firewalls,
-Tailscale access policy, monitoring (Prometheus + Grafana), nightly updates,
-public website with `/tube/` and `/translate/` (testing), VPN-only lab site
-with live view, graphs and users page.
-
-**Next:** Ansible Vault for secrets, the lab pages' code moved to the
-website's private repo.
-
-**On hold:** admin actions on processes and services from the live view
-([ADR 0020](docs/adr/0020-live-view-process-actions.md); only a simulation
-in the local preview).
+| | What |
+|---|---|
+| ✅ Done | Key-only SSH; users, roles and per-user limits with Ansible; host firewalls; Tailscale access policy; nightly updates; public website through a Cloudflare Tunnel; VPN-only lab site with live view, graphs and users page; translator API and translate backend; pol-tube list builder |
+| 🟡 Partly done | Monitoring: Prometheus and Grafana work, the lab status page and alerts are not built ([ADR 0008](docs/adr/0008-monitoring-prometheus-grafana.md)). Security review: area 1 (web headers) done, areas 2–5 open ([plan](docs/plans/security-review.md)) |
+| 📝 Planned | Ansible Vault for secrets ([plan](docs/plans/ansible-vault.md)); complete user removal ([plan](docs/plans/user-removal.md)); services built from their repo's latest GitHub release (first: the translator API); the lab pages' code moved to the website's private repo; an API for the Sternensturm leaderboard |
+| ⏸ On hold | Admin actions on processes and services from the live view ([ADR 0020](docs/adr/0020-live-view-process-actions.md); only a simulation in the local preview) |
