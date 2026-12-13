@@ -33,7 +33,7 @@ runs directly, only on an allow-list, and is logged.** Built first as a
 **simulation** (phase 0): the clicks change the fake data of the preview only.
 
 ```
-browser (admin) ── POST /liveview/action {server, action, target} ──▶ web.py (Pi)
+browser (admin) ── POST /live-view/action {server, action, target} ──▶ web.py (Pi)
                                                            role = admin? allowed? log it
                                                                          │
                                                                          ▼
@@ -87,6 +87,6 @@ ADR before phase 2.
 
 | Phase | What | Real machines? | State |
 |---|---|---|---|
-| 0 | Simulation: buttons, confirm, `POST /liveview/action` in `web.py` (role, allow-list, log); `web.py --simulate-actions` makes up processes per person and applies the actions to them | No (preview only) | Built 2026-12-05 (`web.py --simulate-actions`; the Pi runs without it) |
+| 0 | Simulation: buttons, confirm, `POST /live-view/action` in `web.py` (role, allow-list, log); `web.py --simulate-actions` makes up processes per person and applies the actions to them | No (preview only) | Built 2026-12-05 (`web.py --simulate-actions`; the Pi runs without it) |
 | 1 | Per-process list from the agent (on request, for admins), still read-only | Yes (read) | — |
 | 2 | `lab-actions` service, polkit rule, firewall: from the Pi only; this ADR updated first | Yes | — |

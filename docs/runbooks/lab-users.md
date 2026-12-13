@@ -3,7 +3,8 @@
 The lab site's users page, `https://lab.polcarboni.dev/users/`
 ([ADR 0019](../adr/0019-lab-users-page.md), Proposed). It shows the Linux
 accounts of each lab machine. The lab site also gets a home page at `/`, and
-the live view moves to `/liveview/`.
+the live view moves to `/liveview/` (`/live-view/` since 2026-12-14; the old
+address redirects).
 
 **Status:** phases 0–5 applied (table below): real accounts, access by
 Tailscale role, change requests from the page (applied by the owner with
@@ -106,19 +107,21 @@ the demo file exists (`-rw-r--r-- root root`).
 
 ```bash
 L=https://lab.polcarboni.dev
-for p in / /liveview/ /users/ /users/accounts /users/users.js /liveview/app.js /info /users/nothing; do
+for p in / /live-view/ /users/ /users/accounts /users/users.js /live-view/app.js /info /users/nothing; do
   printf '%-18s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "$L$p"
 done
-curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\n' $L/liveview
+curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\n' $L/live-view
+curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\n' $L/liveview/
 curl -s $L/users/accounts | python3 -c 'import sys, json; d = json.load(sys.stdin); print(d["source"], list(d["hosts"]))'
 ```
 
 | Test | Expected | Kind |
 |---|---|---|
-| `/`, `/liveview/`, `/users/` | `200` | positive |
-| `/users/accounts`, `/users/users.js`, `/liveview/app.js` | `200` | positive |
+| `/`, `/live-view/`, `/users/` | `200` | positive |
+| `/users/accounts`, `/users/users.js`, `/live-view/app.js` | `200` | positive |
 | `/info` (old address of the live view) | `200` | positive: old addresses still work |
-| `/liveview` (no slash) | `302 -> …/liveview/` | positive |
+| `/live-view` (no slash) | `302 -> …/live-view/` | positive |
+| `/liveview/` (old address, before 2026-12-14) | `301 -> …/live-view/` | positive: bookmarks keep working |
 | `/users/nothing` | `404` | negative: only known paths |
 | Accounts | `simulation ['raspberrypi', 'nvidia-jetson-orin-nx']` | positive: **fake** data |
 
@@ -127,7 +130,7 @@ curl -s $L/users/accounts | python3 -c 'import sys, json; d = json.load(sys.stdi
 | Page | Expected |
 |---|---|
 | `/` | Two cards: Live view, Users |
-| `/liveview/` | The live view as before; menu has "Users" |
+| `/live-view/` | The live view as before; menu has "Users" |
 | `/users/` | Yellow "Simulation" banner; one card per machine with a green LED; the fake accounts; "NOW" shows the **real** activity (your own SSH session as `polcarboni`) |
 | Phone, Tailscale **off** | Not reachable (as for the whole lab site) |
 
@@ -228,8 +231,8 @@ From the laptop:
 | Test | Expected | Kind |
 |---|---|---|
 | `curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://$PI:8090/` | `000` (connection refused) | negative |
-| `curl -s -o /dev/null -w '%{http_code}\n' https://lab.polcarboni.dev/liveview/` | `200` | positive: Caddy still reaches it |
-| Browser: `https://lab.polcarboni.dev/liveview/` | Live values every second | positive |
+| `curl -s -o /dev/null -w '%{http_code}\n' https://lab.polcarboni.dev/live-view/` | `200` | positive: Caddy still reaches it |
+| Browser: `https://lab.polcarboni.dev/live-view/` | Live values every second | positive |
 
 ### 6.3 Step 2: the firewall rule
 
@@ -450,7 +453,7 @@ On the Pi (a tagged device: no role in the policy):
 
 ```bash
 TS=$(tailscale ip -4)
-for p in /users/ /users/accounts /liveview/ /; do
+for p in /users/ /users/accounts /live-view/ /; do
   printf '%-16s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' --resolve lab.polcarboni.dev:443:$TS https://lab.polcarboni.dev$p
 done
 sudo journalctl -u lab-live-web -n 20 --no-pager | grep refused
@@ -461,7 +464,7 @@ sudo journalctl -u lab-live-web -n 20 --no-pager | grep refused
 | Laptop: accounts | `admin True` | positive: admin sees keys |
 | Laptop with a forged `X-Forwarded-For` | `200` (Caddy replaces the header: still the owner) | negative: no spoofing |
 | Pi: `/users/`, `/users/accounts` | `403` | negative: no role |
-| Pi: `/liveview/`, `/` | `200` | positive: other pages unchanged |
+| Pi: `/live-view/`, `/` | `200` | positive: other pages unchanged |
 | Journal | `refused /auth for raspberrypi.tailXXXXXX.ts.net` (a tagged device: Tailscale gives the device name, not a person), once per request; only `/auth`, because Caddy stops the request there | — |
 | Member device: `/users/` | Page with "you: view only"; no KEYS / HOME columns; last login without address | positive (reduced view) |
 
@@ -666,7 +669,7 @@ cancellation. `systemctl stop` took 55–90 s (aiohttp 3.11 on the Pi gives up
 after 60 s, else systemd kills at 90 s). The same code serves the live view,
 so `main` has it too. Fixed in `9cf507c` (open streams closed in
 `on_shutdown`); tested locally (exit in 1 s instead of never) and on the Pi:
-with `/liveview/` open, `time sudo systemctl stop lab-live-web.service` is
+with the live view open, `time sudo systemctl stop lab-live-web.service` is
 immediate (before: `real 0m55.517s`).
 
 **Checked and dropped:** the page showed 2 processes for the locked `user`

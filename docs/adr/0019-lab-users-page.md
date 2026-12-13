@@ -48,7 +48,8 @@ laptop: helper ◀── fetches pending changes → writes users.yml → owner 
 ```
 
 The lab site gets a home page at `/` with links; the live view moves to
-`/liveview/` (its old addresses keep answering).
+`/liveview/` (its old addresses keep answering). *Since 2026-12-14: `/live-view/`;
+`/liveview/` redirects (`301`).*
 
 ### Who may do what: Tailscale
 

@@ -292,5 +292,5 @@ services/live-view/dev/preview.sh          # admin view, with --simulate-actions
 ROLE=view services/live-view/dev/preview.sh   # member view: no admin tools
 ```
 
-Open `http://127.0.0.1:8090/liveview/`, then **Manage** on a card. Real
+Open `http://127.0.0.1:8090/live-view/`, then **Manage** on a card. Real
 actions on the machines (ADR 0020 phases 1–2) are not built.
