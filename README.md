@@ -54,7 +54,7 @@ applied with Ansible
 | Live view page | Pi | `https://lab.polcarboni.dev/liveview/` (through the lab site; starts on demand; `/` is the lab site's home page). `web.py` listens on `127.0.0.1:8090` only | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
 | Lab users page: the Linux accounts of each machine | Pi (same `web.py` as the live view; accounts from `users-snapshot.yml`) | `https://lab.polcarboni.dev/users/` | Role from the Tailscale policy: admins see everything and send change requests (applied by the owner with Ansible), members a reduced view, no role = 403 | [Lab users runbook](docs/runbooks/lab-users.md), [ADR 0019](docs/adr/0019-lab-users-page.md) |
 | Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; split DNS in the Tailscale console for members) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
-| Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md) |
+| Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only; `website.yml` deploys `main` of the website's private repo with a read-only key) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md), [ADR 0015](docs/adr/0015-website-from-private-repo.md) |
 | pol-tube list builder: newest videos of chosen channels | Pi (`tube-build.timer`, 07:00 / 18:00, system user `tube`) | Writes `videos.json`; **Public:** served at `https://polcarboni.dev/projects/youtube-tools/tube/videos.json` | Everyone (level 1, read only) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md), [ADR 0012](docs/adr/0012-public-tube-page.md) |
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Live view agents | Pi, Jetson | `9101` | The Pi's live view only | [Live view runbook](docs/runbooks/live-view.md) |
@@ -120,16 +120,6 @@ project: [polcarboni.dev/projects/youtube-tools](https://polcarboni.dev/projects
   [Translate page runbook](docs/runbooks/translate-page.md) and
   [translator API runbook](docs/runbooks/translator-api.md): the public dub
   demo and the GPU service behind it.
-
-## External project: the website
-
-`polcarboni.dev` is a separate, **private** repository (`polcarboni/website`):
-the pages, styles, the Books library (built with Eleventy) and the `/tube/` and
-`/translate/` pages. This lab **hosts and deploys** it: nginx and its security
-headers, the Cloudflare Tunnel, the pol-tube and translate backends, and
-`ansible/website.yml`, which publishes the website's last pushed version with a
-read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
-[website runbook](docs/runbooks/website.md)).
 
 ## Layout
 - `ansible/`: configuration as code, one playbook per area ([overview](ansible/README.md))
