@@ -126,7 +126,8 @@ python3 services/live-view/app/web.py --agent laptop=127.0.0.1:9101 --look ~/.ca
 ```
 
 Open `http://127.0.0.1:8090`. `index.html` is read on every load: edit, then
-`Ctrl+Shift+R`. After a change in `web/src/`: `npm run build` in `web/`.
+`Ctrl+Shift+R`. The page's source is in the website repo (`tools/lab/`): after a
+change in `src/`, run `npm run build` there (or use `dev/preview.sh`, which rebuilds by itself).
 `Ctrl+C` in both terminals to stop.
 
 **With simulated servers** (the Pi and the Jetson, made-up values that move;

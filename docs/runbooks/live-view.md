@@ -164,8 +164,9 @@ address: fine on screen, never paste it into the repo.
 ### 2.5 Web page
 
 Part 2 of the playbook also installs the page: `web.py` (Python, `aiohttp`),
-`index.html` and `app.js` (built from TypeScript **on the laptop**, `npm ci` +
-`npm run build`; the Pi needs no Node.js), and `lab-live-web.socket` on
+`index.html` and `app.js` (TypeScript from the website repo's `tools/lab/`, last
+pushed version, built **on the laptop** with `npm ci` + `npm run build`; the Pi
+needs no Node.js), and `lab-live-web.socket` on
 `127.0.0.1:8090` (localhost only since [ADR 0019](../adr/0019-lab-users-page.md)
 phase 1: only Caddy reaches it). systemd starts `web.py` on the first visit; it exits by itself 60 s
 after the last page was closed. Visitors open it through Caddy at
@@ -280,8 +281,8 @@ Members see the same pages without them.
 | **Admin guide** | One button above the cards (live view: processes and services; users page: accounts) | General commands for working by hand on a machine. CAPITALS (`NAME`, `PID`, …) are placeholders; commands that change the system are marked | Live |
 | **Manage** pop-up | Button on a machine card | A person's processes with Stop / Kill / Lower priority, and Restart for the services on the restart list. Every action asks to confirm; `web.py` checks role, `Origin`, allow-list and that the PID is still the same process, and logs it | **Simulation only** ([ADR 0020](../adr/0020-live-view-process-actions.md) phase 0): `web.py --simulate-actions`, made-up processes, preview only. The Pi runs without the flag, so the button isn't there |
 
-The commands are no secret (they are in this repo, `web/src/commands.ts`
-and `web/src/guides.ts`); admins only keeps the members' pages simple. The
+The commands are no secret (they are in the page's code, `src/commands.ts`
+and `src/guides.ts`); admins only keeps the members' pages simple. The
 runbooks stay the full reference.
 
 **Try the simulation** (laptop, nothing touches the Pi):

@@ -54,7 +54,7 @@ services/live-view/dev/preview.sh
 ```
 
 Open `http://127.0.0.1:8090/`. The preview passes `--users dev/mock_users.json`
-to `web.py` and rebuilds `users.js` on every change of `web/src/users.ts`.
+to `web.py` and rebuilds `users.js` on every change of `src/users.ts` (website repo, `tools/lab/`).
 
 ## 2. Deploy (phase 0)
 
@@ -163,7 +163,7 @@ apply as in section 2. The demo file and the `--users` option are removed;
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `/users/` says "users.js not built yet" | Build step skipped or failed | Run `npm run build` in `services/live-view/web`, deploy again |
+| `/users/` says "users.js not built yet" | Build step skipped or failed | Run `npm run build` in the website repo's `tools/lab`, deploy again |
 | "No accounts: no accounts source" | `web.py` started without `--users` | Check `ExecStart`; `systemctl daemon-reload` happens in the playbook; the page process picks up the new `ExecStart` at its next start (it exits 60 s after the last viewer) |
 | Cards stay grey ("waiting for the live stream") | `/users/events` not answering | `sudo journalctl -u lab-live-web -n 30` on the Pi |
 | Home page shows unstyled | The website's look missing | See the [lab site runbook](lab-site.md) |

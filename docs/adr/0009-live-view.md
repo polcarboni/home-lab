@@ -79,8 +79,9 @@ Browser ──▶ Pi: web app ── tailscale whois ──▶ which machines ma
 - **Code** in `services/live-view/` (`agent/`, `app/`, `web/` for the
   TypeScript page), installed with Ansible
   (`ansible/live-view.yml`); agent addresses looked up at deploy time
-  (`tailscale ip -4`), like Prometheus. 📝 *The page code moves to the website's
-  private repository; the agent and web app stay here.*
+  (`tailscale ip -4`), like Prometheus. *Since 2026-12-14 the page code is in
+  the website's private repository (`tools/lab/`), fetched and built by
+  `live-view.yml`; the agent and web app stay here.*
 
 ## Alternatives considered
 
