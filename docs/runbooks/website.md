@@ -227,7 +227,11 @@ the rest of the site is unaffected).
 **Rollback:** remove the header line(s) from the template and deploy again.
 HSTS stays in visitors' browsers for up to a year (harmless: HTTPS only).
 
-## 6. pol-tube page (`/tube/`, ADR 0012)
+## 6. pol-tube list builder (ADR 0012)
+
+The lab part of pol-tube: the job that builds the video list twice a day, and
+the nginx locations that serve it. The page itself comes from the website repo.
+Address: `https://polcarboni.dev/projects/youtube-tools/tube/` (since 2026-12-13; the old `/tube/` addresses redirect with `301`).
 
 Status: applied 2026-11-26, checks 2026-11-27 (see below). Third play of `website.yml`
 (tag `tube`); details in [services/tube](../../services/tube/README.md).
@@ -248,17 +252,17 @@ The first list is built right after the install (about 1–2 min, in the backgro
 |---|---|---|
 | ✅ Timer | `systemctl list-timers tube-build` | Next run at 07:00 or 18:00 |
 | ✅ First list built | `sudo journalctl -u tube-build -n 15` | One line per channel (`scanned …, kept …`), `Wrote /srv/tube/data/videos.json` |
-| ✅ Page | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/` | `200` |
-| ✅ List | `curl -s https://polcarboni.dev/tube/videos.json \| head -c 80` | `{ "generated": "…` |
-| ✅ No slash | `curl -sI https://polcarboni.dev/tube \| grep -i '^location'` | `location: /tube/` |
-| ✅ Headers on `/tube/` | `curl -sI https://polcarboni.dev/tube/ \| grep -ciE 'content-security\|permissions-policy\|strict-transport\|x-content-type\|referrer-policy'` | `5`, and the CSP line ends with `frame-src https://www.youtube-nocookie.com` |
-| ✅ Browser | Open the page, Ctrl+F5, F12 → Console | Random channel, video plays, no CSP errors; "Open pol-tube" button on `/projects/youtube-tools/` works |
+| ✅ Page | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/projects/youtube-tools/tube/` | `200` |
+| ✅ List | `curl -s https://polcarboni.dev/projects/youtube-tools/tube/videos.json \| head -c 80` | `{ "generated": "…` |
+| ✅ Old address | `curl -sI https://polcarboni.dev/tube \| grep -i '^location'` | `location: /projects/youtube-tools/tube/` |
+| ✅ Headers on the page | `curl -sI https://polcarboni.dev/projects/youtube-tools/tube/ \| grep -ciE 'content-security\|permissions-policy\|strict-transport\|x-content-type\|referrer-policy'` | `5`, and the CSP line ends with `frame-src https://www.youtube-nocookie.com` |
+| ✅ Browser | Open the page, Ctrl+F5 | A video plays, no CSP errors in the console |
 | ✅ Rest of the site | `curl -sI https://polcarboni.dev/ \| grep -i content-security` | Same CSP as before (no `frame-src`) |
-| ❌ Script, list folder not served | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/tube/build_feed.py` (and `/tube/channels.yml`) | `404` |
+| ❌ Script, list folder not served | `curl -s -o /dev/null -w '%{http_code}\n' https://polcarboni.dev/projects/youtube-tools/tube/build_feed.py` (and `channels.yml`) | `404` |
 | ❌ tube can't change the page | On the Pi: `sudo -u tube touch /srv/tube/public/x` | `Permission denied` |
 | ❌ tube can't log in | `getent passwd tube` | shell `/usr/sbin/nologin` |
 
-✅ 2026-11-27, all pass (browser check confirmed by the owner):
+✅ 2026-11-27, all pass (browser check confirmed by the owner; addresses as they were then):
 - Timer: next run `Fri 2026-11-27 07:03:55 CET` (07:00 + random delay); `LAST` empty because
   the first list was started by the playbook, not the timer.
 - First list (2026-11-26 23:21, 12 s): 9 channels (e.g. `Easy German: scanned 200, kept 54`),
@@ -274,8 +278,8 @@ Note: reading the job's log needs `sudo` (the admin user isn't in `adm` / `syste
 ```bash
 # On the Pi
 sudo systemctl disable --now tube-build.timer
-# On the laptop: git revert the commit(s), or remove the three /tube locations
-# from templates/nginx-website.conf.j2 and the button change, then:
+# On the laptop: git revert the commit(s), or remove the tube locations
+# from templates/nginx-website.conf.j2, then:
 ansible-playbook website.yml --diff -K
 ```
 
@@ -324,6 +328,8 @@ The website lives in its own private repo (`polcarboni/website`, working copy
 **last pushed** `main` (or `-e website_version=<tag or commit>`) with a
 **read-only deploy key** into `~/.cache/home-lab/website-deploy`, builds it
 there, checks it, and copies it. Settings: `ansible/group_vars/website.yml`.
+The same key and settings are used by `lab-site.yml` (the lab site's look) and
+`live-view.yml` (the lab pages, from `tools/lab/`).
 
 ### 7.1 One-time setup on the laptop
 

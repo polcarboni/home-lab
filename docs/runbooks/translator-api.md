@@ -5,7 +5,7 @@ translator for the Pi, one job at a time, reachable only over Tailscale and
 only with a key ([ADR 0013](../adr/0013-translator-api.md)).
 
 Status: deployed with Ansible and checked 2026-11-30 (results in section 4).
-**Not done yet:** the reboot test (section 9).
+Reboot test passed 2026-12-14 (section 9).
 
 ## 1. How it works
 
@@ -145,7 +145,10 @@ read-only for the API).
 
 ## 7. Update the translator
 
-The translator is never changed here; a new **release** is used:
+The translator is never changed here; a new **release** is used.
+📝 Planned: deploy the latest **GitHub release** of the translator repo (once it's
+public), as for every lab service built from the owner's repos.
+Today:
 
 1. In the translator repo on the Jetson: `git tag vX.Y.Z` and
    `scripts/release.sh vX.Y.Z` (builds, smoke-tests, then moves `:stable`).
@@ -176,7 +179,7 @@ then run the playbook again.
 The container log has no request lines (`--no-access-log`): job ids stay out
 of it. The translator's own output goes only to the private log file.
 
-## 9. Reboot test (to do)
+## 9. Reboot test
 
 Proves `restart: unless-stopped`: the API comes back without any command.
 
@@ -184,7 +187,9 @@ Proves `restart: unless-stopped`: the API comes back without any command.
 2. Pi, 1–2 min later: `api $J/v1/health`.
 
 **Expected:** `Failed to connect` while it boots, then `{"status":"ok"}` `200`.
-Write the date and result here when done.
+
+✅ 2026-12-14: the Jetson had rebooted (`uptime -s`: 2026-12-13 23:31:46); the
+container came back by itself (`docker ps`: `translator-api-translator-api-1 Up 20 hours`).
 
 ## 10. Roll back / remove
 
@@ -202,11 +207,11 @@ image and its data are not touched.
 
 ## 11. Open points
 
-- **Log rotation:** `logs/translator-api.log` grows with every job. Add a
+- 📝 **Log rotation:** `logs/translator-api.log` grows with every job. Add a
   logrotate rule (or size limit) before heavy use.
-- **Non-root container:** it runs as root, like the translator. Try UID 1000
+- 📝 **Non-root container:** it runs as root, like the translator. Try UID 1000
   later (the translator may write caches where a non-root user can't).
-- **Key in Ansible Vault:** with the Cloudflare token, see
+- 📝 **Key in Ansible Vault:** with the Cloudflare token, see
   [the Vault plan](../plans/ansible-vault.md).
-- **Future (noted, not built):** the live view shows the queue (`GET /v1/status`);
+- Idea: the live view shows the queue (`GET /v1/status`);
   other GPU services share the same queue.

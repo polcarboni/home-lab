@@ -1,8 +1,9 @@
 # Runbook: monitoring (Prometheus + Grafana)
 
 Goal: the Pi collects stats from every lab machine and keeps them for 30
-days; dashboards for the owner, a read-only status page for VPN users
-([ADR 0008](../adr/0008-monitoring-prometheus-grafana.md)).
+days; dashboards for the owner
+([ADR 0008](../adr/0008-monitoring-prometheus-grafana.md)). The planned status
+page for VPN users was replaced by the lab site ([lab site runbook](lab-site.md)).
 
 Status: phase 1 applied and checked 2026-11-21 (results in section 3). Phase 2 (Grafana, section 4) applied 2026-11-21, all checks in 4.4 passed 2026-11-23.
 
@@ -213,6 +214,12 @@ not through Grafana Cloud. If the browser won't open `http://raspberrypi:3000`
 
 ## 6. Next phases
 
-Grafana (phase 2), status page for VPN users (phase 3), checks and alerts
-(phase 4), Jetson GPU (phase 5): see
-[ADR 0008](../adr/0008-monitoring-prometheus-grafana.md).
+| Phase | State |
+|---|---|
+| 2. Grafana | ✅ Done (section 4) |
+| 3. Status page for VPN users | Replaced by the lab site |
+| 4. Checks and alerts (blackbox_exporter, Alertmanager: not running) | 📝 Planned |
+| 5. Jetson GPU, GPU temperature, power | 📝 Planned |
+| Grafana started only on demand | Idea |
+
+Details: [ADR 0008](../adr/0008-monitoring-prometheus-grafana.md).

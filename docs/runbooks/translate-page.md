@@ -1,9 +1,11 @@
-# Runbook: public translate page
+# Runbook: translate backend (`translate-web`)
 
-Goal: `https://polcarboni.dev/translate/` dubs the first 30 s of a YouTube
-video on the Jetson and plays it in the page
-([ADR 0014](../adr/0014-public-translate-page.md)). Public, no login, for
-limited testing.
+Goal: the public backend behind the translator page: it takes a YouTube link,
+has the first 30 s dubbed on the Jetson, and hands the result back
+([ADR 0014](../adr/0014-public-translate-page.md)). Public, no login, in use.
+The page itself comes from the website repo and is served at
+`https://polcarboni.dev/projects/youtube-tools/translator/` (since 2026-12-13;
+`/translate/` redirects). The API stays at `/translate/api/`.
 
 Status: deployed 2026-11-30.
 
@@ -11,7 +13,7 @@ Status: deployed 2026-11-30.
 
 ```
 Visitor ──▶ Cloudflare ──tunnel──▶ nginx (Pi)
-                                     /translate/      → /srv/translate/public (page)
+                                     /projects/youtube-tools/translator/ → /srv/translate/public (page)
                                      /translate/api/  → translate-web 127.0.0.1:8095 (Pi)
                                                           │ key, one job at a time
                                                           ▼
@@ -72,7 +74,7 @@ one check, not one each.
 | Jetson on | Pi | `curl -s http://127.0.0.1:8095/translate/api/status` | `{"online":true}` |
 | Jetson off | Pi | same, 10 s or more after the last check | `{"online":false}` (after ~2 s) |
 | Not reachable from outside directly | Pi | `ss -ltn 'sport = :8095'` | only `127.0.0.1:8095` |
-| Page | phone, mobile data | `https://polcarboni.dev/translate/` | thumbnail + title after pasting a link |
+| Page | phone, mobile data | `https://polcarboni.dev/projects/youtube-tools/translator/` | thumbnail + title after pasting a link |
 | Job limit | laptop | 8 quick `curl -s -X POST -H 'Content-Type: application/json' -d '{"url":"jNQXAC9IVRw","target":"de"}' https://polcarboni.dev/translate/api/jobs` | after a few: `{"detail":"busy"}` (or `already_running`) |
 | Off switch | phone | page after "Off" | loads; Translate says "not reachable" |
 
@@ -111,8 +113,8 @@ Then remove the `/translate` locations and the two `limit_req_zone` lines from
 
 ## 8. Open points (before advertising the page)
 
-- **SQLite** for the waiting line (a restart loses waiting jobs today).
-- **Bot check** (Turnstile) or Cloudflare Access; rights notice; request log.
-- **Package updates:** FastAPI, uvicorn and httpx are pinned in
+- 📝 **SQLite** for the waiting line (a restart loses waiting jobs today).
+- 📝 **Bot check** (Turnstile) or Cloudflare Access; rights notice; request log.
+- 📝 **Package updates:** FastAPI, uvicorn and httpx are pinned in
   `services/translate-web/requirements.txt`; automatic Debian updates don't
   cover them. Check and raise the pins now and then, then run the playbook.
