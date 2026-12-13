@@ -279,10 +279,10 @@ Members see the same pages without them.
 |---|---|---|---|
 | **Commands** pop-up | Terminal button in the corner of each card (live view and users page) | The shell commands that give the same data as the card, ready to copy. Marks the ones the page's code runs itself | Live |
 | **Admin guide** | One button above the cards (live view: processes and services; users page: accounts) | General commands for working by hand on a machine. CAPITALS (`NAME`, `PID`, …) are placeholders; commands that change the system are marked | Live |
-| **Manage** pop-up | Button on a machine card | A person's processes with Stop / Kill / Lower priority, and Restart for the services on the restart list. Every action asks to confirm; `web.py` checks role, `Origin`, allow-list and that the PID is still the same process, and logs it | **Simulation only** ([ADR 0020](../adr/0020-live-view-process-actions.md) phase 0): `web.py --simulate-actions`, made-up processes, preview only. The Pi runs without the flag, so the button isn't there |
+| **Manage** pop-up | Button on a machine card | A person's processes with Stop / Kill / Lower priority, and Restart for the services on the restart list. Every action asks to confirm; `web.py` checks role, `Origin`, allow-list and that the PID is still the same process, and logs it | ⏸ On hold. **Simulation only** ([ADR 0020](../adr/0020-live-view-process-actions.md) phase 0): `web.py --simulate-actions`, made-up processes, preview only. The Pi runs without the flag, so the button isn't there |
 
-The commands are no secret (they are in the page's code, `src/commands.ts`
-and `src/guides.ts`); admins only keeps the members' pages simple. The
+The commands are no secret (they are in the page's code, in the website repo:
+`tools/lab/src/commands.ts` and `guides.ts`); admins only keeps the members' pages simple. The
 runbooks stay the full reference.
 
 **Try the simulation** (laptop, nothing touches the Pi):

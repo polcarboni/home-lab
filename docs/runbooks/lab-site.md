@@ -1,11 +1,11 @@
 # Runbook: lab site (`lab.polcarboni.dev`, VPN only)
 
-Goal: `https://lab.polcarboni.dev` opens the lab's web pages (today: the live
-view) with a trusted certificate, **only over the VPN**, in the website's look
+Goal: `https://lab.polcarboni.dev` opens the lab's web pages (home page,
+`/live-view/`, `/users/`) with a trusted certificate, **only over the VPN**, in the website's look
 ([ADR 0016](../adr/0016-vpn-only-lab-site.md)).
 
 Status: applied 2026-12-02 (sections 2–4); split DNS (section 2.5) added
-2026-12-03. Tests of section 5: still to do.
+2026-12-03. Tests of section 5: checked 2026-12-14 (results there).
 
 ## 1. How it works
 
@@ -15,7 +15,8 @@ browser on the tailnet ── https://lab.polcarboni.dev
    ▼
 Pi, Tailscale IP :443 ── Caddy (certificate: Let's Encrypt, DNS-01 via the Cloudflare API)
    ├─ /css/*, /js/*, /img/*  → /var/www/lab/   (the website's look, copied)
-   └─ everything else        → 127.0.0.1:8090  (live view, web.py)
+   ├─ /users, /users/*       → web.py /auth first (role from Tailscale, ADR 0019), then web.py
+   └─ everything else        → 127.0.0.1:8090  (web.py: home page, /live-view/)
 ```
 
 | Who / from where | Result |
@@ -225,10 +226,10 @@ journalctl -u caddy --no-pager | grep -i 'certificate obtained'   # one line, fo
 
 | Test | Expected |
 |---|---|
-| Open `https://lab.polcarboni.dev` in the browser | The live view, padlock (Let's Encrypt), no warning |
+| Open `https://lab.polcarboni.dev` in the browser | The home page, padlock (Let's Encrypt), no warning |
 | `curl -sI https://lab.polcarboni.dev/css/style.css \| head -1` | `HTTP/2 200` |
-| Phone with Tailscale, as a member | The live view |
-| A member on their home network (router that blocks `100.x` answers) | The live view (section 2.5) |
+| Phone with Tailscale, as a member | The home page and the live view |
+| A member on their home network (router that blocks `100.x` answers) | The home page (section 2.5) |
 
 **Negative tests:**
 
@@ -239,55 +240,18 @@ journalctl -u caddy --no-pager | grep -i 'certificate obtained'   # one line, fo
 | Laptop, at home: `curl -m 5 -sI --resolve lab.polcarboni.dev:443:<Pi home IP> https://lab.polcarboni.dev` | Times out (not on the home network) |
 | `curl -sI https://lab.polcarboni.dev/index.html` | Comes from the live view, not a website page (only `css/`, `js/`, `img/` are copied) |
 
+✅ 2026-12-14: on the Pi, `sudo ss -tlnp | grep ':443'` →
+`LISTEN … 100.64.0.x:443 … users:(("caddy",…))` (Tailscale IP only); laptop:
+`curl -sI …/css/style.css` → `HTTP/2 200`; `curl -m 5 -sI http://lab.polcarboni.dev`
+→ no answer, `exit 28` (timed out); phone with Tailscale off: the page doesn't load.
+
 ---
 
 ## 6. The website's look on lab pages
 
-How lab pages use the website's style, but with their own elements and layout:
-
-| Layer | What | Where it comes from | Edited where |
-|---|---|---|---|
-| 1. Look | `/css/style.css`, `/js/theme.js`, `/js/mountains.js`, `/js/pull-chain.js`, `/img/` | Copied from the website build by `lab-site.yml --tags look` | **Only in the website repo**, never on the lab side |
-| 2. Lab components | Cards, tables, status colours… | Lab code | Lab |
-| 3. Page | The page's layout and data (live view; later admin pages) | Lab code | Lab |
-
-Rules for a lab page:
-
-- **Load the look** like the website does (`site/_includes/base.njk` in the
-  website repo): `style.css`, then `theme.js` and `mountains.js`, then
-  `pull-chain.js` with `defer`.
-- **Use the website's header shape**: `<header><a class="name" href="/">…</a><nav>…</nav></header>`.
-  `theme.js` adds the sun/moon button into `header nav`; `pull-chain.js` hangs
-  from that button. The menu links themselves are the lab's own.
-- **Lab components use only the website's variables** (`--bg`, `--text`,
-  `--text-soft`, `--muted`, `--line`, `--card-border`, `--hover-shadow`, …),
-  never fixed colours. Then a colour change or dark mode on the website
-  reaches the lab by itself.
-- **Lab class names start with `lab-`**, so a future website class can't clash.
-- **Leave out or change a part in the lab page only**, never in the copied
-  files: the lab's `<style>` comes after `style.css` and wins. Example: the
-  live view keeps the website's mountain layers (with their sideways shifts)
-  but freezes them (`.mountain-layer { transform: … !important }`), so they
-  don't move while scrolling.
-
-**The contract: website names the lab relies on.** Values (colours, fonts,
-spacing) can change freely on the website and reach the lab. Renaming or
-removing one of these needs a matching lab change:
-
-| Website name | Used by the lab for | If renamed or removed |
-|---|---|---|
-| `/css/style.css`, `/js/theme.js`, `/js/mountains.js`, `/js/pull-chain.js` | The look | Lab page without it |
-| `header` > `a.name` + `nav` | Where `theme.js` puts the sun/moon button | No theme button |
-| `--bg`, `--text`, `--muted`, `--line` | Lab component colours | Default colours |
-| `.mountain-layer`, `--lift` | Freezing the mountains (live view) | Mountains move again |
-| `/img/favicon.svg` | Tab icon (live view) | No icon in the tab |
-| `button.button`, `aria-disabled` | Pill buttons of the graph range selector (live view) | Plain browser buttons |
-
-Copied **values** (not names; a website change does not reach the lab, update
-by hand if wanted): the cards' background blur `blur(14px)`, from the
-website's framed cards (`.project`, …). The icon link's `?v=7` is copied too:
-when the website raises it (new icon), raise it in the lab page so browsers
-fetch the new one.
+Caddy serves `/css/`, `/js/` and `/img/` from the website's build, copied to
+`/var/www/lab/` by `lab-site.yml --tags look`. How the pages use them is a
+website matter (website repo).
 
 **Preview on the laptop** (no Pi, no Caddy): `web.py --look DIR` serves the
 look files itself ([live view README](../../services/live-view/README.md),

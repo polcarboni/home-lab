@@ -1,7 +1,7 @@
 # Runbook: lab users page
 
 The lab site's users page, `https://lab.polcarboni.dev/users/`
-([ADR 0019](../adr/0019-lab-users-page.md), Proposed). It shows the Linux
+([ADR 0019](../adr/0019-lab-users-page.md), Accepted). It shows the Linux
 accounts of each lab machine. The lab site also gets a home page at `/`, and
 the live view moves to `/liveview/` (`/live-view/` since 2026-12-14; the old
 address redirects).
@@ -26,6 +26,12 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 | 3. Real accounts | [8](#8-phase-3-real-accounts) | `90a3b6c` | Applied 2026-12-04 ([result](#84-result-2026-12-04)) |
 | 4. Change requests | [10](#10-phase-4-change-requests) | `5a91e58` | Page 2026-12-05; helper first real use 2026-12-07 ([result](#102-result-2026-12-07)) |
 | 5. Limits per user and machine | [11](#11-phase-5-limits-per-user-and-machine) | `5ac2ac7` (`site.yml`) | Applied 2026-12-05, Pi and Jetson ([result](#111-result-2026-12-05)) |
+
+> **Since 2026-12-14** the page files (`index.html`, `home.html`, `users.html`,
+> the TypeScript) come from the website repo (`tools/lab/`), not from home-lab.
+> Deploying an old home-lab commit (the reverts below) now changes only
+> `web.py`, the services and the settings; a page change is reverted in the
+> website repo (`git revert`, push, then `live-view.yml --tags viewer`).
 
 **Why each phase from its own commit:** `live-view.yml` deploys `web.py`, the
 socket and the service file together, so the branch tip would bring every
