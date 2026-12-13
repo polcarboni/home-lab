@@ -76,26 +76,35 @@ server {
 
     # pol-tube (ADR 0012). Page: /srv/tube/public (copied by Ansible);
     # list: /srv/tube/data/videos.json (written twice a day by tube-build.timer).
-    location = /tube {
-        return 301 /tube/;
-    }
-    location /tube/ {
+    # Served under youtube-tools; the old /tube/ addresses redirect (query kept)
+    location /projects/youtube-tools/tube/ {
         alias /srv/tube/public/;
 {{ security_headers(tube_csp, "        ") }}    }
-    location = /tube/videos.json {
+    location = /projects/youtube-tools/tube/videos.json {
         alias /srv/tube/data/videos.json;
         # Always ask for the newest list (the page also says no-cache)
         add_header Cache-Control "no-cache" always;
 {{ security_headers(site_csp, "        ") }}    }
+    location = /tube {
+        return 301 /projects/youtube-tools/tube/;
+    }
+    location /tube/ {
+        rewrite ^/tube/(.*)$ /projects/youtube-tools/tube/$1 permanent;
+    }
 
     # Translate page (ADR 0014). Page: /srv/translate/public (copied by Ansible);
     # API: translate-web on 127.0.0.1:8095 on this machine (the only caller of
     # the Jetson). The default CSP fits: images from i.ytimg.com, the rest 'self'.
+    # Page served under youtube-tools; the old /translate/ page redirects.
+    # The API stays at /translate/api/ (the locations below are more specific).
+    location /projects/youtube-tools/translator/ {
+        alias /srv/translate/public/;
+    }
     location = /translate {
-        return 301 /translate/;
+        return 301 /projects/youtube-tools/translator/;
     }
     location /translate/ {
-        alias /srv/translate/public/;
+        rewrite ^/translate/(.*)$ /projects/youtube-tools/translator/$1 permanent;
     }
     location /translate/api/ {
         proxy_pass http://127.0.0.1:8095;   # no path: passes /translate/api/... as is
