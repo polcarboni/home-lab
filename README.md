@@ -164,11 +164,14 @@ read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).
 
 ## Status
-Early setup. SSH hardened on all nodes (key-only); users and groups managed with
-Ansible; host firewall on the Pi and the Jetson; Tailscale access policy (others
-reach only the Pi's web port and SSH); monitoring with Prometheus (both machines,
-30 days of data) and Grafana dashboards; live view of the lab machines' usage
-at `https://lab.polcarboni.dev`, VPN only (see [Services](#services)); automatic Debian / Ubuntu updates every night;
-public website `polcarboni.dev` through a Cloudflare Tunnel, with the pol-tube
-and translate pages (translate: testing). Next: the translator API on the
-Jetson ([ADR 0013](docs/adr/0013-translator-api.md), Proposed).
+**Works today:** key-only SSH, users and limits with Ansible, host firewalls,
+Tailscale access policy, monitoring (Prometheus + Grafana), nightly updates,
+public website with `/tube/` and `/translate/` (testing), VPN-only lab site
+with live view, graphs and users page.
+
+**Next:** Ansible Vault for secrets, the lab pages' code moved to the
+website's private repo.
+
+**On hold:** admin actions on processes and services from the live view
+([ADR 0020](docs/adr/0020-live-view-process-actions.md); only a simulation
+in the local preview).
