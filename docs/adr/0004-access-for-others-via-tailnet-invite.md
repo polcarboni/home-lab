@@ -1,6 +1,7 @@
 # ADR 0004: Other people join by invitation to the tailnet
 
-- **Status:** Accepted (temporary open policy, see Consequences)
+- **Status:** Accepted. The temporary open policy ended on 2026-11-21
+  ([ADR 0007](0007-tailscale-access-policy.md)).
 - **Date:** 2026-11-19
 
 ## Context
@@ -42,6 +43,9 @@ sharing devices.
 
 **Negative / accepted risks (temporary)**
 
+*Both solved on 2026-11-21 by ADR 0007: ports are limited per role, and invited
+people see only the Pi and the Jetson.*
+
 - **All ports are open to every tailnet user.** Linux still decides what happens
   after login (key-only SSH, `AllowGroups ssh-users`, groups, sudo), but any
   service listening on a node can be reached by every invited person.
@@ -52,10 +56,11 @@ sharing devices.
 
 **Follow-ups**
 
-- **Done in [ADR 0007](0007-tailscale-access-policy.md)** (applied 2026-11-21).
+- ✅ **Done in [ADR 0007](0007-tailscale-access-policy.md)** (applied 2026-11-21).
   Tailscale access policy (ACL) that limits **ports, not devices**: admin
   everything, others only what they need (SSH, later the Pi's `:443`). Steps
   are in the [gateway plan](../plans/pi-gateway-and-translation-service.md).
   **Do this before inviting anyone who isn't fully trusted, or before the first
   service goes live.**
-- Check the Tailscale plan's user limit before inviting more people.
+- ✅ Check the Tailscale plan's user limit: 3 of 6 users on the free plan
+  (2026-12-13); no upgrade planned.

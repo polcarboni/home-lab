@@ -42,6 +42,8 @@ Access model (details in the [runbook](../runbooks/user-management.md#2-access-m
   (Pi 1001, Jetson 1000) and was aligned by hand to 1000 on 2026-11-20.
 - Private homes (`0700`), a shared workspace for members, and a read-only
   showcase for guests.
+- *Later:* CPU and memory limits per person for every role, changed through
+  requests on the users page ([ADR 0019](0019-lab-users-page.md)).
 
 Web-only access to future services (e.g. through the Pi as a gateway) doesn't
 change this model: the groups and rights stay the same.
@@ -83,12 +85,12 @@ Applied on 2026-11-19; write-up with real output:
 
 **Follow-ups**
 
-- Network access for others: invitation to the tailnet, open policy for now
+- ✅ Network access for others: invitation to the tailnet, open policy for now
   ([ADR 0004](0004-access-for-others-via-tailnet-invite.md)). Linux groups can't
   protect network services, so the port-limiting policy from ADR 0004 comes
   **before inviting anyone not fully trusted, or the first service**.
-- Disk quotas, especially on the Jetson (model weights).
-- ~~Align the admin UID (Pi 1001 → 1000) before any shared storage between nodes.~~
-  Done on 2026-11-20.
-- Unknown `user` login account on the Jetson: locked on 2026-11-18 (it had no
-  SSH key and had never logged in). Remove it once it's confirmed unused.
+- 📝 Disk quotas, especially on the Jetson (model weights).
+- ✅ Align the admin UID (Pi 1001 → 1000): done on 2026-11-20.
+- ✅ Unknown `user` login account on the Jetson: locked on 2026-11-18, removed on
+  2026-12-13 (left over from the first setup: never logged in, no processes, no
+  files outside its home; home backed up on the Jetson).

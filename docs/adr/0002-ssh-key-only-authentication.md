@@ -1,6 +1,9 @@
 # ADR 0002: Key-only SSH authentication
 
-- **Status:** Accepted (implemented on the Raspberry Pi 5 and Jetson Orin NX)
+- **Status:** Accepted (implemented on the Raspberry Pi 5 and Jetson Orin NX).
+  Partly superseded: `AllowUsers` by `AllowGroups ssh-users`
+  ([ADR 0003](0003-central-user-management-ansible.md)); SSH from the LAN by
+  SSH through Tailscale only ([ADR 0005](0005-host-firewall-nftables.md)).
 - **Date:** 2026-11-18
 
 ## Context
@@ -41,6 +44,7 @@ SSH on lab nodes uses **public-key authentication only**:
   [authorised-keys table](../runbooks/ssh-access.md#authorised-client-keys).
 - sshd keeps listening on all interfaces, so `ssh polcarboni@raspberrypi` works
   both over the LAN and over Tailscale. No client-side config is required.
+  *Since 2026-11-20 the firewall allows SSH only through Tailscale (ADR 0005).*
 
 Procedure: [SSH access runbook](../runbooks/ssh-access.md).
 Implementation record: [portfolio write-up 01](../portfolio/01-ssh-password-to-key.md).
@@ -76,15 +80,19 @@ Implementation record: [portfolio write-up 01](../portfolio/01-ssh-password-to-k
   recovery (see the runbook, "Locked out: recovery").
 - Adding a new client needs an already-authorised machine, because
   `ssh-copy-id` no longer works with passwords off.
-- `AllowUsers` must be updated for each new SSH account.
+- `AllowUsers` must be updated for each new SSH account. *Solved by ADR 0003
+  (`AllowGroups ssh-users`).*
 - sshd is still reachable from every device on the home LAN, and its
   isolation from the internet relies on the router's IPv6 firewall
   (verified 2026-11-18). That's acceptable with key-only auth, but a router
   or ISP change could expose it, so re-check with runbook section 8.
+  *Solved by ADR 0005: SSH is accepted only through Tailscale.*
 
 **Follow-ups**
 
-- ~~Apply the same drop-in to the Jetson Orin NX.~~ Done 2026-11-18.
-- Tailscale ACLs/tags restricting port 22 to admin devices (from ADR 0001).
-- Re-evaluate Tailscale-only binding or Tailscale SSH after ACLs exist.
-- Consider a FIDO2 (`ed25519-sk`) key as a second, hardware-backed key.
+- ✅ Apply the same drop-in to the Jetson Orin NX: done 2026-11-18.
+- ✅ Tailscale ACLs for port 22: decided in [ADR 0007](0007-tailscale-access-policy.md):
+  port 22 is open to the tailnet, and Linux accounts and keys decide who logs in.
+- ✅ Tailscale-only access or Tailscale SSH: the firewall accepts SSH only through
+  Tailscale (ADR 0005); Tailscale SSH is not used (ADR 0007).
+- Dropped (2026-12-13): a FIDO2 (`ed25519-sk`) hardware key.

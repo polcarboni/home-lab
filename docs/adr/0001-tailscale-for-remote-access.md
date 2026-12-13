@@ -53,13 +53,17 @@ all nodes join a single tailnet. No ports are opened on the router.
 - The Jetson's Tegra kernel lacks the iptables `connmark` match, so it can't be a
   subnet router or exit node. The Pi takes that role.
 - No path to expose services publicly yet. If one is needed, it will be a separate
-  ADR (e.g. Tailscale Funnel, Cloudflare Tunnel or a VPS).
+  ADR (e.g. Tailscale Funnel, Cloudflare Tunnel or a VPS). *Since 2026-11-23:*
+  Cloudflare Tunnel ([ADR 0011](0011-public-website-cloudflare-tunnel.md)).
 
 **Follow-ups**
 
-- Define Tailscale ACLs and tags (e.g. `tag:infra`, `tag:ai`, `tag:compute`).
-- Evaluate Tailscale SSH to replace LAN-exposed OpenSSH on the Jetson and Pi.
-- Consider the Pi as a subnet router and exit node.
-- Revisit Headscale if vendor dependency becomes a concern.
+- ✅ Define Tailscale ACLs and tags: done, with `tag:gateway` (Pi) and `tag:gpu`
+  (Jetson) ([ADR 0007](0007-tailscale-access-policy.md)).
+- ✅ Evaluate Tailscale SSH: not used; OpenSSH stays, key-only and reachable only
+  through Tailscale ([ADR 0002](0002-ssh-key-only-authentication.md),
+  [ADR 0005](0005-host-firewall-nftables.md)).
+- 📝 Consider the Pi as a subnet router and exit node: not set up.
+- 📝 Revisit Headscale if vendor dependency becomes a concern.
 
 

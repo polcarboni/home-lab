@@ -74,5 +74,10 @@ and Tailscale and Docker already use iptables-legacy there.
 - Name resolution must go through Tailscale: on the Pi, names currently resolve
   via the home router, so node-to-node traffic **by name** would use the Wi-Fi
   path and be dropped. Fix in the DNS step before relying on it.
+  🟡 *Still open (2026-12-13): on the Pi, the Jetson's name resolves through
+  the home router. Nothing relies on it: the playbooks look up Tailscale
+  addresses (`tailscale ip`).*
 - Docker on the Jetson: published container ports pass through `FORWARD`, not
   `input`; they need a separate review when containers are deployed.
+  ✅ *The translator API uses host networking, so these rules apply
+  ([ADR 0013](0013-translator-api.md)).*
