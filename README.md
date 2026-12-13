@@ -142,7 +142,7 @@ How to apply, verify, roll back and recover, in [docs/runbooks](docs/runbooks/).
 | [0017](docs/adr/0017-live-view-agent-fixed-user.md) | Live view agent runs as a fixed system user |
 | [0018](docs/adr/0018-live-view-graphs.md) | Graphs in the live view, from Prometheus history |
 | [0019](docs/adr/0019-lab-users-page.md) | Lab users page: Linux accounts, access by Tailscale role |
-| [0020](docs/adr/0020-live-view-process-actions.md) | Process and service actions from the live view, admins only (Proposed) |
+| [0020](docs/adr/0020-live-view-process-actions.md) | Process and service actions from the live view, admins only (⏸ On hold) |
 
 ## Portfolio
 Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.md).

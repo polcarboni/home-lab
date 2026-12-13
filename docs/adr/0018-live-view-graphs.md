@@ -3,6 +3,12 @@
 - **Status:** Accepted (deployed 2026-12-03)
 - **Date:** 2026-12-03
 
+> **Update 2026-12-14:** the ranges and metrics are built into
+> `services/live-view/app/history.py`; `/etc/lab-live/graphs.json` is an optional
+> override with the same shape, **not** deployed by Ansible. Per-person ranges:
+> idea. History of GPU, GPU temperature, power and the users list: 📝 planned
+> (ADR 0008 phase 5).
+
 ## Context
 
 The live view ([ADR 0009](0009-live-view.md)) shows each server's values of

@@ -296,16 +296,21 @@ Implementation notes (phases 1–5):
   "expiring soon" counts 0–7 days ahead only; expired guests get their own
   red item ("1 guest expired"), shown only when there is one. Seen 2026-12-04
   with `labtest`.
-- ADR 0016: phase 2 decided here (option B).
-- ADR 0007: add the grants and policy tests for `admin` / `view`.
-- ADR 0003: limits for all roles, and per-user / per-machine overrides.
-- Runbook: snapshot play, the helper and the change workflow; tests: admin 200,
-  member view-only, no role 403, `:8090` refused; limits: the CPU and memory
-  tests with a real member account.
-- Portfolio write-up: the Jetson limit tests and the demo deploy, with real output.
-- Cleanup: the locked account `user` on the Jetson is still in `video` and `render`.
-- The live view's own users table (`/liveview/`, ADR 0009) shows where SSH
-  sessions come from (Tailscale addresses) to every visitor; the users page
-  shows them to admins only. Align: hide them in the live view for `view`.
-- Later: a timer for the snapshot; disk quotas (ADR 0003 follow-up); Grafana and
-  other admin pages behind the same `admin` role.
+*State on 2026-12-14:*
+
+- ✅ ADR 0016: phase 2 decided here (option B).
+- ✅ Grants for `admin` / `view` in the Tailscale policy. 📝 Policy tests for
+  them: the policy tests check ports only; the roles are tested by hand
+  ([runbook](../runbooks/lab-users.md)).
+- ✅ ADR 0003: limits for all roles, and per-user / per-machine overrides (phase 5).
+- ✅ Runbook: [lab users](../runbooks/lab-users.md) (snapshot play, helper, change
+  workflow, role and limit tests).
+- ✅ Portfolio write-ups: [02](../portfolio/02-users-groups-ansible.md),
+  [07](../portfolio/07-account-change-requests.md).
+- ✅ Cleanup: the locked account `user` on the Jetson was removed (2026-12-13).
+- Accepted as is: the live view's own users table (ADR 0009) shows where SSH
+  sessions come from (Tailscale addresses) to every visitor, while the users page
+  shows them to admins only. Every visitor is a tailnet member.
+- Ideas: a timer for the snapshot (the page refreshes without a playbook run);
+  disk quotas (ADR 0003 follow-up); Grafana and other admin pages behind the same
+  `admin` role.

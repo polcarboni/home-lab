@@ -3,6 +3,13 @@
 - **Status:** Accepted (phase 1 applied 2026-12-02, phase 2 per-page access 2026-12-04)
 - **Date:** 2026-12-02
 
+> **Update 2026-12-14:** ✅ Phase 2 is done through [ADR 0019](0019-lab-users-page.md)
+> (option B: lab roles in the Tailscale policy). `/` is a home page; the live view
+> is at `/live-view/`, not `/live/` (`/liveview/` redirects). The "admin GUI"
+> became the users page (ADR 0019) and the process actions
+> ([ADR 0020](0020-live-view-process-actions.md), ⏸ on hold). Grafana behind the
+> admin role: idea.
+
 ## Context
 
 The live view page ([ADR 0009](0009-live-view.md)) is reached at

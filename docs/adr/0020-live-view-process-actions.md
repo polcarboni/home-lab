@@ -1,6 +1,6 @@
 # ADR 0020: Process and service actions from the live view (admins only)
 
-- **Status:** Proposed (phase 0, the simulation, built 2026-12-05: preview only, not on the Pi)
+- **Status:** ⏸ On hold (2026-12-14). Proposed; phase 0, the simulation, built 2026-12-05: preview only, not on the Pi
 - **Date:** 2026-12-05
 
 ## Context
@@ -88,5 +88,5 @@ ADR before phase 2.
 | Phase | What | Real machines? | State |
 |---|---|---|---|
 | 0 | Simulation: buttons, confirm, `POST /live-view/action` in `web.py` (role, allow-list, log); `web.py --simulate-actions` makes up processes per person and applies the actions to them | No (preview only) | Built 2026-12-05 (`web.py --simulate-actions`; the Pi runs without it) |
-| 1 | Per-process list from the agent (on request, for admins), still read-only | Yes (read) | — |
-| 2 | `lab-actions` service, polkit rule, firewall: from the Pi only; this ADR updated first | Yes | — |
+| 1 | Per-process list from the agent (on request, for admins), still read-only | Yes (read) | ⏸ On hold |
+| 2 | `lab-actions` service, polkit rule, firewall: from the Pi only; this ADR updated first | Yes | ⏸ On hold |
