@@ -93,33 +93,25 @@ project: [polcarboni.dev/projects/youtube-tools](https://polcarboni.dev/projects
   memory limits per user and machine; admins ask for changes on the users
   page, the owner applies them with Ansible
   ([ADR 0019](docs/adr/0019-lab-users-page.md)).
-- **How-to:** [SSH access runbook](docs/runbooks/ssh-access.md): set up keys,
-  disable passwords, add or revoke keys and users, recover from a lockout.
-  [User management runbook](docs/runbooks/user-management.md): add, test and
-  remove users with Ansible.
-  [Joining the lab](docs/runbooks/joining-the-lab.md): for new users (Windows
-  and Linux), join the VPN and, if offered, set up SSH.
-  [Joining from a phone](docs/runbooks/joining-the-lab-phone.md): Android and
-  iPhone, join the VPN and open the web pages.
-  [Access levels runbook](docs/runbooks/access-levels.md): give, check and
-  remove each level of access.
-  [Tailscale policy runbook](docs/runbooks/tailscale-access-policy.md): apply,
-  test and roll back the tailnet access policy.
-  [Monitoring runbook](docs/runbooks/monitoring.md): install and check
-  Prometheus and Grafana.
-  [Live view runbook](docs/runbooks/live-view.md): install, update and add
-  servers to the live usage view (`lab-live`).
-  [Lab site runbook](docs/runbooks/lab-site.md): `lab.polcarboni.dev`, VPN
-  only (Caddy, certificate, the website's look on lab pages).
-  [Lab users runbook](docs/runbooks/lab-users.md): the users page, change
-  requests, per-user limits: deploy, verify, revert.
-  [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
-  updates, updates by hand with `upgrade.yml`, reboots.
-  [Website runbook](docs/runbooks/website.md): nginx, Cloudflare Tunnel,
-  security headers, `/tube/`.
-  [Translate page runbook](docs/runbooks/translate-page.md) and
-  [translator API runbook](docs/runbooks/translator-api.md): the public dub
-  demo and the GPU service behind it.
+
+## Runbooks
+How to apply, verify, roll back and recover, in [docs/runbooks](docs/runbooks/).
+
+| Area | Runbook | What |
+|---|---|---|
+| Access | [Joining the lab](docs/runbooks/joining-the-lab.md), [from a phone](docs/runbooks/joining-the-lab-phone.md) | For new users: join the VPN and, if offered, set up SSH |
+| Access | [Access levels](docs/runbooks/access-levels.md) | Give, check and remove each level of access |
+| Access | [SSH access](docs/runbooks/ssh-access.md) | Keys, no passwords, add or revoke keys, recover from a lockout |
+| Access | [User management](docs/runbooks/user-management.md) | Add, test and remove users with Ansible |
+| Access | [Tailscale policy](docs/runbooks/tailscale-access-policy.md) | Apply, test and roll back the tailnet access policy |
+| Security | [Host firewall](docs/runbooks/host-firewall.md) | Default-drop firewall on the Pi and the Jetson |
+| Operations | [Updates](docs/runbooks/updates.md) | Automatic Debian / Ubuntu updates, updates by hand, reboots |
+| Operations | [Monitoring](docs/runbooks/monitoring.md) | Install and check Prometheus and Grafana |
+| Lab site | [Lab site](docs/runbooks/lab-site.md) | `lab.polcarboni.dev`, VPN only (Caddy, certificate) |
+| Lab site | [Live view](docs/runbooks/live-view.md) | Install, update and add machines to the live usage view |
+| Lab site | [Lab users](docs/runbooks/lab-users.md) | Users page, change requests, per-user limits |
+| Public | [Website](docs/runbooks/website.md) | nginx, Cloudflare Tunnel, security headers, pol-tube list builder |
+| Public | [Translate backend](docs/runbooks/translate-page.md), [translator API](docs/runbooks/translator-api.md) | The translate backend on the Pi and the GPU service on the Jetson |
 
 ## Layout
 - `ansible/`: configuration as code, one playbook per area ([overview](ansible/README.md))
