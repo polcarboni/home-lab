@@ -5,6 +5,14 @@ Applies to: Raspberry Pi 5 (`raspberrypi`) and Jetson Orin NX
 Related: [ADR 0002](../adr/0002-ssh-key-only-authentication.md),
 [ADR 0001](../adr/0001-tailscale-for-remote-access.md).
 
+> **Today (2026-12-14):** sections 3–6 are the first, manual setup (2026-11-18).
+> Since then **Ansible** manages it: the drop-in uses `AllowGroups ssh-users`
+> ([ADR 0003](../adr/0003-central-user-management-ansible.md)), the SSH keys come
+> only from `ansible/keys/<name>.pub` (`exclusive`: a key added by hand is removed
+> at the next run), and the firewall accepts port 22 on `tailscale0` only
+> ([ADR 0005](../adr/0005-host-firewall-nftables.md)). Accounts and keys:
+> [user management runbook](user-management.md).
+
 ## Hosts
 
 | Alias | Tailscale (MagicDNS) | Tailscale IP | User |
@@ -13,14 +21,14 @@ Related: [ADR 0002](../adr/0002-ssh-key-only-authentication.md),
 | `nvidia-jetson-orin-nx` | `nvidia-jetson-orin-nx.tailXXXXXX.ts.net` | `100.64.0.3` | `polcarboni` |
 
 **Name resolution:** use the Tailscale short names in the table above
-(`raspberrypi`, `nvidia-jetson-orin-nx`). They work from anywhere:
+(`raspberrypi`, `nvidia-jetson-orin-nx`), mapped to the full MagicDNS name in
+`~/.ssh/config`:
 
-- At home the router's DNS may answer first (e.g. `raspberrypi.home`, LAN IPv6),
-  so the connection goes over the LAN. Away from home Tailscale MagicDNS answers
-  (`100.64.0.x`). Both paths work, because sshd checks the key against the
-  user's `authorized_keys` whatever address the connection comes from. No
-  `~/.ssh/config` entry is needed. To force Tailscale, use the full
-  `*.tailXXXXXX.ts.net` name.
+- At home the router's DNS may answer the short name first (e.g.
+  `raspberrypi.home`, LAN IPv6), so the connection would go over the LAN. Since
+  the firewall (2026-11-20) that path is **dropped**. Fix: a `~/.ssh/config`
+  entry per node with `HostName <node>.tailXXXXXX.ts.net`
+  ([host firewall runbook, section 2](host-firewall.md#2-before-you-start-names-must-go-through-tailscale)).
 - **Avoid `.local` names** (e.g. `NVIDIA-Jetson-Orin-NX.local`). They are
   resolved by mDNS, which asks the devices on the local network, so they
   **only work on the home Wi-Fi**. Away from home they fail with
@@ -78,6 +86,8 @@ ssh-add -l                     # confirm fingerprint
 |---|---|---|
 | HP ProBook 450 G7 | `SHA256:0IEG6N0k…` | 2026-11-18 |
 
+Today this list is `ansible/keys/polcarboni.pub` (gitignored).
+
 ## 3. Install a client key on a node
 
 While password auth is still enabled:
@@ -115,6 +125,8 @@ ssh polcarboni@raspberrypi 'cat >> ~/.ssh/authorized_keys' < new-client.pub
 ```
 
 Then add the new key to the [table above](#authorised-client-keys).
+*Today: add it to `ansible/keys/<name>.pub` and run the playbook instead
+([user management](user-management.md)); a key appended by hand is removed.*
 
 ## 4. Harden sshd (key-only)
 
@@ -167,21 +179,16 @@ ssh-keygen -lf ~/.ssh/authorized_keys     # confirm it's gone
 rm ~/.ssh/authorized_keys.*.old           # don't leave revoked keys lying around
 ```
 
-Then remove its row from the [table above](#authorised-client-keys). If the
+*Today: remove it from `ansible/keys/<name>.pub` and run the playbook
+([user management](user-management.md)).* Then remove its row from the
+[table above](#authorised-client-keys). If the
 node is already locked down and the revoked key was your only one, add a new
 key first (section 3) **before** deleting the old one.
 
 ## 6. Add another user
 
-`AllowUsers` limits SSH to the listed accounts. To give someone else access:
-
-```bash
-sudo adduser alice
-sudo install -d -m 700 -o alice -g alice /home/alice/.ssh
-sudo install -m 600 -o alice -g alice alice.pub /home/alice/.ssh/authorized_keys
-sudo sed -i 's/^AllowUsers .*/& alice/' /etc/ssh/sshd_config.d/10-hardening.conf
-sudo sshd -t && sudo systemctl reload ssh
-```
+With Ansible: [user management runbook, section 6](user-management.md#6-add-a-user)
+(SSH is allowed to the group `ssh-users`, not to single names).
 
 ## 7. Locked out: recovery
 
@@ -201,8 +208,9 @@ no longer used for SSH, but it's what gets you into the console and `sudo`.
 
 ## 8. Check internet exposure of port 22
 
-sshd listens on all interfaces, and nodes have public IPv6 addresses, so
-exposure depends on the router's IPv6 firewall. Re-check after router or ISP
+sshd listens on all interfaces, and nodes have public IPv6 addresses. Since
+2026-11-20 the host firewall accepts port 22 on `tailscale0` only, so this is an
+extra check of the router's IPv6 firewall. Re-check after router or ISP
 changes. Last verified **2026-11-18: not exposed**.
 
 1. On the node, list public addresses and capture traffic from outside the home

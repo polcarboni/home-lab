@@ -33,6 +33,15 @@ Allowed inbound (Pi):
 | UDP 41641 (Tailscale tunnel) | anywhere |
 | DHCP (68), DHCPv6 (546, link-local), mDNS (5353) | home LAN interfaces only |
 | SSH (22) | `tailscale0` only |
+| Lab site (443), Prometheus (9090), Grafana (3000) | `tailscale0` only |
+
+Allowed inbound (Jetson), on top of the same basics:
+
+| Traffic | From |
+|---|---|
+| SSH (22) | `tailscale0` only |
+| Translation API (8000), node_exporter (9100), live view agent (9101) | `tailscale0` only (in the Tailscale policy: only the Pi and the owner) |
+| Everything | `l4tbr0`, the USB emergency path |
 
 Everything else is dropped. Broadcast/multicast chatter from other LAN devices
 is dropped silently (counter `lan chatter`); other drops are logged with the
