@@ -80,13 +80,16 @@ no port is open. A new or removed service updates this table.
 - **SSH:** key-only (Ed25519), no password or root login
   ([ADR 0002](docs/adr/0002-ssh-key-only-authentication.md)). Done on the
   Raspberry Pi and the Jetson.
-- **Host firewall:** nftables, default drop; SSH only through Tailscale, never
-  from the home Wi-Fi or the internet
+- **Host firewall:** default drop (nftables on the Pi, iptables-legacy on the
+  Jetson); SSH only through Tailscale, never from the home Wi-Fi or the internet
   ([ADR 0005](docs/adr/0005-host-firewall-nftables.md),
   [runbook](docs/runbooks/host-firewall.md)). Applied on the Pi and the Jetson.
 - **Users & groups:** managed with Ansible from one list; SSH access by group
   (`AllowGroups ssh-users`), roles admin / member / guest
-  ([ADR 0003](docs/adr/0003-central-user-management-ansible.md)).
+  ([ADR 0003](docs/adr/0003-central-user-management-ansible.md)). CPU and
+  memory limits per user and machine; admins ask for changes on the users
+  page, the owner applies them with Ansible
+  ([ADR 0019](docs/adr/0019-lab-users-page.md)).
 - **How-to:** [SSH access runbook](docs/runbooks/ssh-access.md): set up keys,
   disable passwords, add or revoke keys and users, recover from a lockout.
   [User management runbook](docs/runbooks/user-management.md): add, test and
@@ -105,10 +108,15 @@ no port is open. A new or removed service updates this table.
   servers to the live usage view (`lab-live`).
   [Lab site runbook](docs/runbooks/lab-site.md): `lab.polcarboni.dev`, VPN
   only (Caddy, certificate, the website's look on lab pages).
-  [Lab users runbook](docs/runbooks/lab-users.md): the users page (demo with
-  fake accounts): deploy, verify, revert; per-user limits checked on the Jetson.
+  [Lab users runbook](docs/runbooks/lab-users.md): the users page, change
+  requests, per-user limits: deploy, verify, revert.
   [Updates runbook](docs/runbooks/updates.md): automatic Debian / Ubuntu
   updates, updates by hand with `upgrade.yml`, reboots.
+  [Website runbook](docs/runbooks/website.md): nginx, Cloudflare Tunnel,
+  security headers, `/tube/`.
+  [Translate page runbook](docs/runbooks/translate-page.md) and
+  [translator API runbook](docs/runbooks/translator-api.md): the public dub
+  demo and the GPU service behind it.
 
 ## External project: the website
 
@@ -121,9 +129,10 @@ read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
 [website runbook](docs/runbooks/website.md)).
 
 ## Layout
-- `docs/`: architecture, ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`)
-- `hosts/`: per-node notes and setup
-- `services/`: one folder per service (compose + README)
+- `ansible/`: configuration as code, one playbook per area ([overview](ansible/README.md))
+- `docs/`: ADRs (`adr/`), runbooks (`runbooks/`), portfolio write-ups (`portfolio/`), ideas and plans (`plans/`)
+- `hosts/`: per-node notes (Pi, Jetson)
+- `services/`: code of the services the lab runs (live view, translator API, translate backend, pol-tube)
 - `tailscale/`: tailnet access policy (redacted)
 - `scripts/`: helper scripts
 
