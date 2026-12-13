@@ -36,10 +36,12 @@ __pycache__/
 node_modules/
 services/live-view/web/dist/
 
-# pol-tube: local Python env and the generated video list (built by build_feed.py)
+# Local Python envs
 services/tube/.venv/
-services/tube/videos.json
 services/translator-api/.venv/
+
+# pol-tube: the generated video list (built by build_feed.py)
+services/tube/videos.json
 
 # Private working notes (base for public docs later)
 private/
