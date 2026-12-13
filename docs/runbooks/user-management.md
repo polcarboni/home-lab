@@ -323,12 +323,41 @@ folders can stay.
 
 ## 6. Add a user
 
-1. Add an entry to `group_vars/all/users.yml` (see `users.example.yml`). Members
-   and guests need a `uid` from their range; guests need `expires_on`.
-2. Put their public key(s) in `keys/<name>.pub`, one per line.
+1. Get the person's **public** key (one line starting with `ssh-ed25519`) and
+   compare its fingerprint with theirs over a second channel (phone, message):
+   they run `ssh-keygen -lf ~/.ssh/id_ed25519.pub`.
+2. Write the entry and the key with the helper (from `~/home-lab`):
+
+   ```bash
+   scripts/lab-requests.py --add                # asks name, role, key, days; ? = help
+   scripts/lab-requests.py --add bob --role guest --days 30 --key bob.pub
+   scripts/lab-requests.py --add bob --role guest --days 30 \
+       --key 'ssh-ed25519 AAAA… bob@laptop'     # the pasted line works too
+   ```
+
+   | Input | Rule |
+   |---|---|
+   | Name | Linux user name: lowercase letters, digits, `-`; not already in `users.yml` |
+   | Role | `member`, `guest` or `admin` (admin: type the name again to confirm) |
+   | Key | The pasted line or a `.pub` file; exactly one valid public key |
+   | Days | End date = today + days (1–366); required for guests, optional otherwise |
+
+   It picks the next free UID of the role (admin: the member range), shows the
+   key's fingerprint and the lines it would add, and writes only after `y`:
+   `users.yml` (old one kept as `users.yml.bak`) and `keys/<name>.pub`. Three
+   wrong answers to one question stop it; nothing is written.
 3. `git status --short` must not list either file.
-4. Dry run, then apply (sections 4–5). sshd doesn't change when a user is
-   added, so no safety sessions are needed.
+4. Dry run, then apply (sections 4–5): the dry run must show changes only for
+   the new person. sshd doesn't change when a user is added, so no safety
+   sessions are needed. Then refresh the users page:
+   `ansible-playbook users-snapshot.yml -K`.
+5. **Admin only:** set their password on each node (sudo asks for it; a new
+   account has none): `ssh -t <node> 'sudo passwd <name>'`. Admin on the lab
+   pages is separate: `group:admins` in the [Tailscale policy](tailscale-access-policy.md).
+
+By hand instead: an entry in `group_vars/all/users.yml` (see
+`users.example.yml`; members and guests need a free `uid` from their range,
+guests `expires_on`) and the key in `keys/<name>.pub`, one key per line.
 
 **Test a guest** (from the laptop, with the guest's key):
 
@@ -356,7 +385,13 @@ it with `sudo grep -rn 'ALL ALL' /etc/sudoers /etc/sudoers.d`.
    guest limits are removed on every node; the home folder is kept.
 2. Check: the login is refused, and `getent passwd <name>` is empty.
 3. Later, once nothing in it is needed: `sudo rm -rf /home/<name>` on each
-   node, delete `keys/<name>.pub` and remove the entry from `users.yml`.
+   node and delete `keys/<name>.pub`. **Keep the entry** in `users.yml` with
+   `state: absent`: its UID then stays taken. Deleting the entry frees the
+   UID, and `--add` would give it to the next person, who would own any files
+   the old one left behind (Linux stores the number, not the name).
+
+A complete removal (data outside the home, running processes, VPN) is planned:
+[user removal plan](../plans/user-removal.md).
 
 An expired guest can no longer log in, but the account still exists until it
 is removed this way.
