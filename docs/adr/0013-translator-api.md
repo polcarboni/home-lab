@@ -6,8 +6,9 @@
 ## Context
 
 The website on the Pi will show a translated 30 s preview of a YouTube video.
-The translator is a **separate project** (Docker image `youtube-translator:stable`,
-a command-line program). It needs the GPU and ~4 GB RAM per job, and its logs
+The translator is a **separate project**
+([youtube-translator](https://github.com/polcarboni/youtube-translator); Docker image
+`youtube-translator:stable`, a command-line program). It needs the GPU and ~4 GB RAM per job, and its logs
 contain the home's public IP.
 
 Requirements (owner, 2026-11-27):
@@ -39,8 +40,8 @@ Pi backend ──Tailscale :8000 + API key──▶ translator-api (always on, s
 | Login | API key in the `Authorization` header. One key file on the laptop (gitignored, like the Cloudflare token; Ansible Vault later) → Ansible writes it to the Jetson (root-only env file) and the Pi (`/etc/translator-api/key`, group `translator-client`). Never in git |
 | Network | `network_mode: host`, listens on the Jetson's Tailscale IP `:8000` only. The Tailscale policy (only `tag:gateway`) and the host firewall (ADR 0005) both apply |
 | Cleanup | The Pi deletes a job right after collecting it (`DELETE`); the translator's work folder is deleted after every job; jobs nobody collected are deleted after **1 h** |
-| Deploy | Ansible (`ansible/translator-api.yml`) updates only this service, never the translator; a new translator release (`:stable` moved) rebuilds the image |
-| Pi side | Jetson not reachable → the website shows "Error: not available" |
+| Deploy | Ansible (`ansible/translator-api.yml`) updates only this service, never the translator; a new translator release (`:stable` moved) rebuilds the image. 📝 *To do: build from the translator's latest GitHub release; today `:stable` is made on the Jetson by the translator repo's `scripts/release.sh`* |
+| Pi side | Jetson not reachable → the website shows "Error: not available". *Since 2026-12-12: `GET /translate/api/status` → `{"online": true/false}` (asks the API's health check, 2 s timeout, cached 10 s)* |
 
 ## Alternatives considered
 
@@ -72,7 +73,7 @@ Changes from the proposal, decided while building:
 | Waiting jobs | "a few" | 15, a visitor's replaced request keeps its place |
 | Per visitor | not covered | one active job (`client` tag), cancel with `DELETE` |
 | Cleanup | "a few hours" | deleted once collected, 1 h safety net |
-| Key | Ansible Vault | gitignored file for now (Vault plan not started) |
+| Key | Ansible Vault | gitignored file for now (📝 [Vault plan](../plans/ansible-vault.md) not started) |
 | Who reaches `8000` | Pi only | Pi + owner's devices (owner reaches every lab port, ADR 0007); the key still applies |
 | Models | same volumes as the translator | the API's own data folder; the translator's models read-only, offline |
 

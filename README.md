@@ -53,7 +53,7 @@ applied with Ansible
 | Live view page | Pi | `https://lab.polcarboni.dev/liveview/` (through the lab site; starts on demand; `/` is the lab site's home page). `web.py` listens on `127.0.0.1:8090` only | VPN users (level 2) | [Live view runbook](docs/runbooks/live-view.md) |
 | Lab users page: the Linux accounts of each machine | Pi (same `web.py` as the live view; accounts from `users-snapshot.yml`) | `https://lab.polcarboni.dev/users/` | Role from the Tailscale policy: admins see everything and send change requests (applied by the owner with Ansible), members a reduced view, no role = 403 | [Lab users runbook](docs/runbooks/lab-users.md), [ADR 0019](docs/adr/0019-lab-users-page.md) |
 | Lab site (Caddy, HTTPS) | Pi | `https://lab.polcarboni.dev` (Tailscale IP only, `443`; split DNS in the Tailscale console for members) | VPN users (level 2) | [Lab site runbook](docs/runbooks/lab-site.md) |
-| Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only; `website.yml` deploys `main` of the website's private repo with a read-only key) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md), [ADR 0015](docs/adr/0015-website-from-private-repo.md) |
+| Website (nginx + Cloudflare Tunnel) | Pi | **Public:** `https://polcarboni.dev` (nginx on `127.0.0.1:8080`, tunnel outgoing only; the site itself is a separate, private project) | Everyone (level 1) | [Website runbook](docs/runbooks/website.md), [ADR 0015](docs/adr/0015-website-from-private-repo.md) |
 | pol-tube list builder: newest videos of chosen channels | Pi (`tube-build.timer`, 07:00 / 18:00, system user `tube`) | Writes `videos.json`; **Public:** served at `https://polcarboni.dev/projects/youtube-tools/tube/videos.json` | Everyone (level 1, read only) | [Website runbook §6](docs/runbooks/website.md), [services/tube](services/tube/README.md), [ADR 0012](docs/adr/0012-public-tube-page.md) |
 | node_exporter: machine stats | Pi, Jetson | `9100` | The Pi's Prometheus only | [Monitoring runbook](docs/runbooks/monitoring.md) |
 | Live view agents | Pi, Jetson | `9101` | The Pi's live view only | [Live view runbook](docs/runbooks/live-view.md) |
@@ -134,10 +134,10 @@ How to apply, verify, roll back and recover, in [docs/runbooks](docs/runbooks/).
 | [0009](docs/adr/0009-live-view.md) | Live view: on-demand live usage of the lab machines |
 | [0010](docs/adr/0010-automatic-updates.md) | Automatic Debian / Ubuntu updates, other sources by hand |
 | [0011](docs/adr/0011-public-website-cloudflare-tunnel.md) | Public website on the Pi through a Cloudflare Tunnel |
-| [0012](docs/adr/0012-public-tube-page.md) | Public pol-tube page at polcarboni.dev/tube/ |
+| [0012](docs/adr/0012-public-tube-page.md) | pol-tube list builder and public page |
 | [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson |
-| [0014](docs/adr/0014-public-translate-page.md) | Public translate page at polcarboni.dev/translate/ (testing) |
-| [0015](docs/adr/0015-website-from-private-repo.md) | Website deployed from its private repository |
+| [0014](docs/adr/0014-public-translate-page.md) | Public translate backend |
+| [0015](docs/adr/0015-website-from-private-repo.md) | Website deployed from its private repository (moved to the website's repo) |
 | [0016](docs/adr/0016-vpn-only-lab-site.md) | VPN-only lab site at lab.polcarboni.dev |
 | [0017](docs/adr/0017-live-view-agent-fixed-user.md) | Live view agent runs as a fixed system user |
 | [0018](docs/adr/0018-live-view-graphs.md) | Graphs in the live view, from Prometheus history |
@@ -151,6 +151,6 @@ Write-ups with real command output: see [docs/portfolio](docs/portfolio/README.m
 | | What |
 |---|---|
 | ✅ Done | Key-only SSH; users, roles and per-user limits with Ansible; host firewalls; Tailscale access policy; nightly updates; public website through a Cloudflare Tunnel; VPN-only lab site with live view, graphs and users page; translator API and translate backend; pol-tube list builder |
-| 🟡 Partly done | Monitoring: Prometheus and Grafana work, the lab status page and alerts are not built ([ADR 0008](docs/adr/0008-monitoring-prometheus-grafana.md)). Security review: area 1 (web headers) done, areas 2–5 open ([plan](docs/plans/security-review.md)) |
+| 🟡 Partly done | Monitoring: Prometheus and Grafana work; alerts and the Jetson's GPU history are not built ([ADR 0008](docs/adr/0008-monitoring-prometheus-grafana.md)). Security review: area 1 (web headers) done, areas 2–5 open ([plan](docs/plans/security-review.md)). Translate backend: public, but the safeguards for wider use (rights notice, bot check, lasting waiting line) are not built ([ADR 0014](docs/adr/0014-public-translate-page.md)) |
 | 📝 Planned | Ansible Vault for secrets ([plan](docs/plans/ansible-vault.md)); complete user removal ([plan](docs/plans/user-removal.md)); services built from their repo's latest GitHub release (first: the translator API); the lab pages' code moved to the website's private repo; an API for the Sternensturm leaderboard |
 | ⏸ On hold | Admin actions on processes and services from the live view ([ADR 0020](docs/adr/0020-live-view-process-actions.md); only a simulation in the local preview) |

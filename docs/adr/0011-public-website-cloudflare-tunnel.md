@@ -31,9 +31,9 @@ polcarboni.com ──────┘ 301 redirect to https://polcarboni.dev (at 
 | **Redirect** | `polcarboni.com` and `www.polcarboni.com` → `https://polcarboni.dev` (301), a Cloudflare redirect rule. `www.polcarboni.dev` → `polcarboni.dev` the same way |
 | **Tunnel** | `cloudflared` on the Pi as a systemd service. It only makes an **outgoing** connection to Cloudflare; nothing listens for the internet |
 | **What the tunnel exposes** | Only `polcarboni.dev` → `http://127.0.0.1:8080`. An explicit list: Grafana, the live view, SSH and everything else stay VPN-only |
-| **Web server** | `nginx` (Debian package), listening on `127.0.0.1:8080` only, serving static files from the repo (`services/website/`) |
+| **Web server** | `nginx` (Debian package), listening on `127.0.0.1:8080` only, serving static files from the repo (`services/website/`). *Since 2026-12-01: built from the website's private repo ([ADR 0015](0015-website-from-private-repo.md))* |
 | **HTTPS** | Certificate at Cloudflare's edge (automatic). Cloudflare → Pi runs inside the encrypted tunnel; the last hop is plain HTTP on the Pi's own loopback |
-| **Tunnel secret** | The tunnel token lives only on the Pi (and in a gitignored file on the laptop). Never committed. No Ansible Vault yet: an accepted risk in [current development](../current-development.md), to be replaced by Vault later |
+| **Tunnel secret** | The tunnel token lives only on the Pi (and in a gitignored file on the laptop). Never committed. No Ansible Vault yet: an accepted risk in [current development](../current-development.md), to be replaced by Vault later (📝 [plan](../plans/ansible-vault.md)) |
 | **Automation** | Ansible playbook `website.yml`: nginx, site files, `cloudflared` and its service |
 
 The Pi's host firewall ([ADR 0005](0005-host-firewall-nftables.md)) does **not**
@@ -50,7 +50,8 @@ change: the tunnel is outgoing traffic and the web server only listens on loopba
   Acceptable for a public, static site; VPN-only services never go through it.
 - ⚠️ The site depends on Cloudflare and on the Pi and home internet being up.
 - ⚠️ The Pi now serves strangers: keep the site static at first, nginx as an
-  unprivileged user, and dynamic parts only with their own review.
+  unprivileged user, and dynamic parts only with their own review. *First
+  dynamic part: the translate backend, reviewed in [ADR 0014](0014-public-translate-page.md).*
 
 ## Alternatives considered
 
@@ -63,7 +64,8 @@ change: the tunnel is outgoing traffic and the web server only listens on loopba
 
 ## Follow-ups
 
-- Runbook: create the tunnel, apply, verify (positive: the site opens on mobile
-  data; negative: no new listening port, Grafana not reachable via the domain), roll back.
-- Later: VPN-only names under the domain (e.g. `live.lab.polcarboni.dev`) with
-  Let's Encrypt (DNS-01), see ADR 0006.
+- ✅ Runbook: create the tunnel, apply, verify (positive: the site opens on mobile
+  data; negative: no new listening port, Grafana not reachable via the domain), roll back:
+  [website runbook](../runbooks/website.md).
+- ✅ VPN-only names under the domain with Let's Encrypt (DNS-01):
+  `lab.polcarboni.dev` ([ADR 0016](0016-vpn-only-lab-site.md)).
