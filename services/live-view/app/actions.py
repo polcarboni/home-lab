@@ -4,9 +4,9 @@ Phase 0: SIMULATION. The processes are made up here, per person the agents
 report, and the actions change only this made-up list (nothing on any machine).
 web.py offers the routes only with --simulate-actions (dev/preview.sh).
 
-    GET  /liveview/processes?server=NAME&user=NAME   a person's processes
-    GET  /liveview/actions                           what the page may offer (restartable services)
-    POST /liveview/action  {"server", "action", ...} stop | kill | renice | restart
+    GET  /live-view/processes?server=NAME&user=NAME   a person's processes
+    GET  /live-view/actions                           what the page may offer (restartable services)
+    POST /live-view/action  {"server", "action", ...} stop | kill | renice | restart
 
 Every action is checked (role, origin, allow-list, same process) and logged,
 allowed or refused, as the real version will be.

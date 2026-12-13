@@ -100,7 +100,7 @@ def script_file(app: web.Application, name: str = "app.js"):
 
 
 def page_handler(key: str):
-    """GET handler for one page of the lab site: "home" (/), "live" (/liveview/), "users" (/users/)."""
+    """GET handler for one page of the lab site: "home" (/), "live" (/live-view/), "users" (/users/)."""
     async def page(request: web.Request) -> web.StreamResponse:
         file = request.app["pages"][key]
         if request.app["dev_reload"]:               # preview: the same page plus the reload script
@@ -126,6 +126,19 @@ def redirect_to(path: str):
     return redirect
 
 
+def moved(old: str, new: str):
+    """An address that moved for good: same rest of the path and query, under `new`.
+    301 for GET/HEAD (bookmarks, links); 308 otherwise, so a POST stays a POST."""
+    async def handler(request: web.Request) -> web.Response:
+        url = new + request.path[len(old):]
+        if request.query_string:
+            url += "?" + request.query_string
+        if request.method in ("GET", "HEAD"):
+            raise web.HTTPMovedPermanently(url)
+        raise web.HTTPPermanentRedirect(url)
+    return handler
+
+
 # ---- Roles for the users page (ADR 0019): who may see what, from Tailscale ----
 #
 # The Tailscale policy gives each person a role for the lab site as an app
@@ -134,6 +147,7 @@ def redirect_to(path: str):
 
 LAB_CAP = "polcarboni.dev/cap/lab"
 GUARDED = ("/users", "/auth")           # paths that need a role (prefixes)
+LIVE = "/live-view"                      # the live view's address (was /liveview until 2026-12-14)
 WHOIS_CACHE_S = 30                       # a role change shows within this time
 WHOIS_TIMEOUT_S = 3
 
@@ -545,11 +559,14 @@ def main() -> None:
     app["requests_file"] = os.path.expanduser(args.requests) if args.requests else None
     app["state"] = State()
     app["idle_exit"] = args.idle_exit if args.idle_exit is not None else (60 if sock else 0)
-    # Lab site (experiment): / home page, /liveview/ the live view, /users/ the accounts.
+    # Lab site: / home page, /live-view/ the live view, /users/ the accounts.
     # The pages use relative links, so each one finds its data under its own path.
     app.router.add_get("/", page_handler("home"))
-    app.router.add_get("/liveview", redirect_to("/liveview/"))
-    app.router.add_get("/liveview/", page_handler("live"))
+    app.router.add_get(LIVE, redirect_to(LIVE + "/"))
+    app.router.add_get(LIVE + "/", page_handler("live"))
+    # The live view's old address (until 2026-12-14): moved for good, any method.
+    app.router.add_route("*", "/liveview", moved("/liveview/", LIVE + "/"))
+    app.router.add_route("*", "/liveview/{rest:.*}", moved("/liveview", LIVE))
     app.router.add_get("/users", redirect_to("/users/"))
     app.router.add_get("/users/", page_handler("users"))
     app.router.add_get("/users/users.js", script_handler("users.js"))
@@ -560,7 +577,7 @@ def main() -> None:
     app.router.add_delete("/users/requests/{id}", requests_withdraw)
     app.router.add_get("/auth", auth)                    # Caddy forward_auth (ADR 0019)
     app.router.add_get("/me", me)                        # who you are, for the home page
-    for prefix in ("/liveview", ""):                     # "": the old addresses keep working
+    for prefix in (LIVE, ""):                            # "": the first addresses keep working
         app.router.add_get(f"{prefix}/app.js", script_handler("app.js"))
         app.router.add_get(f"{prefix}/events", events)
         app.router.add_get(f"{prefix}/info", info)
@@ -568,9 +585,9 @@ def main() -> None:
         app.router.add_get(f"{prefix}/history", history_view)
     if args.simulate_actions:                            # ADR 0020 phase 0: made-up processes
         app["simulation"] = actions.Simulation()
-        app.router.add_get("/liveview/actions", actions_info)
-        app.router.add_get("/liveview/processes", processes)
-        app.router.add_post("/liveview/action", action)
+        app.router.add_get(f"{LIVE}/actions", actions_info)
+        app.router.add_get(f"{LIVE}/processes", processes)
+        app.router.add_post(f"{LIVE}/action", action)
     app["prometheus"] = args.prometheus.rstrip("/")
     try:
         app["graphs"] = history.load_graphs(args.graphs)
