@@ -7,8 +7,8 @@ takes it away again. The model is in
 
 | Level | What the person gets | What the owner does |
 |---|---|---|
-| 1. Public | Public pages | Nothing (not available yet; waits for the domain) |
-| 2. VPN | Web services through the Pi | Invite to the tailnet |
+| 1. Public | The public website `polcarboni.dev` | Nothing |
+| 2. VPN | The lab site `lab.polcarboni.dev` (live view, graphs, users page) | Invite to the tailnet |
 | 3. SSH | A shell on the Pi and the Jetson | Level 2 + a Linux account with Ansible |
 
 ---
@@ -25,7 +25,7 @@ takes it away again. The model is in
 If the person is **not** trusted and would stay: first limit `:22` to SSH
 users ([Tailscale policy runbook](tailscale-access-policy.md), section 6).
 
-Once the [Tailscale access policy](tailscale-access-policy.md) is applied,
+With the [Tailscale access policy](tailscale-access-policy.md) (applied 2026-11-21),
 invited people see and reach only the Pi and the Jetson, not personal devices.
 
 ---
@@ -47,14 +47,15 @@ tailscale status
 
 Windows users can run [`lab-check.cmd`](../../scripts/windows/lab-check.cmd)
 and send you the report ([joining the lab](joining-the-lab.md), section 1.5;
-[how to read it](../../scripts/windows/README.md)). Or by hand:
+[how to read it](../../scripts/windows/README.md); 📝 it doesn't check the lab
+site yet). Or by hand:
 
 | Test | From | Command | Expected |
 |---|---|---|---|
 | ✅ The VPN works | Their device | `tailscale ping raspberrypi` | `pong from raspberrypi …` |
 | ❌ No shell without an account | Their device | `ssh anna@raspberrypi` | `Permission denied (publickey)` |
-| ✅ Web services (once they exist) | Their browser | `https://status.…` | The page opens, no certificate warning |
-| ❌ Personal devices hidden (policy applied) | Their device | `tailscale status` | Only the Pi and the Jetson (and their own devices) |
+| ✅ Lab site | Their browser | `https://lab.polcarboni.dev` | The home page opens, no certificate warning; **Live view** shows live numbers |
+| ❌ Personal devices hidden | Their device | `tailscale status` | Only the Pi and the Jetson (and their own devices) |
 
 ---
 
@@ -80,9 +81,10 @@ Only after level 2 works.
 
 ---
 
-## 4. Check level 1 (nothing is public)
+## 4. Check that the lab itself is not public
 
-Do this after any change to the network, and before the public level exists.
+Do this after any change to the network. (The public website goes out through
+the Cloudflare Tunnel, not through an open port: [website runbook](website.md).)
 
 | Test | From | Command | Expected |
 |---|---|---|---|

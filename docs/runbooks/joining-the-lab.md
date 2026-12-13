@@ -10,8 +10,8 @@ You don't need to be technical. Windows and Linux are both covered.
 
 | Level | What you get | What you need |
 |---|---|---|
-| **1. Public** | Public pages | Nothing. _Not available yet._ |
-| **2. VPN** | The lab's web pages (status, video translation) | **Part 1** of this guide (about 5 minutes) |
+| **1. Public** | The public website, [polcarboni.dev](https://polcarboni.dev) | Nothing |
+| **2. VPN** | The lab site: live view of the lab's computers, graphs, users page | **Part 1** of this guide (about 5 minutes) |
 | **3. SSH** | A terminal on the lab's computers | Part 1 **and** Part 2, only if the lab owner offered you an account |
 
 Most people only need **Part 1**.
@@ -84,8 +84,15 @@ tailscale ping raspberrypi
 
 ### 1.4 Open the lab's web pages
 
-_Coming soon: the web pages aren't online yet. The lab owner will send you the
-addresses._ They'll open in your normal browser, as long as Tailscale is on.
+Open your normal browser and go to:
+
+```
+https://lab.polcarboni.dev
+```
+
+**Expected:** the lab's home page. **Live view** shows one card per lab
+computer, with numbers that change every second. The first visit can take a
+few seconds.
 
 > Tailscale must be **on** whenever you use the lab. You can leave it on all
 > the time.

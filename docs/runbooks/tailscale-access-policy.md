@@ -7,6 +7,8 @@ ports ([ADR 0007](../adr/0007-tailscale-access-policy.md)):
 |---|---|
 | Owner (`group:admins`, only your logins) | Everything |
 | Every tailnet user | Pi `:443` (web: the lab site) and `:22` on the Pi and the Jetson. (Pi `:8090`, the live view's own port, was removed with [ADR 0019](../adr/0019-lab-users-page.md) phase 1: see the [lab users runbook](lab-users.md).) |
+| The Pi (`tag:gateway`) | Jetson `:8000` (translator API) and `:9100`, plus `:9101` on the tagged machines (monitoring) |
+| Lab site roles | `admin` / `view` for `lab.polcarboni.dev`, as app grants in the same file ([lab users runbook](lab-users.md)) |
 | Everything else | Blocked, and hidden from other users' device lists |
 
 Policy file (redacted): [`tailscale/policy.hujson`](../../tailscale/policy.hujson).
@@ -76,9 +78,9 @@ Nothing is blocked in this phase.
 4. Same for `nvidia-jetson-orin-nx` with `tag:gpu`.
 
 **Expected:** in **Machines**, both show their tag, the owner shows as
-*Tagged devices*. Key expiry stayed **on** when tagging (2026-11-21); turn it
-off in **Machines** → **⋯** → **Disable key expiry** if you want the servers
-to never need a new login.
+*Tagged devices*. Key expiry stayed **on** when tagging (2026-11-21); it was
+turned **off** for the Pi and the Jetson on 2026-12-12 (**Machines** → **⋯** →
+**Disable key expiry**; [ADR 0007](../adr/0007-tailscale-access-policy.md)).
 
 Check from a **new** terminal on the laptop:
 
@@ -158,7 +160,7 @@ and update the status line at the top of this runbook.
 | The Pi needs a Jetson port (monitoring, API) | New grant `{"src": ["tag:gateway"], "dst": ["tag:gpu"], "ip": ["tcp:<port>"]}` + test |
 | A new lab machine | Tag it in **Machines**; add `tagOwners` + grants if it's a new tag |
 | Invite or remove a person | Nothing: `autogroup:member` follows the tailnet's user list |
-| Limit SSH to people with an account (ADR 0007 improvement) | Add `"groups": {"group:ssh-users": [...]}` (their logins) and use it as `src` in the `:22` grant; from then on, giving SSH means Tailscale **and** Linux |
+| Limit SSH to people with an account (ADR 0007: considered, not planned, 2026-12-13) | Add `"groups": {"group:ssh-users": [...]}` (their logins) and use it as `src` in the `:22` grant; from then on, giving SSH means Tailscale **and** Linux |
 
 After every change: update `tailscale/policy.hujson` (redacted) in the repo
 and the private copy.
