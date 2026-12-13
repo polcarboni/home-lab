@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude Code (and any contributor) working in this repository.
+Guidance for Claude Code working in this repository.
 
 ## What this repo is
 
@@ -8,9 +8,9 @@ A personal home lab and a **public portfolio** of sysadmin / data / AI-ML work.
 
 | Node | Role |
 |---|---|
-| HP ProBook 450 G7 (laptop) | Compute: VMs, containers, databases; also the Ansible control node |
-| Jetson Orin NX 16 GB | AI/ML: LLM inference, GPU containers, video translation |
-| Raspberry Pi 5 | Always-on infra: gateway, DNS, reverse proxy, monitoring |
+| HP ProBook 450 G7 (laptop) | Control node: Ansible, builds and deploys |
+| Jetson Orin NX 16 GB | AI/ML: GPU containers, AI-based translation service |
+| Raspberry Pi 5 | Always-on gateway: reverse proxy (nginx, Caddy), website + Cloudflare Tunnel, lab site, monitoring |
 
 All nodes talk over **Tailscale**; no ports are exposed to the internet (ADR 0001).
 SSH is key-only (ADR 0002).
@@ -22,8 +22,9 @@ SSH is key-only (ADR 0002).
 - `docs/runbooks/`: how-to / operations guides
 - `docs/portfolio/`: write-ups with real (redacted) command output
 - `docs/plans/`: ideas and implementation plans not done yet
+- `docs/current-development.md`: what is temporary or under review, and how to undo it
 - `hosts/<node>/`: per-node notes
-- `services/<name>/`: one folder per service (compose file + README)
+- `services/<name>/`: one folder per service (code, compose file if any, README)
 - `tailscale/`: tailnet access policy, redacted (real copy `*.private.hujson`, gitignored)
 - `scripts/`: helper scripts
 
