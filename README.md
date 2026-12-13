@@ -144,19 +144,19 @@ read-only deploy key ([ADR 0015](docs/adr/0015-website-from-private-repo.md),
 | [0003](docs/adr/0003-central-user-management-ansible.md) | Central user and group management with Ansible |
 | [0004](docs/adr/0004-access-for-others-via-tailnet-invite.md) | Other people join by invitation to the tailnet |
 | [0005](docs/adr/0005-host-firewall-nftables.md) | Host firewall with nftables, default drop |
-| [0006](docs/adr/0006-access-levels.md) | Three access levels: public, VPN, SSH (Proposed) |
+| [0006](docs/adr/0006-access-levels.md) | Three access levels: public, VPN, SSH |
 | [0007](docs/adr/0007-tailscale-access-policy.md) | Tailscale access policy: ports by level, SSH open to the tailnet |
 | [0008](docs/adr/0008-monitoring-prometheus-grafana.md) | Monitoring with Prometheus and Grafana on the Pi |
-| [0009](docs/adr/0009-live-view.md) | Live view: on-demand live usage of the lab machines (Proposed) |
+| [0009](docs/adr/0009-live-view.md) | Live view: on-demand live usage of the lab machines |
 | [0010](docs/adr/0010-automatic-updates.md) | Automatic Debian / Ubuntu updates, other sources by hand |
 | [0011](docs/adr/0011-public-website-cloudflare-tunnel.md) | Public website on the Pi through a Cloudflare Tunnel |
 | [0012](docs/adr/0012-public-tube-page.md) | Public pol-tube page at polcarboni.dev/tube/ |
 | [0013](docs/adr/0013-translator-api.md) | Translator API on the Jetson |
 | [0014](docs/adr/0014-public-translate-page.md) | Public translate page at polcarboni.dev/translate/ (testing) |
 | [0015](docs/adr/0015-website-from-private-repo.md) | Website deployed from its private repository |
-| [0016](docs/adr/0016-vpn-only-lab-site.md) | VPN-only lab site at lab.polcarboni.dev (Proposed) |
+| [0016](docs/adr/0016-vpn-only-lab-site.md) | VPN-only lab site at lab.polcarboni.dev |
 | [0017](docs/adr/0017-live-view-agent-fixed-user.md) | Live view agent runs as a fixed system user |
-| [0018](docs/adr/0018-live-view-graphs.md) | Graphs in the live view, from Prometheus history (Proposed) |
+| [0018](docs/adr/0018-live-view-graphs.md) | Graphs in the live view, from Prometheus history |
 | [0019](docs/adr/0019-lab-users-page.md) | Lab users page: Linux accounts, access by Tailscale role |
 | [0020](docs/adr/0020-live-view-process-actions.md) | Process and service actions from the live view, admins only (Proposed) |
 

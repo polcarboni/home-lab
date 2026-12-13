@@ -1,6 +1,6 @@
 # ADR 0009: Live view: on-demand live usage of the lab machines
 
-- **Status:** Proposed
+- **Status:** Accepted (terminal view 2026-11-22, web page 2026-12-02)
 - **Date:** 2026-11-21
 
 ## Context

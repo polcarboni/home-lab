@@ -1,6 +1,6 @@
 # ADR 0018: Graphs in the live view, from Prometheus history
 
-- **Status:** Proposed
+- **Status:** Accepted (deployed 2026-12-03)
 - **Date:** 2026-12-03
 
 ## Context

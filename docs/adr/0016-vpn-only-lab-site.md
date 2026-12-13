@@ -1,6 +1,6 @@
 # ADR 0016: VPN-only lab site at lab.polcarboni.dev
 
-- **Status:** Proposed
+- **Status:** Accepted (phase 1 applied 2026-12-02, phase 2 per-page access 2026-12-04)
 - **Date:** 2026-12-02
 
 ## Context

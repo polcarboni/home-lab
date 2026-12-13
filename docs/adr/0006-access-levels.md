@@ -1,6 +1,6 @@
 # ADR 0006: Three access levels: public, VPN, SSH
 
-- **Status:** Proposed
+- **Status:** Accepted (all three levels in use: SSH since 2026-11-19, public website 2026-11-23, VPN lab site 2026-12-02)
 - **Date:** 2026-11-21
 
 ## Context
