@@ -32,6 +32,13 @@
       check_mode: false
       failed_when: translator_api_base.rc != 0
 
+    # Version and commit, set by the translator's release.sh; shown by /v1/health
+    - name: Translator release version (image labels)
+      ansible.builtin.command: docker image inspect --format '{{ "{{" }}json .Config.Labels{{ "}}" }}' {{ translator_api_base_image }}
+      register: translator_api_labels
+      changed_when: false
+      check_mode: false
+
     - name: Tailscale address (the API listens only there)
       ansible.builtin.command: tailscale ip -4
       register: translator_api_ts_ip
@@ -113,6 +120,8 @@
           TRANSLATOR_MAX_WAITING={{ translator_api_max_waiting }}
           TRANSLATOR_TIMEOUT_SECONDS={{ translator_api_timeout }}
           TRANSLATOR_KEEP_SECONDS={{ translator_api_keep }}
+          TRANSLATOR_VERSION={{ (translator_api_labels.stdout | from_json | default({}, true)).get('org.opencontainers.image.version', '') }}
+          TRANSLATOR_REVISION={{ (translator_api_labels.stdout | from_json | default({}, true)).get('org.opencontainers.image.revision', '') }}
       no_log: true
       diff: false
 

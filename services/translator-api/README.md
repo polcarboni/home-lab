@@ -11,7 +11,7 @@ All calls need `Authorization: Bearer <key>`, otherwise `401 not allowed`.
 
 | Call | Answer |
 |---|---|
-| `GET /v1/health` | `{"status": "ok"}` |
+| `GET /v1/health` | `{"status": "ok", "translator": {"version", "revision"}}` (from `TRANSLATOR_VERSION` / `_REVISION`) |
 | `GET /v1/status` | running job (visitor, seconds, time to timeout) + waiting line in order |
 | `POST /v1/jobs` `{"video_id": "<11 chars>", "target": "de", "client": "<visitor tag>"}` | `202 {"id": …, "status": "queued"}` |
 | | `422` bad input · `409 already running` (this visitor's job is running) · `429 busy` (15 waiting) |

@@ -96,7 +96,7 @@ post() { api -H 'Content-Type: application/json' -d "$1" $J/v1/jobs; }
 | Test | Where | Command | Expected | 2026-11-30 |
 |---|---|---|---|---|
 | Listens on Tailscale only | Jetson | `ss -ltn 'sport = :8000'` | one line, `100.64.0.x:8000` | ✅ |
-| Health with the key | Pi | `api $J/v1/health` | `{"status":"ok"}` `200` | ✅ |
+| Health with the key | Pi | `api $J/v1/health` | `{"status":"ok","translator":{"version":"v0.1.0",…}}` `200` | ✅ |
 | No key | Pi | `curl -sS $J/v1/health` | `401` | ✅ |
 | Old / wrong key | Pi | (the step-5 test key) | `401` | ✅ |
 | Owner's laptop, no key | Laptop | `curl -sS -m 5 http://$(tailscale ip -4 nvidia-jetson-orin-nx):8000/v1/health` | `401` (network allowed, key refused) | ✅ |

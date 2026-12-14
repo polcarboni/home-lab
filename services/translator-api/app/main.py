@@ -13,6 +13,7 @@ Start: uvicorn app.main:create_app --factory --host <tailscale-ip> --port 8000
 import hmac
 import json
 import os
+import re
 import secrets
 import shlex
 import shutil
@@ -34,6 +35,11 @@ MIN_KEY_LENGTH = 32
 DEFAULT_MAX_WAITING = 15  # jobs waiting, plus the one running
 DEFAULT_TIMEOUT_SECONDS = 15 * 60
 DEFAULT_KEEP_SECONDS = 60 * 60  # finished jobs nobody collected (ADR 0013, D6)
+
+# The released translator's version and commit (image labels, passed in by
+# Ansible). Anything else is not shown.
+VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+REVISION = re.compile(r"[0-9a-f]{40}")
 
 # The same for every job (ADR 0013 "Fixed limits"): first 30 s only, cut at a
 # keyframe (fast), one dubbed audio track, browser format (MP4 + .vtt subtitles).
@@ -65,6 +71,8 @@ def create_app(
     timeout: float | None = None,
     keep: float | None = None,
     workdir: str | Path | None = None,
+    translator_version: str | None = None,
+    translator_revision: str | None = None,
 ) -> FastAPI:
     """Build the app. Settings come from the environment unless given (tests).
 
@@ -78,6 +86,8 @@ def create_app(
     TRANSLATOR_WORKDIR:   folder the translator is started in (optional; in the
                           container /app, so "python -m app.main" finds the
                           translator's package, not this API's, which is also "app")
+    TRANSLATOR_VERSION, TRANSLATOR_REVISION: the translator release, e.g. "v0.1.0"
+                          and its commit (optional; shown by /v1/health, odd → null)
     """
     if api_key is None:
         api_key = os.environ.get("TRANSLATOR_API_KEY", "")
@@ -119,6 +129,15 @@ def create_app(
         workdir = os.environ.get("TRANSLATOR_WORKDIR") or None  # unset or empty: our own folder
     if workdir is not None and not Path(workdir).is_dir():
         raise RuntimeError(f"TRANSLATOR_WORKDIR is not a folder: {workdir}")
+
+    if translator_version is None:
+        translator_version = os.environ.get("TRANSLATOR_VERSION", "")
+    if translator_revision is None:
+        translator_revision = os.environ.get("TRANSLATOR_REVISION", "")
+    translator = {
+        "version": translator_version if VERSION.fullmatch(translator_version) else None,
+        "revision": translator_revision if REVISION.fullmatch(translator_revision) else None,
+    }
 
     if max_waiting < 1 or timeout <= 0 or keep <= 0:
         raise RuntimeError(
@@ -378,7 +397,7 @@ def create_app(
 
     @app.get("/v1/health")
     def health() -> dict:
-        return {"status": "ok"}
+        return {"status": "ok", "translator": translator}
 
     @app.get("/v1/status")
     def queue_status() -> dict:
