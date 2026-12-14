@@ -556,7 +556,7 @@ def add_local(name: str, role, key_value, days) -> None:
 
     fp = subprocess.run(["ssh-keygen", "-l", "-f", "-"], input=key, capture_output=True, text=True).stdout.strip()
     print(f"New person: {name}, {role}, UID {uid} (next free)"
-          + (f", ends {end} (in {days} days)" if end else ", no end date"))
+          + (f", ends {end} (in {days} day{'' if days == 1 else 's'})" if end else ", no end date"))
     print(f"Key: {fp}")
     print("     compare this fingerprint with the one the person sees (ssh-keygen -lf their .pub)\n")
     added = [x for x in difflib.unified_diff(text.splitlines(), new_text.splitlines(), lineterm="", n=0)
