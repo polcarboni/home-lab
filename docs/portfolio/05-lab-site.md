@@ -375,4 +375,57 @@ split DNS entry**; names pointing to Cloudflare (the public website) don't.
 
 ## 9. Tests: what must work, what must be refused
 
-(next)
+Done on 2026-12-14 (the lab site had then run for two weeks; the live view had
+moved to `/live-view/`).
+
+🍓 Caddy listens on the Tailscale address only:
+
+```console
+$ sudo ss -tlnp | grep ':443'
+LISTEN 0      4096      100.64.0.2:443        0.0.0.0:*    users:(("caddy",pid=…,fd=3))
+```
+
+💻 Positive: the look file comes through Caddy, over the VPN:
+
+```console
+$ curl -sI https://lab.polcarboni.dev/css/style.css | head -1
+HTTP/2 200
+```
+
+💻 Negative: nothing answers on port 80 (curl gives up after 5 s, exit 28):
+
+```console
+$ curl -m 5 -sI http://lab.polcarboni.dev; echo "exit $?"
+exit 28
+```
+
+📱 Negative: a phone with Tailscale **off** doesn't load `https://lab.polcarboni.dev`.
+
+## Result
+
+| | Before | After |
+|---|---|---|
+| Address | `http://raspberrypi:8090` (failed at home) | `https://lab.polcarboni.dev`, from any network with the VPN on |
+| Certificate | none | Let's Encrypt, DNS-01, no port open to the internet |
+| Reachable from | tailnet, port in the URL | tailnet only, Caddy bound to the Tailscale address, 443 on `tailscale0` only |
+| Cloudflare token | — | DNS Edit + Zone Read, one zone, file readable by root only |
+| Members behind strict routers | name "doesn't exist" | split DNS for the one name |
+
+## What I learned
+
+- **A public name can point into a private network.** The DNS record is
+  public, but the `100.x` address leads nowhere outside the tailnet.
+- **Least privilege needs the real list of rights.** The "Edit zone DNS"
+  template missed Zone Read, which the plugin needs.
+- **Some routers drop DNS answers with private-looking addresses.** One split
+  DNS entry per such name fixes it for every member.
+- **Caching needs a rule.** Without `Cache-Control`, a browser may keep an old
+  `app.js` after an update; `no-cache` makes it ask first.
+
+## Later
+
+- 2026-12-04: port 8090 closed; `web.py` listens on `127.0.0.1` only, behind
+  Caddy ([ADR 0019](../adr/0019-lab-users-page.md) phase 1). `/` became a home
+  page; the live view is at `/live-view/` since 2026-12-14.
+- 📝 Planned: `lab.polcarboni.com` redirects to `lab.polcarboni.dev` (its split DNS
+  entry exists, the DNS record not yet).
