@@ -1,4 +1,4 @@
-# homelab
+# home-lab
 
 Personal home lab for remote working, self-hosted services and a portfolio of
 sysadmin and data/AI/ML work. A place to learn, hands-on, how access and user
