@@ -21,7 +21,7 @@ section 1.5.
 | Name lookup | OK | MagicDNS works on their PC |
 | Tailscale ping | OK, direct or relayed (DERP) | The path; relayed = works, but slower |
 | SSH port 22 on both | OK, reachable | The policy allows `:22` for everyone |
-| Web port 443 on the Pi | INFO until the web pages exist | Later: level 2 web access |
+| Web port 443 on the Pi | OK, reachable (the lab site, since 2026-12-02) | Level 2 web access. 📝 The script still calls a closed port "expected" and doesn't open the lab site page itself |
 | SSH login | OK, **refused without an account** (or logged in, with one) | Linux decides who gets a shell |
 
 Statuses: **OK** as expected, **CHECK** look at it, **FAIL** something's wrong,

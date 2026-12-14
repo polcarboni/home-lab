@@ -1,7 +1,7 @@
 # pol-tube
 
 A page that shows only videos from the channels in [`channels.yml`](channels.yml):
-no recommendations, no Shorts, no search. Live at `https://polcarboni.dev/tube/`
+no recommendations, no Shorts, no search. Live at `https://polcarboni.dev/projects/youtube-tools/tube/` (the old `/tube/` redirects)
 ([ADR 0012](../../docs/adr/0012-public-tube-page.md)).
 
 | File | What |
@@ -17,7 +17,7 @@ no recommendations, no Shorts, no search. Live at `https://polcarboni.dev/tube/`
 cd services/tube
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once
 .venv/bin/python build_feed.py channels.yml -o ~/website/tools/tube/videos.json   # list for the preview (gitignored there)
-~/website/scripts/website-preview.sh             # http://127.0.0.1:8081/tube/
+~/website/scripts/website-preview.sh             # the website's preview
 ```
 
 The page's files are changed in the website repo (raise `?v=N` in its `index.html` after a CSS/JS change).
@@ -29,8 +29,8 @@ Installed by the third play of [`ansible/website.yml`](../../ansible/website.yml
 
 | Where | What |
 |---|---|
-| `/srv/tube/public/` | The page (root-owned), served by nginx at `/tube/` |
-| `/srv/tube/data/videos.json` | The list, served at `/tube/videos.json` |
+| `/srv/tube/public/` | The page (root-owned), served by nginx at `/projects/youtube-tools/tube/` |
+| `/srv/tube/data/videos.json` | The list, served at `/projects/youtube-tools/tube/videos.json` |
 | `/srv/tube/venv/` | `yt-dlp` + PyYAML |
 | `tube-build.timer` | 07:00 and 18:00: update `yt-dlp`, then rebuild the list, as user `tube` |
 
