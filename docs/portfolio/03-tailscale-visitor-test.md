@@ -170,3 +170,8 @@ visitor-test@raspberrypi: Permission denied (publickey).
   SmartScreen and Smart App Control took more round-trips than the script
   itself. A ZIP link plus a one-line "right-click → Run as administrator"
   instruction was what worked.
+
+## Later
+
+- 2026-12-02: port 443 opened for members with the lab site
+  ([write-up 05](05-lab-site.md)).

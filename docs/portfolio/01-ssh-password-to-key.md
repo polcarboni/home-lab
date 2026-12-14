@@ -314,3 +314,12 @@ could just as well mean the tool never sent anything.
   old one.
 - **Clean up keys you can't account for.** Every line in `authorized_keys`
   should map to a known machine and fingerprint.
+
+## Later
+
+- 2026-11-19: `AllowUsers` became `AllowGroups ssh-users`, managed by Ansible
+  ([write-up 02](02-users-groups-ansible.md)).
+- 2026-11-20: the host firewall accepts SSH on `tailscale0` only, so the home
+  network path above no longer works. The short names now need a
+  `~/.ssh/config` entry with the full `…ts.net` name
+  ([host firewall runbook](../runbooks/host-firewall.md), section 2).
