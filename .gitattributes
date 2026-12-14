@@ -1,2 +1,11 @@
 # Windows batch files: keep CRLF exactly as committed (also in GitHub downloads)
 *.cmd -text
+
+# Count the Ansible playbooks in the GitHub language bar (YAML is hidden by default)
+ansible/**/*.yml linguist-detectable
+
+# Count the config templates (nginx, Caddy, systemd units) too
+ansible/templates/*.j2 linguist-detectable
+
+# Downloaded Grafana dashboard, not written here: leave it out of stats and diffs
+ansible/files/grafana/dashboards/node-exporter-full.json linguist-vendored
