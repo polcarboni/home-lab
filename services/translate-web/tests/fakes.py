@@ -15,10 +15,11 @@ class FakeJetson:
     """Behaves like the translator API (ADR 0013) for one job at a time."""
 
     def __init__(self, polls=2, outcome="done", error="translator_error", files=NAMES,
-                 busy_first=0, down=False, contents=None):
+                 busy_first=0, down=False, contents=None, translator=None):
         self.contents = contents or {}  # file name → bytes (default: "content of <name>")
         self.polls, self.outcome, self.error, self.files = polls, outcome, error, files
         self.busy_first, self.down = busy_first, down
+        self.translator = translator or {}  # what /v1/health reports
         self.calls: list[tuple[str, str]] = []
         self.asked: dict[str, int] = {}
         self.cancelled: set[str] = set()
@@ -30,6 +31,8 @@ class FakeJetson:
         self.calls.append((request.method, request.url.path))
         if request.headers.get("authorization") != f"Bearer {KEY}":
             return httpx.Response(401, json={"detail": "not allowed"})
+        if request.url.path == "/v1/health":
+            return httpx.Response(200, json={"status": "ok", "translator": self.translator})
         parts = request.url.path.strip("/").split("/")  # v1 jobs <id> [files <name>]
         if request.method == "POST":
             if self.busy_first:

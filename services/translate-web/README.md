@@ -19,7 +19,7 @@ Deploy, checks, off switch and rollback: [runbook](../../docs/runbooks/translate
 | `GET /jobs/<id>/files/<name>` | The video or subtitles (owner only); `?download=1`, `&subtitles=1` |
 | `GET /video?url=<link>` | Title and channel, for the preview card |
 | `GET /languages` | The target languages offered now |
-| `GET /status` | `{"online": true/false}`: does the Jetson answer (checked at most every 10 s) |
+| `GET /status` | `{"online": true/false, "version", "commit"}`: does the Jetson answer (checked at most every 10 s), which translator release |
 
 Each browser gets a random visitor cookie; a visitor only sees their own jobs.
 Errors are short codes; the page turns them into text.

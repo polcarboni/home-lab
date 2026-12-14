@@ -11,6 +11,7 @@ Only this module knows the Jetson. Making it "pull" later would only change this
 """
 
 import logging
+import re
 import threading
 import time
 
@@ -109,13 +110,24 @@ class Jetson:
 
     # --- talking to the Jetson ---
 
-    def online(self, timeout: float = 2.0) -> bool:
-        """Does the Jetson API answer its health check within `timeout` seconds?"""
+    def health(self, timeout: float = 2.0) -> dict | None:
+        """None if the Jetson doesn't answer within `timeout` s, else the translator
+        release it runs: {"version": "v0.1.0", "commit": "cc8828b"} (None if odd)."""
         try:
             r = self._client.get(f"{self.url}/v1/health", headers=self._auth, timeout=timeout)
         except httpx.HTTPError:
-            return False
-        return r.status_code == 200
+            return None
+        if r.status_code != 200:
+            return None
+        try:
+            release = dict(r.json()["translator"])
+        except (ValueError, KeyError, TypeError):
+            release = {}
+        version, revision = str(release.get("version")), str(release.get("revision"))
+        return {
+            "version": version if re.fullmatch(r"v\d+\.\d+\.\d+", version) else None,
+            "commit": revision[:7] if re.fullmatch(r"[0-9a-f]{40}", revision) else None,
+        }
 
     def _submit(self, job: Job, stop: threading.Event) -> str | None:
         """→ the Jetson's job id; None if cancelled meanwhile. Busy there → wait, retry."""

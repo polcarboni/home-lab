@@ -9,7 +9,7 @@ The page talks ONLY to this service; it never knows the Jetson.
                                                &subtitles=1 → the video with subtitles inside
   GET    /translate/api/video?url=<link>       title and channel (for the preview card)
   GET    /translate/api/languages              the target languages offered now
-  GET    /translate/api/status                 {"online": true/false}: does the Jetson answer?
+  GET    /translate/api/status                 {"online", "version", "commit"}: Jetson up? which release?
 Each browser gets a random visitor cookie; a visitor only ever sees their own jobs.
 Errors are short codes; the page turns them into text.
 
@@ -127,7 +127,7 @@ def create_app(
     def offered_languages() -> dict:
         return {"languages": sorted(allowed)}
 
-    checked = {"at": None, "online": False}
+    checked = {"at": None, "answer": None}
     check_lock = threading.Lock()
 
     @app.get(f"{API}/status")
@@ -137,9 +137,10 @@ def create_app(
         with check_lock:
             now = time.monotonic()
             if checked["at"] is None or now - checked["at"] > STATUS_KEEP:
-                checked["online"] = jetson.online(timeout=2.0)
+                health = jetson.health(timeout=2.0)
+                checked["answer"] = {"online": health is not None, **(health or {"version": None, "commit": None})}
                 checked["at"] = time.monotonic()
-            return {"online": checked["online"]}
+            return checked["answer"]
 
     @app.get(f"{API}/video")
     def video(url: str = Query(max_length=300)) -> dict:
