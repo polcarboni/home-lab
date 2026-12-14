@@ -158,7 +158,7 @@ Tailscale admin console → **DNS** → **Nameservers** → **Add nameserver** �
 | Nameserver | Restrict to domain (split DNS) | Why |
 |---|---|---|
 | `1.1.1.1` | `lab.polcarboni.dev` | The lab site |
-| `1.1.1.1` | `lab.polcarboni.com` | Planned redirect to `.dev`; added before its record exists. DNS comes before the redirect, so this name must resolve too |
+| `1.1.1.1` | `lab.polcarboni.com` | 📝 Planned redirect to `.dev`; added before its record exists. DNS comes before the redirect, so this name must resolve too |
 
 - An entry covers the name and every name under it (`www.lab.…`). Paths
   (`/live/`, `/admin/`) are not DNS: nothing to add for new pages.
