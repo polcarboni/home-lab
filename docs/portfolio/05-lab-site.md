@@ -274,7 +274,7 @@ both servers live, and the users table per card.
 **A stale `app.js`.** At first the browser still ran the **old** `app.js`
 (the users table said "coming soon"), even after a normal reload: web.py
 sent the page and `app.js` without `Cache-Control`, so the browser decided
-by itself how long its copy was good. Fix in web.py (commit `ce71398`):
+by itself how long its copy was good. Fix in web.py (commit `304a66f`):
 `Cache-Control: no-cache`, i.e. "keep a copy, but ask before using it".
 
 The next day, while writing this up, the header was **missing** on the live

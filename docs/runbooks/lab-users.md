@@ -20,12 +20,12 @@ Real account data comes only after per-page access (ADR 0019 phases 1–3).
 
 | Phase (ADR 0019) | Section | Deploy from commit | State |
 |---|---|---|---|
-| 0. Demo with fake accounts | 2–4 | `2bbf05e` | Deployed 2026-12-04 |
-| 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `92ed853` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
-| 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `5959766` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
-| 3. Real accounts | [8](#8-phase-3-real-accounts) | `90a3b6c` | Applied 2026-12-04 ([result](#84-result-2026-12-04)) |
-| 4. Change requests | [10](#10-phase-4-change-requests) | `5a91e58` | Page 2026-12-05; helper first real use 2026-12-07 ([result](#102-result-2026-12-07)) |
-| 5. Limits per user and machine | [11](#11-phase-5-limits-per-user-and-machine) | `5ac2ac7` (`site.yml`) | Applied 2026-12-05, Pi and Jetson ([result](#111-result-2026-12-05)) |
+| 0. Demo with fake accounts | 2–4 | `d909612` | Deployed 2026-12-04 |
+| 1. Close 8090 | [6](#6-phase-1-close-8090-webpy-behind-caddy-only) | `bd18bf7` | Applied 2026-12-04 ([result](#66-result-2026-12-04)) |
+| 2. Roles from Tailscale | [7](#7-phase-2-roles-from-tailscale) | `ce50b6a` | Applied 2026-12-04 ([result](#75-result-2026-12-04)) |
+| 3. Real accounts | [8](#8-phase-3-real-accounts) | `5269bfa` | Applied 2026-12-04 ([result](#84-result-2026-12-04)) |
+| 4. Change requests | [10](#10-phase-4-change-requests) | `ecff1cf` | Page 2026-12-05; helper first real use 2026-12-07 ([result](#102-result-2026-12-07)) |
+| 5. Limits per user and machine | [11](#11-phase-5-limits-per-user-and-machine) | `54c1c4e` (`site.yml`) | Applied 2026-12-05, Pi and Jetson ([result](#111-result-2026-12-05)) |
 
 > **Since 2026-12-14** the page files (`index.html`, `home.html`, `users.html`,
 > the TypeScript) come from the website repo (`tools/lab/`), not from home-lab.
@@ -69,7 +69,7 @@ Rollback first: [section 4](#4-revert).
 
 ```bash
 cd ~/home-lab
-git switch --detach 2bbf05e   # phase 0 (was the branch tip then)
+git switch --detach d909612   # phase 0 (was the branch tip then)
 git status --short            # nothing staged or modified in services/ or ansible/
 cd ansible
 ansible-playbook live-view.yml --tags viewer --check --diff -K
@@ -214,7 +214,7 @@ Expected: `200` and `200`.
 
 ```bash
 cd ~/home-lab
-git switch --detach 92ed853        # phase 1
+git switch --detach bd18bf7        # phase 1
 cd ansible
 ansible-playbook live-view.yml --tags viewer --check --diff -K
 ```
@@ -290,7 +290,7 @@ Reverse order. Keep an SSH session to the Pi open.
 
    ```bash
    cd ~/home-lab
-   git switch --detach 2bbf05e        # phase 0
+   git switch --detach d909612        # phase 0
    cd ansible
    ansible-playbook firewall.yml --limit raspberrypi --check --diff -K    # rule 9 (8090) back
    ansible-playbook firewall.yml --limit raspberrypi -K
@@ -306,7 +306,7 @@ be skipped.
 
 ### 6.6 Result (2026-12-04)
 
-Applied from `92ed853`, laptop as the owner, one SSH session to the Pi kept
+Applied from `bd18bf7`, laptop as the owner, one SSH session to the Pi kept
 open throughout.
 
 **Before** (laptop):
@@ -434,7 +434,7 @@ tailscale whois --json <address> | python3 -c 'import sys,json; d=json.load(sys.
 
 ```bash
 cd ~/home-lab
-git switch --detach 5959766        # phase 2
+git switch --detach ce50b6a        # phase 2
 cd ansible
 ansible-playbook live-view.yml --tags viewer --check --diff -K   # web.py, users.js changed
 ansible-playbook live-view.yml --tags viewer -K
@@ -489,7 +489,7 @@ address, from the Pi:
 polcarboni@github [{'users': 'admin'}, {'users': 'view'}]
 ```
 
-**Dry runs** (from `5959766`): `live-view.yml` `changed=2` (`web.py`,
+**Dry runs** (from `ce50b6a`): `live-view.yml` `changed=2` (`web.py`,
 `users.js`; service, socket, demo data `ok`); `lab-site.yml` `changed=2`
 (the Caddyfile: the `@users` block with `forward_auth … uri /auth`, and
 comments). **Applied:** `changed=3` (plus the page restart, a page was open)
@@ -527,7 +527,7 @@ Browser (owner): status line "you: admin", KEYS and HOME columns shown.
 
 ```bash
 cd ~/home-lab
-git switch --detach 92ed853        # phase 1
+git switch --detach bd18bf7        # phase 1
 cd ansible
 ansible-playbook live-view.yml --tags viewer --check --diff -K   # web.py without the role check
 ansible-playbook live-view.yml --tags viewer -K
@@ -561,7 +561,7 @@ removed. **Only after phases 1 and 2 are verified.**
 
 ```bash
 cd ~/home-lab
-git switch --detach 90a3b6c        # phase 3 (with the fixes and the home page)
+git switch --detach 5269bfa        # phase 3 (with the fixes and the home page)
 cd ansible
 ansible-playbook users-snapshot.yml --check --diff -K
 ```
@@ -595,7 +595,7 @@ systemctl show lab-live-web.service -p ExecStart -p SupplementaryGroups | cut -c
 ```
 
 A page that was already running keeps its old settings (the demo file, which
-this step deletes) until it exits. Before `9cf507c` the stop took up to **90 s**
+this step deletes) until it exits. Before `6191f62` the stop took up to **90 s**
 while a viewer was connected (bug, see [8.4](#84-result-2026-12-04)); a
 deploy that replaces older code still waits that once. Requests wait
 meanwhile; use `curl -m 10` so a test doesn't hang.
@@ -617,15 +617,15 @@ now" after a snapshot: Ansible logs in over SSH to read the machines.
 
 ### 8.4 Result (2026-12-04)
 
-**First snapshot dry run** (from `2034c64`): both collectors ran, Jetson
+**First snapshot dry run** (from `6031681`): both collectors ran, Jetson
 `changed=0`, the Pi `changed=1` (the new file). Accounts, groups, keys,
 homes, limits and service accounts right, but **no last login for anyone**.
 Cause: `/var/log/lastlog` has 296-byte records on 64-bit ARM (8-byte time),
 the collector read 292 (x86). Checked on both machines: the file is
-1 510 192 bytes = 5102 × 296 (UID 0…5101). Fixed in `39e4eb7`; the second
+1 510 192 bytes = 5102 × 296 (UID 0…5101). Fixed in `e106450`; the second
 dry run showed the last logins.
 
-**Applied** (from `39e4eb7`):
+**Applied** (from `e106450`):
 
 ```
 $ sudo ls -l /etc/lab-live/accounts.json                 # Pi
@@ -673,7 +673,7 @@ $ curl -s -m 10 -o /dev/null -w '%{http_code}\n' --resolve … /users/accounts  
 connected: an open `/events` stream never ends, and `events()` swallowed the
 cancellation. `systemctl stop` took 55–90 s (aiohttp 3.11 on the Pi gives up
 after 60 s, else systemd kills at 90 s). The same code serves the live view,
-so `main` has it too. Fixed in `9cf507c` (open streams closed in
+so `main` has it too. Fixed in `6191f62` (open streams closed in
 `on_shutdown`); tested locally (exit in 1 s instead of never) and on the Pi:
 with the live view open, `time sudo systemctl stop lab-live-web.service` is
 immediate (before: `real 0m55.517s`).
@@ -684,12 +684,12 @@ UID 1001 today: a one-off.
 
 ### 8.5 Home page: who you are (2026-12-04)
 
-`/me` (`93a3772`) returns the visitor's own role, login, display name and
+`/me` (`1f42f50`) returns the visitor's own role, login, display name and
 device, from the same `tailscale whois` as the role check. It is open to every
-visitor: it only describes the visitor. The home page (`ce6fc48`) shows it
+visitor: it only describes the visitor. The home page shows it
 between the text and the cards (role badge, what the role can see; the Users
-card dimmed without a role). Deploy: `live-view.yml --tags viewer` from
-`ce6fc48` (`web.py`, `home.html`); no Caddy change.
+card dimmed without a role). Deployed with `live-view.yml --tags viewer` (`web.py`, `home.html`); no Caddy
+change. (The page commit left this history with the page code, 2026-12-14.)
 
 ```
 $ curl -s -m 10 https://lab.polcarboni.dev/me | python3 -c '… print(d["role"], bool(d["login"]), d["device"])'
@@ -699,9 +699,9 @@ $ curl -s -m 10 --resolve lab.polcarboni.dev:443:$TS https://lab.polcarboni.dev/
 ```
 
 A tagged device has no person: Tailscale gives its full device name as the
-login. Revert: deploy `9cf507c` the same way.
+login. Revert: deploy `6191f62` the same way.
 
-**Icons and the Admin view line** (`90a3b6c`, deployed 2026-12-04): the card
+**Icons and the Admin view line** (`5269bfa`, deployed 2026-12-04): the card
 shows name, login and device on their own lines with filled icons (person;
 the website's `mail.svg`; computer, or phone for iOS/Android from the OS
 Tailscale reports, `/me` field `kind`). `/users/` shows an "Admin view" badge
@@ -712,13 +712,13 @@ $ curl -s -m 10 https://lab.polcarboni.dev/me | python3 -c '… print(d["role"],
 admin computer                                                 # laptop
 ```
 
-Phone: the phone icon. Revert: deploy `ce6fc48` the same way.
+Phone: the phone icon. Revert: in the website repo (page files, since 2026-12-14).
 
 ### 8.6 Revert phase 3
 
 ```bash
 cd ~/home-lab
-git switch --detach 5959766        # phase 2: demo data again
+git switch --detach ce50b6a        # phase 2: demo data again
 cd ansible
 ansible-playbook live-view.yml --tags viewer --check --diff -K
 ansible-playbook live-view.yml --tags viewer -K
@@ -1001,7 +1001,7 @@ First line of the drop-in: `# Managed by Ansible (home-lab, ADR 0019): role gues
 Not tested. Deploy the `site.yml` from before phase 5:
 
 ```bash
-cd ~/home-lab && git switch --detach 5ac2ac7~1 && cd ansible
+cd ~/home-lab && git switch --detach 54c1c4e~1 && cd ansible
 ansible-playbook site.yml --check --diff -K     # only the limits drop-ins change
 ansible-playbook site.yml -K
 cd .. && git switch main
