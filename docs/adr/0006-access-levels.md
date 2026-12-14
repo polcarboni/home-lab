@@ -101,7 +101,7 @@ refused (`Permission denied (publickey)`). *Since 2026-12-02 the Pi also accepts
   and short-term visitors are invited.
 - **Level 2 has nothing to offer yet.** The web services on the Pi (DNS, reverse
   proxy, HTTPS) are the next steps of the
-  [gateway plan](../plans/pi-gateway-and-translation-service.md).
+  gateway plan (removed 2026-12-14, when its steps were done).
   *Solved on 2026-12-02: the lab site (ADR 0016).*
 
 **Follow-ups**

@@ -59,7 +59,7 @@ people see only the Pi and the Jetson.*
 - ✅ **Done in [ADR 0007](0007-tailscale-access-policy.md)** (applied 2026-11-21).
   Tailscale access policy (ACL) that limits **ports, not devices**: admin
   everything, others only what they need (SSH, later the Pi's `:443`). Steps
-  are in the [gateway plan](../plans/pi-gateway-and-translation-service.md).
+  were in the gateway plan (removed 2026-12-14, when done).
   **Do this before inviting anyone who isn't fully trusted, or before the first
   service goes live.**
 - ✅ Check the Tailscale plan's user limit: 3 of 6 users on the free plan

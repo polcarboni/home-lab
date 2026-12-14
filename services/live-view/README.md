@@ -1,10 +1,9 @@
 # live-view (WIP)
 
 Live usage of the lab servers, about every second ([ADR 0009](../../docs/adr/0009-live-view.md)).
-**Work in progress:** the terminal viewer (`lab-live` on the Pi) is installed
-with Ansible and checked (2026-11-22); the web page is next. Install, update,
-add a server: [runbook](../../docs/runbooks/live-view.md). Plan:
-[docs/plans/live-view.md](../../docs/plans/live-view.md).
+In use: the terminal viewer (`lab-live` on the Pi, 2026-11-22) and the web page
+at `https://lab.polcarboni.dev/live-view/` (2026-12-02). Install, update, add a
+server: [runbook](../../docs/runbooks/live-view.md).
 
 | File | Runs on | Job |
 |---|---|---|

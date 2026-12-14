@@ -8,7 +8,7 @@
 
 Nothing watches the lab today. If the Jetson stops, overheats or runs out of
 disk, nobody notices until something fails. The
-[gateway plan](../plans/pi-gateway-and-translation-service.md) (Step 5) asks
+gateway plan (Step 5; removed 2026-12-14, when done) asked
 for health checks, a dashboard, alerts, and the data for a status page.
 
 Facts (2026-11-21):

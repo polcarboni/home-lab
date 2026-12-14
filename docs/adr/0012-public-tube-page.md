@@ -10,7 +10,7 @@
 
 pol-tube is a page that shows only videos from a fixed list of channels
 (`services/tube/channels.yml`): no recommendations, no Shorts, no search
-([plan](../plans/focused-youtube-feed.md)). It works on the laptop (preview at
+(from a plan, removed 2026-12-14 when done). It works on the laptop (preview at
 `127.0.0.1:8081/tube/`). Open questions were: public or only the owner, where it
 lives, and how the video list stays fresh.
 

@@ -57,7 +57,7 @@ Pi backend ──Tailscale :8000 + API key──▶ translator-api (always on, s
 - Each job loads the models again: measured 2026-11-30, a 19 s clip takes ~19 s
   in total, of which ~4 s is loading models. Acceptable.
 - A Jetson restart loses waiting jobs; the visitor tries again.
-- `docs/plans/public-translation-preview.md` Step 2 is replaced by this ADR.
+- The public translation preview plan (removed 2026-12-14, when done): its Step 2 is replaced by this ADR.
 
 ## Applied (2026-11-30)
 

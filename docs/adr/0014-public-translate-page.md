@@ -69,5 +69,5 @@ The measures in the last column are 📝 to do.*
 - One more public path on the Pi, with code running for visitors (the first
   one: the website and pol-tube are static).
 - The tunnel and the laptop preview are no longer needed to use the page.
-- `docs/plans/pi-gateway-and-translation-service.md`: the "Pi web app" part is
+- The gateway plan (removed 2026-12-14): its "Pi web app" part is
   replaced by this ADR (VPN + login in the plan → public for testing here).
